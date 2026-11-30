@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informativa sulla Privacy — Un Passo Alla Volta</title>
+  <style>
+    :root {
+      --bg: #E6F0EC;
+      --accent: #5C8374;
+      --accent-dark: #436457;
+      --card: #FFFFFF;
+      --text: #2B2D42;
+      --muted: #5F6773;
+      --border: #D4E2DC;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.65;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 8px 24px rgba(43, 45, 66, 0.06);
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(92, 131, 116, 0.14);
+      color: var(--accent-dark);
+      font-weight: 700;
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      color: var(--accent-dark);
+      line-height: 1.25;
+    }
+
+    .meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 24px 0 10px;
+      font-size: 1.18rem;
+      color: var(--accent-dark);
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul {
+      margin: 0 0 14px;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    .notice {
+      background: #F7FAF8;
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 18px 0;
+      font-size: 0.95rem;
+    }
+
+    .footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    code {
+      background: #F1F5F3;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <div class="badge">🌿 Un Passo Alla Volta</div>
+    <h1>Informativa sulla Privacy</h1>
+    <div class="meta">
+      <strong>Ultimo aggiornamento:</strong> 29 novembre 2026<br />
+      <strong>Titolare / Sviluppatore:</strong> Otryno — Contatto: <code>otryno@gmail.com</code>
+    </div>
+
+    <div class="notice">
+      <strong>In sintesi:</strong> <em>Un Passo Alla Volta</em> è un'applicazione progettata per funzionare in locale sul tuo dispositivo. Non utilizza server proprietari per raccogliere, profilare o vendere i tuoi dati personali.
+    </div>
+
+    <h2>1. Quali dati vengono inseriti nell'app</h2>
+    <p>
+      Durante l'utilizzo dell'applicazione puoi inserire volontariamente informazioni relative al tuo percorso e alle tue preferenze quotidiane, tra cui:
+    </p>
+    <ul>
+      <li>nome o appellativo, giorno e mese del compleanno, genere scelto per le frasi e lingua dell'interfaccia;</li>
+      <li>abitudini quotidiane, obiettivi personali, pasti, sonno/riposino, umore, cose belle della giornata, mattoncini, ancore, diario libero, lettere al futuro e appunti personali;</li>
+      <li>impostazioni dell'app (tema colore, sveglia/promemoria, numero di contatto rapido SOS, preferenze di blocco tramite PIN o biometria);</li>
+      <li>eventuali foto o videomessaggi selezionati o registrati da te per la personalizzazione o i traguardi dell'app.</li>
+    </ul>
+
+    <h2>2. Come vengono conservati i dati (Architettura locale)</h2>
+    <p>
+      Tutti i dati inseriti e le impostazioni vengono salvati <strong>esclusivamente in locale sul tuo dispositivo</strong> tramite le tecnologie del browser/WebView (come <code>localStorage</code>) e database locali del dispositivo (come <code>IndexedDB</code>).
+    </p>
+    <ul>
+      <li>I dati non vengono inviati a server esterni gestiti dallo sviluppatore.</li>
+      <li>Puoi esportare o ripristinare i tuoi dati in autonomia tramite le funzioni di backup/esportazione dell'app. Tieni presente che i file di backup generati vengono salvati sul dispositivo o condivisi tramite gli strumenti che scegli tu, e non includono foto/video multimediali salvati in <code>IndexedDB</code> o il PIN.</li>
+      <li>L'archiviazione locale non è cifrata a livello di sistema operativo: il PIN o la biometria servono a proteggere l'accesso dall'interfaccia dell'app.</li>
+    </ul>
+
+    <h2>3. Blocco con PIN e autenticazione biometrica</h2>
+    <p>
+      Se attivi il blocco con PIN o lo sblocco tramite impronta digitale o volto, la verifica avviene sul dispositivo. I dati biometrici sono gestiti direttamente dal sistema operativo del dispositivo o dal fornitore biometrico locale e non vengono mai raccolti né trasmessi dall'app.
+    </p>
+
+    <h2>4. Contributi opzionali e Google Play Billing</h2>
+    <p>
+      L'applicazione è gratuita e priva di pubblicità. All'interno delle impostazioni è presente una funzione opzionale di supporto volontario (<em>Tip Jar</em>) tramite <strong>Google Play Billing</strong>.
+    </p>
+    <p>
+      Le transazioni, i metodi di pagamento e le relative informazioni di fatturazione sono gestiti direttamente da <strong>Google Play</strong> secondo le relative condizioni e informative sulla privacy. Lo sviluppatore non riceve né conserva i dati della tua carta o delle credenziali di pagamento.
+    </p>
+
+    <h2>5. Funzioni di chiamata, SMS e notifiche</h2>
+    <p>
+      Le scorciatoie di chiamata o SMS (incluso il pulsante rapido per il numero di emergenza 112 o per un contatto salvato da te) avviano le funzioni telefoniche o di messaggistica del dispositivo solo su tua azione esplicita. Le notifiche o sveglie locali servono unicamente per i promemoria che imposti nell'app.
+    </p>
+
+    <h2>6. Finalità non mediche</h2>
+    <p>
+      <em>Un Passo Alla Volta</em> è uno strumento di organizzazione, riflessione e benessere personale. Non fornisce consulenza medica, diagnosi, prescrizioni o trattamenti sanitari e non sostituisce il parere di medici o professionisti della salute mentale.
+    </p>
+
+    <h2>7. Contatti</h2>
+    <p>
+      Per qualsiasi domanda relativa a questa informativa o all'applicazione puoi scrivere a <code>otryno@gmail.com</code>.
+    </p>
+
+    <div class="footer">
+      Un Passo Alla Volta — Informativa sulla Privacy (versione in italiano).
+    </div>
+  </main>
+</body>
+</html>
