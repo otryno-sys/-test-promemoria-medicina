@@ -12,7 +12,11 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_MOOD_MORNING = "com.unpassoallavolta.app.ACTION_MOOD_MORNING"
         const val ACTION_MOOD_AFTERNOON = "com.unpassoallavolta.app.ACTION_MOOD_AFTERNOON"
         const val ACTION_MOOD_EVENING = "com.unpassoallavolta.app.ACTION_MOOD_EVENING"
+        const val ACTION_MEDICINE_ALARM = "com.unpassoallavolta.app.ACTION_MEDICINE_ALARM"
+        const val ACTION_MEDICINE_EXPIRE = "com.unpassoallavolta.app.ACTION_MEDICINE_EXPIRE"
+        const val ACTION_MEDICINE_CONFIRM = "com.unpassoallavolta.app.ACTION_MEDICINE_CONFIRM"
         const val EXTRA_OPEN_MORNING = "open_morning_alarm"
+        const val EXTRA_OPEN_MEDICINE_TAB = "open_medicine_tab"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -59,6 +63,18 @@ class AlarmReceiver : BroadcastReceiver() {
                     "Come ti senti stasera? Annota un pensiero prima di riposare."
                 )
                 AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
+            }
+
+            ACTION_MEDICINE_ALARM -> {
+                MedicineReminderManager.handleAlarmTrigger(context, intent)
+            }
+
+            ACTION_MEDICINE_EXPIRE -> {
+                MedicineReminderManager.handleAlarmExpire(context, intent)
+            }
+
+            ACTION_MEDICINE_CONFIRM -> {
+                MedicineReminderManager.handleNotificationAction(context, intent)
             }
         }
     }

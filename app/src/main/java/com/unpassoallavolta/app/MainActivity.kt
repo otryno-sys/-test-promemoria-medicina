@@ -7,6 +7,7 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -39,6 +40,7 @@ import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -49,6 +51,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var pendingCaptureUri: Uri? = null
     private var pageLoaded = false
     private var pendingOpenMorningAlarm = false
+    private var pendingOpenMedicineTab = false
 
     private var billingClient: BillingClient? = null
     private var isBillingConnected = false
@@ -58,7 +61,28 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { _ ->
+        pushMedicinePermissionStatusToJs()
+        MedicineReminderManager.rescheduleAllFuture(this)
+    }
+
+    private val ringtonePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val data = result.data ?: return@registerForActivityResult
+        val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+        val uriStr = pickedUri?.toString().orEmpty()
+        val titleStr = resolveRingtoneTitle(uriStr)
+        MedicineReminderStore.updateRingtone(this, uriStr, titleStr)
+        MedicineReminderManager.refreshChannelAndReschedule(this)
+        pushMedicineRingtoneToJs(uriStr, titleStr)
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -90,10 +114,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         super.onCreate(savedInstanceState)
 
         NotificationHelper.ensureChannels(this)
+        MedicineReminderManager.onConfirmationsUpdated = {
+            triggerMedicineSyncInJs()
+        }
 
         if (intent?.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MORNING, false) == true) {
             pendingOpenMorningAlarm = true
             enableLockScreenWake()
+        }
+        if (intent?.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false) == true) {
+            pendingOpenMedicineTab = true
         }
 
         webView = WebView(this)
@@ -145,7 +175,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     pendingOpenMorningAlarm = false
                     triggerMorningAlarmView()
                 }
+                if (pendingOpenMedicineTab) {
+                    pendingOpenMedicineTab = false
+                    triggerOpenMedicineTab()
+                }
                 pushTipPricesToJs()
+                triggerMedicineSyncInJs()
+                pushMedicinePermissionStatusToJs()
             }
         }
 
@@ -225,10 +261,15 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         } else {
             setupBillingClient()
         }
+        if (pageLoaded) {
+            triggerMedicineSyncInJs()
+            pushMedicinePermissionStatusToJs()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        MedicineReminderManager.onConfirmationsUpdated = null
         try {
             billingClient?.endConnection()
         } catch (_: Exception) {
@@ -429,6 +470,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 pendingOpenMorningAlarm = true
             }
         }
+        if (intent.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false)) {
+            if (pageLoaded) {
+                triggerOpenMedicineTab()
+            } else {
+                pendingOpenMedicineTab = true
+            }
+        }
+        if (pageLoaded) {
+            triggerMedicineSyncInJs()
+        }
     }
 
     private fun enableLockScreenWake() {
@@ -441,6 +492,88 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private fun triggerMorningAlarmView() {
         runOnUiThread {
             webView.evaluateJavascript("window.onNativeMorningAlarm && window.onNativeMorningAlarm();", null)
+        }
+    }
+
+    private fun triggerOpenMedicineTab() {
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript("window.onNativeOpenMedicineTab && window.onNativeOpenMedicineTab();", null)
+            }
+        }
+    }
+
+    private fun triggerMedicineSyncInJs() {
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.syncNativeMedicineConfirmations && window.syncNativeMedicineConfirmations();",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun pushMedicinePermissionStatusToJs() {
+        val statusJson = MedicineReminderManager.getPermissionStatus(this).toString()
+        val arg = JSONObject.quote(statusJson)
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.onNativeMedicinePermissionChanged && window.onNativeMedicinePermissionChanged($arg);",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun pushMedicineRingtoneToJs(uriStr: String, titleStr: String) {
+        val qUri = JSONObject.quote(uriStr)
+        val qTitle = JSONObject.quote(titleStr)
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.onNativeMedicineRingtonePicked && window.onNativeMedicineRingtonePicked($qUri, $qTitle);",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun resolveRingtoneTitle(uriStr: String): String {
+        if (uriStr.isBlank()) {
+            return try {
+                val defUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val title = if (defUri != null) RingtoneManager.getRingtone(this, defUri)?.getTitle(this) else null
+                if (!title.isNullOrBlank()) "Predefinita ($title)" else "Predefinita di sistema"
+            } catch (_: Exception) {
+                "Predefinita di sistema"
+            }
+        }
+        return try {
+            val uri = Uri.parse(uriStr)
+            RingtoneManager.getRingtone(this, uri)?.getTitle(this)?.takeIf { it.isNotBlank() } ?: "Suoneria personalizzata"
+        } catch (_: Exception) {
+            "Suoneria personalizzata"
+        }
+    }
+
+    private fun launchMedicineRingtonePicker(currentUriStr: String) {
+        try {
+            val existingUri = if (currentUriStr.isNotBlank()) {
+                Uri.parse(currentUriStr)
+            } else {
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            }
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Suoneria promemoria medicinali")
+                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+            }
+            ringtonePickerLauncher.launch(intent)
+        } catch (_: Exception) {
         }
     }
 
@@ -621,6 +754,76 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             } catch (_: Exception) {
                 false
             }
+        }
+
+        @JavascriptInterface
+        fun syncMedicineSchedule(configJson: String, todayStatesJson: String) {
+            runOnUiThread {
+                MedicineReminderManager.syncConfigAndReschedule(
+                    this@MainActivity,
+                    configJson,
+                    todayStatesJson
+                )
+                pushMedicinePermissionStatusToJs()
+            }
+        }
+
+        @JavascriptInterface
+        fun recordManualMedicineResponse(dateKey: String, doseIndex: Int, status: String) {
+            runOnUiThread {
+                MedicineReminderManager.handleManualResponseFromApp(
+                    this@MainActivity,
+                    dateKey,
+                    doseIndex,
+                    status
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun getPendingMedicineConfirmations(): String {
+            val pending = MedicineReminderStore.getPendingSyncRecords(this@MainActivity)
+            return MedicineReminderStore.pendingRecordsToJsonArray(pending).toString()
+        }
+
+        @JavascriptInterface
+        fun acknowledgeMedicineConfirmations(idsJson: String) {
+            try {
+                val arr = JSONArray(idsJson)
+                val ids = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    val id = arr.optString(i, "")
+                    if (id.isNotBlank()) ids.add(id)
+                }
+                MedicineReminderStore.markSynced(this@MainActivity, ids)
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun getMedicinePermissionStatus(): String {
+            return MedicineReminderManager.getPermissionStatus(this@MainActivity).toString()
+        }
+
+        @JavascriptInterface
+        fun requestMedicinePermissions() {
+            runOnUiThread {
+                requestNotificationPermissionInternal()
+                ensureExactAlarmPermissionHint()
+                pushMedicinePermissionStatusToJs()
+            }
+        }
+
+        @JavascriptInterface
+        fun pickMedicineRingtone(currentUri: String) {
+            runOnUiThread {
+                launchMedicineRingtonePicker(currentUri)
+            }
+        }
+
+        @JavascriptInterface
+        fun getMedicineRingtoneTitle(uriStr: String): String {
+            return resolveRingtoneTitle(uriStr)
         }
     }
 }

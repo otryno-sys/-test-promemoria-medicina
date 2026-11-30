@@ -1764,6 +1764,132 @@
       background: #F8F9FA;
     }
 
+    .med-dose-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .med-dose-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(92, 131, 116, 0.06);
+      border: 1px solid rgba(92, 131, 116, 0.22);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .med-dose-card-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .med-dose-card-time {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-left: 4px;
+    }
+
+    .med-dose-card-btns {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .med-dose-mini-btn {
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+    }
+
+    .med-dose-mini-btn.yes {
+      background: var(--green-soft);
+      color: var(--green-btn);
+      border-color: #C8E6C9;
+    }
+
+    .med-dose-mini-btn.yes.active {
+      background: var(--green-btn);
+      color: #FFFFFF;
+      border-color: var(--green-btn);
+    }
+
+    .med-dose-mini-btn.no {
+      background: #FDECEA;
+      color: #B3261E;
+      border-color: #F5C2C0;
+    }
+
+    .med-dose-mini-btn.no.active {
+      background: #B3261E;
+      color: #FFFFFF;
+      border-color: #B3261E;
+    }
+
+    .med-notif-settings {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(92, 131, 116, 0.2);
+    }
+
+    .med-ringtone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #FFFFFF;
+      border: 1px solid rgba(92, 131, 116, 0.25);
+      border-radius: 10px;
+      padding: 7px 10px;
+      margin-top: 6px;
+      font-size: 0.8rem;
+    }
+
+    .med-ringtone-btn {
+      border: 1.5px solid var(--accent);
+      background: rgba(92, 131, 116, 0.12);
+      color: var(--accent-dark);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .med-perm-banner {
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #FFF6E5;
+      border: 1px solid #F2C97D;
+      font-size: 0.76rem;
+      color: #6B4700;
+      line-height: 1.4;
+    }
+
+    .med-perm-btn {
+      margin-top: 6px;
+      border: none;
+      background: #C97A00;
+      color: #FFFFFF;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .mood-times-box {
       display: none;
       background: #F4F8F6;
@@ -2039,8 +2165,8 @@
             <button id="meds-green" class="btn-choice btn-green" onclick="setTracker('medicine', 'green')">Prese</button>
             <button id="meds-red" class="btn-choice btn-red" onclick="setTracker('medicine', 'red')">No</button>
           </div>
-          <div id="med-multidose-chips" class="med-doses-row" style="display: none;"></div>
         </div>
+        <div id="med-multidose-chips" class="med-dose-cards" style="display: none;"></div>
         <div id="med-scheduled-off-hint" style="display: none; font-size: 0.78rem; color: var(--muted); margin-top: 4px;">
           Pausa prevista oggi secondo lo schema impostato: nessun peso sulla percentuale di oggi.
         </div>
@@ -2325,6 +2451,33 @@
               <option value="4">4 volte al giorno</option>
             </select>
             <div id="med-dose-times-grid" class="med-dose-times-grid"></div>
+          </div>
+          <div id="med-notif-settings-wrap" class="med-notif-settings">
+            <label class="export-check-row" style="padding: 5px 0; font-size: 0.82rem; border-bottom: none;">
+              <input type="checkbox" id="med-reminders-enabled" onchange="setMedicineRemindersEnabled(this.checked)" />
+              <span id="lbl-med-reminders-enabled">🔔 Promemoria medicinali (attivi anche nei giorni di riposo)</span>
+            </label>
+            <div id="med-audio-options-wrap">
+              <label class="export-check-row" style="padding: 5px 0; font-size: 0.82rem; border-bottom: none;">
+                <input type="checkbox" id="med-sound-enabled" onchange="setMedicineSoundEnabled(this.checked)" />
+                <span id="lbl-med-sound-enabled">🔊 Suono notifica</span>
+              </label>
+              <label class="export-check-row" style="padding: 5px 0; font-size: 0.82rem; border-bottom: none;">
+                <input type="checkbox" id="med-vibration-enabled" onchange="setMedicineVibrationEnabled(this.checked)" />
+                <span id="lbl-med-vibration-enabled">📳 Vibrazione notifica</span>
+              </label>
+              <div id="med-ringtone-row" class="med-ringtone-row">
+                <div style="min-width: 0;">
+                  <div id="lbl-med-ringtone-title" style="font-size: 0.74rem; color: var(--muted);">🎵 Suoneria notifica</div>
+                  <div id="med-ringtone-label" style="font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Predefinita di sistema</div>
+                </div>
+                <button type="button" id="btn-med-ringtone-pick" class="med-ringtone-btn" onclick="openMedicineRingtonePicker()">Cambia</button>
+              </div>
+              <div id="med-perm-banner" class="med-perm-banner">
+                <div id="med-perm-text"></div>
+                <button type="button" id="btn-med-perm-grant" class="med-perm-btn" onclick="requestMedicineNativePermissions()">Attiva autorizzazioni</button>
+              </div>
+            </div>
           </div>
           <p id="med-schedule-help" style="font-size: 0.76rem; color: var(--muted); margin: 8px 0 0; line-height: 1.4;"></p>
         </div>
@@ -3363,6 +3516,7 @@
     buildSleepSelects();
     applyGenderTextsToDOM();
     renderPaletteGrid();
+    renderMedicineScheduleSettings();
     await renderHome();
     renderTrophiesFull();
     renderBricks();
@@ -4570,9 +4724,13 @@
             ? Array.from(new Set(rawMedSched.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))).sort()
             : [1, 2, 3, 4, 5],
           dosesPerDay: [2, 3, 4].includes(Number(rawMedSched.dosesPerDay)) ? Number(rawMedSched.dosesPerDay) : 2,
-          anchorDate: isValidDateKeyFormat(rawMedSched.anchorDate) ? rawMedSched.anchorDate : getDateKey(0)
+          anchorDate: isValidDateKeyFormat(rawMedSched.anchorDate) ? rawMedSched.anchorDate : getDateKey(0),
+          doseTimes: Array.isArray(rawMedSched.doseTimes)
+            ? [0, 1, 2, 3].map(i => sanitizeTimeHHMM(rawMedSched.doseTimes[i], DEFAULT_DOSE_TIMES[i]))
+            : DEFAULT_DOSE_TIMES.slice(),
+          reminderTime: sanitizeTimeHHMM(rawMedSched.reminderTime, '08:30')
         }
-      : { mode: 'daily', weekdays: [1, 2, 3, 4, 5], dosesPerDay: 2, anchorDate: getDateKey(0) };
+      : { mode: 'daily', weekdays: [1, 2, 3, 4, 5], dosesPerDay: 2, anchorDate: getDateKey(0), doseTimes: DEFAULT_DOSE_TIMES.slice(), reminderTime: '08:30' };
     return {
       trackMedicine: snap.trackMedicine,
       trackAlcol: snap.trackAlcol,
@@ -4755,13 +4913,23 @@
     const rawTimes = Array.isArray(raw?.doseTimes) ? raw.doseTimes : [];
     const doseTimes = [0, 1, 2, 3].map(i => sanitizeTimeHHMM(rawTimes[i], DEFAULT_DOSE_TIMES[i]));
     const reminderTime = sanitizeTimeHHMM(raw?.reminderTime, '08:30');
+    const remindersEnabled = typeof raw?.remindersEnabled === 'boolean' ? raw.remindersEnabled : true;
+    const soundEnabled = typeof raw?.soundEnabled === 'boolean' ? raw.soundEnabled : true;
+    const vibrationEnabled = typeof raw?.vibrationEnabled === 'boolean' ? raw.vibrationEnabled : true;
+    const ringtoneUri = typeof raw?.ringtoneUri === 'string' ? raw.ringtoneUri : '';
+    const ringtoneTitle = typeof raw?.ringtoneTitle === 'string' ? raw.ringtoneTitle : '';
     return {
       mode,
       weekdays: weekdays.length ? Array.from(new Set(weekdays)).sort() : [1, 2, 3, 4, 5],
       dosesPerDay,
       anchorDate,
       doseTimes,
-      reminderTime
+      reminderTime,
+      remindersEnabled,
+      soundEnabled,
+      vibrationEnabled,
+      ringtoneUri,
+      ringtoneTitle
     };
   }
 
@@ -4776,7 +4944,12 @@
       dosesPerDay: [2, 3, 4].includes(Number(nextSched?.dosesPerDay)) ? Number(nextSched.dosesPerDay) : 2,
       anchorDate: isValidDateKeyFormat(nextSched?.anchorDate) ? nextSched.anchorDate : getDateKey(0),
       doseTimes: [0, 1, 2, 3].map(i => sanitizeTimeHHMM(rawTimes[i], DEFAULT_DOSE_TIMES[i])),
-      reminderTime: sanitizeTimeHHMM(nextSched?.reminderTime, prev.reminderTime || '08:30')
+      reminderTime: sanitizeTimeHHMM(nextSched?.reminderTime, prev.reminderTime || '08:30'),
+      remindersEnabled: typeof nextSched?.remindersEnabled === 'boolean' ? nextSched.remindersEnabled : prev.remindersEnabled,
+      soundEnabled: typeof nextSched?.soundEnabled === 'boolean' ? nextSched.soundEnabled : prev.soundEnabled,
+      vibrationEnabled: typeof nextSched?.vibrationEnabled === 'boolean' ? nextSched.vibrationEnabled : prev.vibrationEnabled,
+      ringtoneUri: typeof nextSched?.ringtoneUri === 'string' ? nextSched.ringtoneUri : prev.ringtoneUri,
+      ringtoneTitle: typeof nextSched?.ringtoneTitle === 'string' ? nextSched.ringtoneTitle : prev.ringtoneTitle
     };
     safeWriteStorageJSON('medicine_schedule_v1', clean);
     return clean;
@@ -4805,6 +4978,79 @@
     return true;
   }
 
+  /**
+   * Returns a normalized per-dose state map { 0: 'yes'|'no'|null, ... } preserving
+   * the three distinct states (SÌ, NO, Nessuna risposta) and backward compatibility
+   * with legacy `medicine` and `medicine_doses` fields.
+   */
+  function getMedicineDoseStatesForDay(data, dosesCount = 1) {
+    const count = Math.max(1, Math.min(4, Number(dosesCount) || 1));
+    const states = {};
+    for (let i = 0; i < count; i++) states[i] = null;
+
+    if (!data || typeof data !== 'object') return states;
+
+    const rawStates = (data.medicine_dose_states && typeof data.medicine_dose_states === 'object' && !Array.isArray(data.medicine_dose_states))
+      ? data.medicine_dose_states
+      : null;
+
+    if (rawStates) {
+      for (let i = 0; i < count; i++) {
+        const val = rawStates[String(i)];
+        if (val === 'yes' || val === 'no') {
+          states[i] = val;
+        }
+      }
+    }
+
+    if (count > 1) {
+      const doneArr = Array.isArray(data.medicine_doses)
+        ? data.medicine_doses.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < count)
+        : [];
+      doneArr.forEach(idx => {
+        if (states[idx] === null) states[idx] = 'yes';
+      });
+    } else if (states[0] === null) {
+      if (data.medicine === 'green') states[0] = 'yes';
+      else if (data.medicine === 'red') states[0] = 'no';
+    }
+
+    return states;
+  }
+
+  function formatMedicineDaySummary(data, cfg, dateKey, en = false) {
+    const sched = (cfg && cfg.medicineSchedule && typeof cfg.medicineSchedule === 'object')
+      ? cfg.medicineSchedule
+      : getMedicineSchedule();
+    const yesLbl = en ? 'Yes' : 'Sì';
+    const noLbl = 'No';
+    const noneLbl = en ? 'No response' : 'Nessuna risposta';
+
+    if (sched.mode === 'multidose') {
+      const doses = [2, 3, 4].includes(Number(sched.dosesPerDay)) ? Number(sched.dosesPerDay) : 2;
+      const states = getMedicineDoseStatesForDay(data, doses);
+      let yesCount = 0;
+      let noCount = 0;
+      for (let i = 0; i < doses; i++) {
+        if (states[i] === 'yes') yesCount++;
+        else if (states[i] === 'no') noCount++;
+      }
+      if (yesCount === 0 && noCount === 0) return noneLbl;
+      const parts = [];
+      if (yesCount > 0) parts.push(`${yesCount}/${doses} ${yesLbl}`);
+      if (noCount > 0) parts.push(`${noCount} ${noLbl}`);
+      const unanswered = doses - yesCount - noCount;
+      if (unanswered > 0 && (yesCount > 0 || noCount > 0)) {
+        parts.push(`${unanswered} ${en ? 'unanswered' : 'senza risp.'}`);
+      }
+      return parts.join(', ');
+    }
+
+    if (data?.medicine === 'green') return yesLbl;
+    if (data?.medicine === 'red') return noLbl;
+    return noneLbl;
+  }
+
   function getMedicinePointsAndMaxForDay(data, cfg, dateKey = null) {
     if (!cfg || !cfg.trackMedicine) return { points: 0, max: 0 };
     const dk = dateKey || getDateKey(0);
@@ -4818,13 +5064,14 @@
 
     if (sched.mode === 'multidose') {
       const doses = [2, 3, 4].includes(Number(sched.dosesPerDay)) ? Number(sched.dosesPerDay) : 2;
-      const doneArr = Array.isArray(data?.medicine_doses)
-        ? data.medicine_doses.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < doses)
-        : [];
-      const uniqueDone = Array.from(new Set(doneArr)).length;
-      const legacyBonus = (uniqueDone === 0 && data?.medicine === 'green') ? 1 : 0;
+      const states = getMedicineDoseStatesForDay(data, doses);
+      let yesCount = 0;
+      for (let i = 0; i < doses; i++) {
+        if (states[i] === 'yes') yesCount++;
+      }
+      const legacyBonus = (yesCount === 0 && data?.medicine === 'green') ? 1 : 0;
       return {
-        points: Math.min(doses, uniqueDone + legacyBonus),
+        points: Math.min(doses, yesCount + legacyBonus),
         max: doses
       };
     }
@@ -4835,6 +5082,78 @@
     };
   }
 
+  function notifyNativeManualMedicineResponse(dateKey, doseIndex, statusOrNull) {
+    if (!hasNativeMethod('recordManualMedicineResponse')) return;
+    try {
+      const wire = (statusOrNull === 'yes' || statusOrNull === 'no') ? statusOrNull : 'none';
+      window.AndroidBridge.recordManualMedicineResponse(String(dateKey), Number(doseIndex), wire);
+    } catch (e) {}
+  }
+
+  /**
+   * Applies a single dose response ('yes', 'no', or null) to [dateKey] idempotently,
+   * never overwriting other doses of the same day or affecting rest-day status.
+   */
+  function applyMedicineDoseResponseToDay(dateKey, doseIndex, nextStatus, options = {}) {
+    const todayKey = getDateKey(0);
+    const data = getDayData(dateKey);
+    const cfg = getDayEffectiveConfig(data);
+    const sched = (cfg && cfg.medicineSchedule && typeof cfg.medicineSchedule === 'object')
+      ? cfg.medicineSchedule
+      : getMedicineSchedule();
+    const doses = sched.mode === 'multidose'
+      ? ([2, 3, 4].includes(Number(sched.dosesPerDay)) ? Number(sched.dosesPerDay) : 2)
+      : 1;
+    const idx = Number(doseIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= doses) {
+      return { changed: false, data };
+    }
+
+    const normalizedNext = (nextStatus === 'yes' || nextStatus === 'no') ? nextStatus : null;
+    const states = getMedicineDoseStatesForDay(data, doses);
+    const prevStatus = states[idx];
+    const changed = prevStatus !== normalizedNext;
+
+    states[idx] = normalizedNext;
+
+    const cleanStatesObj = {};
+    const takenIndices = [];
+    let yesCount = 0;
+    let noCount = 0;
+    for (let i = 0; i < doses; i++) {
+      if (states[i] === 'yes') {
+        cleanStatesObj[String(i)] = 'yes';
+        takenIndices.push(i);
+        yesCount++;
+      } else if (states[i] === 'no') {
+        cleanStatesObj[String(i)] = 'no';
+        noCount++;
+      }
+    }
+
+    data.medicine_dose_states = cleanStatesObj;
+    if (doses > 1) {
+      data.medicine_doses = takenIndices;
+      if (yesCount === doses) {
+        data.medicine = 'green';
+      } else if (yesCount === 0 && noCount > 0) {
+        data.medicine = 'red';
+      } else {
+        data.medicine = null;
+      }
+    } else {
+      data.medicine = states[0] === 'yes' ? 'green' : (states[0] === 'no' ? 'red' : null);
+    }
+
+    saveDayData(dateKey, data, dateKey !== todayKey);
+
+    if (!options.fromNativeSync) {
+      notifyNativeManualMedicineResponse(dateKey, idx, normalizedNext);
+    }
+
+    return { changed, data };
+  }
+
   async function refreshTodayMedicineSnapshotAndRender() {
     freezeHistoricalDayConfigs(false);
     const today = getDateKey(0);
@@ -4842,6 +5161,7 @@
     todayData.configSnapshot = buildCurrentConfigSnapshot();
     todayData.savedPercentage = computePercentageWithConfig(todayData, todayData.configSnapshot, today);
     saveDayData(today, todayData, true);
+    syncNativeMedicineReminders();
     await renderHome();
   }
 
@@ -4904,25 +5224,129 @@
     await refreshTodayMedicineSnapshotAndRender();
   }
 
-  async function toggleMedicineDoseIndex(idx) {
+  function setMedicineRemindersEnabled(enabled) {
+    const cur = getMedicineSchedule();
+    saveMedicineSchedule({ ...cur, remindersEnabled: Boolean(enabled) });
+    if (enabled && hasNativeMethod('requestMedicinePermissions')) {
+      try {
+        const raw = hasNativeMethod('getMedicinePermissionStatus')
+          ? window.AndroidBridge.getMedicinePermissionStatus()
+          : '{}';
+        const st = JSON.parse(raw || '{}');
+        if (st.notificationsGranted === false) {
+          window.AndroidBridge.requestMedicinePermissions();
+        }
+      } catch (e) {}
+    }
+    renderMedicineScheduleSettings();
+    syncNativeMedicineReminders();
+    const en = getLang() === 'en';
+    showToast(en
+      ? (enabled ? 'Medicine reminders enabled (active also on rest days)' : 'Medicine reminders disabled')
+      : (enabled ? 'Promemoria medicinali attivi (anche nei giorni di riposo)' : 'Promemoria medicinali disattivati'));
+  }
+
+  function setMedicineSoundEnabled(enabled) {
+    const cur = getMedicineSchedule();
+    saveMedicineSchedule({ ...cur, soundEnabled: Boolean(enabled) });
+    renderMedicineScheduleSettings();
+    syncNativeMedicineReminders();
+    const en = getLang() === 'en';
+    showToast(en
+      ? (enabled ? 'Reminder sound enabled' : 'Reminder sound muted')
+      : (enabled ? 'Suono promemoria attivato' : 'Suono promemoria disattivato'));
+  }
+
+  function setMedicineVibrationEnabled(enabled) {
+    const cur = getMedicineSchedule();
+    saveMedicineSchedule({ ...cur, vibrationEnabled: Boolean(enabled) });
+    renderMedicineScheduleSettings();
+    syncNativeMedicineReminders();
+    const en = getLang() === 'en';
+    showToast(en
+      ? (enabled ? 'Reminder vibration enabled' : 'Reminder vibration disabled')
+      : (enabled ? 'Vibrazione promemoria attivata' : 'Vibrazione promemoria disattivata'));
+  }
+
+  function openMedicineRingtonePicker() {
+    const cur = getMedicineSchedule();
+    if (hasNativeMethod('pickMedicineRingtone')) {
+      try {
+        window.AndroidBridge.pickMedicineRingtone(cur.ringtoneUri || '');
+        return;
+      } catch (e) {}
+    }
+    const en = getLang() === 'en';
+    showToast(en
+      ? 'Native ringtone picker is available in the Android app.'
+      : 'Il selettore suoneria nativo è disponibile nell\'app Android.');
+  }
+
+  function requestMedicineNativePermissions() {
+    if (hasNativeMethod('requestMedicinePermissions')) {
+      try {
+        window.AndroidBridge.requestMedicinePermissions();
+      } catch (e) {}
+    }
+  }
+
+  function renderMedicinePermissionBanner(statusObj) {
+    const banner = document.getElementById('med-perm-banner');
+    const textEl = document.getElementById('med-perm-text');
+    const btnEl = document.getElementById('btn-med-perm-grant');
+    if (!banner || !textEl) return;
+    if (!hasNativeMethod('getMedicinePermissionStatus')) {
+      banner.style.display = 'none';
+      return;
+    }
+    let st = statusObj;
+    if (!st) {
+      try {
+        st = JSON.parse(window.AndroidBridge.getMedicinePermissionStatus() || '{}');
+      } catch (e) {
+        st = {};
+      }
+    }
+    const en = getLang() === 'en';
+    const missingNotif = st.notificationsGranted === false;
+    const missingExact = st.exactAlarmsGranted === false;
+    if (!missingNotif && !missingExact) {
+      banner.style.display = 'none';
+      return;
+    }
+    banner.style.display = 'block';
+    if (missingNotif && missingExact) {
+      textEl.textContent = en
+        ? 'Allow notifications and exact alarms so medicine reminders arrive on time even when the app is closed.'
+        : 'Consenti notifiche e allarmi esatti affinché i promemoria medicinali arrivino puntuali anche ad app chiusa.';
+    } else if (missingNotif) {
+      textEl.textContent = en
+        ? 'Notification permission is required to show medicine reminders.'
+        : 'Serve il permesso notifiche per mostrare i promemoria dei medicinali.';
+    } else {
+      textEl.textContent = en
+        ? 'Allow exact alarms in Android settings for punctual medicine reminders.'
+        : 'Consenti gli allarmi esatti nelle impostazioni Android per promemoria puntuali.';
+    }
+    if (btnEl) {
+      btnEl.textContent = en ? 'Enable permissions' : 'Attiva autorizzazioni';
+    }
+  }
+
+  async function setMedicineDoseStatus(idx, targetStatus) {
     const sched = getMedicineSchedule();
     const doses = sched.mode === 'multidose' ? sched.dosesPerDay : 1;
     if (idx < 0 || idx >= doses) return;
     const today = getDateKey(0);
     const data = getDayData(today);
-    const arr = Array.isArray(data.medicine_doses)
-      ? data.medicine_doses.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < doses)
-      : [];
-    const set = new Set(arr);
-    if (set.has(idx)) {
-      set.delete(idx);
-    } else {
-      set.add(idx);
-    }
-    data.medicine_doses = Array.from(set).sort();
-    data.medicine = data.medicine_doses.length === doses ? 'green' : (data.medicine_doses.length > 0 ? null : data.medicine);
-    saveDayData(today, data);
-    await handlePostTrackerUpdate(data, set.has(idx));
+    const states = getMedicineDoseStatesForDay(data, doses);
+    const nextStatus = states[idx] === targetStatus ? null : targetStatus;
+    const res = applyMedicineDoseResponseToDay(today, idx, nextStatus, { fromNativeSync: false });
+    await handlePostTrackerUpdate(res.data, nextStatus === 'yes');
+  }
+
+  async function toggleMedicineDoseIndex(idx) {
+    await setMedicineDoseStatus(idx, 'yes');
   }
 
   function renderMedicineScheduleSettings() {
@@ -5005,6 +5429,41 @@
       }
     }
 
+    const chkRem = document.getElementById('med-reminders-enabled');
+    const audioWrap = document.getElementById('med-audio-options-wrap');
+    const chkSound = document.getElementById('med-sound-enabled');
+    const chkVib = document.getElementById('med-vibration-enabled');
+    const ringLabel = document.getElementById('med-ringtone-label');
+    const ringRow = document.getElementById('med-ringtone-row');
+    const lblRem = document.getElementById('lbl-med-reminders-enabled');
+    const lblSound = document.getElementById('lbl-med-sound-enabled');
+    const lblVib = document.getElementById('lbl-med-vibration-enabled');
+    const lblRingTitle = document.getElementById('lbl-med-ringtone-title');
+    const btnRingPick = document.getElementById('btn-med-ringtone-pick');
+
+    if (chkRem) chkRem.checked = sched.remindersEnabled !== false;
+    if (audioWrap) audioWrap.style.display = sched.remindersEnabled !== false ? 'block' : 'none';
+    if (chkSound) chkSound.checked = sched.soundEnabled !== false;
+    if (chkVib) chkVib.checked = sched.vibrationEnabled !== false;
+    if (ringRow) ringRow.style.opacity = sched.soundEnabled !== false ? '1' : '0.55';
+    if (lblRem) lblRem.textContent = en
+      ? '🔔 Medicine notifications (active even on rest days)'
+      : '🔔 Promemoria medicinali (attivi anche nei giorni di riposo)';
+    if (lblSound) lblSound.textContent = en ? '🔊 Notification sound' : '🔊 Suono notifica';
+    if (lblVib) lblVib.textContent = en ? '📳 Notification vibration' : '📳 Vibrazione notifica';
+    if (lblRingTitle) lblRingTitle.textContent = en ? '🎵 Notification ringtone' : '🎵 Suoneria notifica';
+    if (btnRingPick) btnRingPick.textContent = en ? 'Change' : 'Cambia';
+    if (ringLabel) {
+      let resolvedTitle = sched.ringtoneTitle || '';
+      if (!resolvedTitle && hasNativeMethod('getMedicineRingtoneTitle')) {
+        try {
+          resolvedTitle = window.AndroidBridge.getMedicineRingtoneTitle(sched.ringtoneUri || '') || '';
+        } catch (e) {}
+      }
+      ringLabel.textContent = resolvedTitle || (en ? 'System default' : 'Predefinita di sistema');
+    }
+    renderMedicinePermissionBanner();
+
     if (helpEl) {
       if (sched.mode === 'weekdays') {
         helpEl.textContent = en
@@ -5016,12 +5475,12 @@
           : 'Alterna giorni attivi e giorni di pausa a partire dalla data di riferimento.';
       } else if (sched.mode === 'multidose') {
         helpEl.textContent = en
-          ? 'Tap each scheduled dose during the day to track progress gradually.'
-          : 'Tocca ogni singola dose prevista durante la giornata per far crescere la percentuale passo dopo passo.';
+          ? 'Confirm each scheduled dose independently (Yes / No). Only taken doses add points.'
+          : 'Conferma ogni dose in modo indipendente (Sì / No). Solo le dosi assunte assegnano punti.';
       } else {
         helpEl.textContent = en
-          ? 'Tracked once every day when medicines are enabled.'
-          : 'Tracciata una volta al giorno quando la sezione medicine è attiva.';
+          ? 'Tracked once every day when medicines are enabled. Reminders stay active on rest days.'
+          : 'Tracciata una volta al giorno quando la sezione medicine è attiva. I promemoria restano attivi anche nei giorni di riposo.';
       }
     }
   }
@@ -5066,18 +5525,45 @@
       if (chipsWrap) {
         chipsWrap.style.display = 'flex';
         chipsWrap.replaceChildren();
-        const doses = sched.dosesPerDay;
-        const doneArr = Array.isArray(data.medicine_doses) ? data.medicine_doses.map(Number) : [];
+        const doses = [2, 3, 4].includes(Number(sched.dosesPerDay)) ? Number(sched.dosesPerDay) : 2;
+        const states = getMedicineDoseStatesForDay(data, doses);
         if (lblRow) lblRow.textContent = en ? `💊 Medicines (${doses}x/day)` : `💊 Medicine (${doses}/gg)`;
         for (let i = 0; i < doses; i++) {
-          const chip = document.createElement('button');
-          chip.type = 'button';
-          const isDone = doneArr.includes(i);
-          chip.className = 'med-dose-chip' + (isDone ? ' done' : '');
-          const dTime = sched.doseTimes && sched.doseTimes[i] ? ` ${sched.doseTimes[i]}` : '';
-          chip.textContent = `${en ? 'Dose' : 'Dose'} ${i + 1}${dTime}${isDone ? ' ✓' : ''}`;
-          chip.addEventListener('click', () => toggleMedicineDoseIndex(i));
-          chipsWrap.appendChild(chip);
+          const card = document.createElement('div');
+          card.className = 'med-dose-card';
+
+          const infoSpan = document.createElement('div');
+          const lblSpan = document.createElement('span');
+          lblSpan.className = 'med-dose-card-label';
+          lblSpan.textContent = `${en ? 'Dose' : 'Dose'} ${i + 1}`;
+          infoSpan.appendChild(lblSpan);
+
+          const dTime = sched.doseTimes && sched.doseTimes[i] ? sched.doseTimes[i] : DEFAULT_DOSE_TIMES[i];
+          if (dTime) {
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'med-dose-card-time';
+            timeSpan.textContent = `· ${dTime}`;
+            infoSpan.appendChild(timeSpan);
+          }
+
+          const btnsWrap = document.createElement('div');
+          btnsWrap.className = 'med-dose-card-btns';
+
+          const btnYes = document.createElement('button');
+          btnYes.type = 'button';
+          btnYes.className = 'med-dose-mini-btn yes' + (states[i] === 'yes' ? ' active' : '');
+          btnYes.textContent = en ? 'Yes' : 'Sì';
+          btnYes.addEventListener('click', () => setMedicineDoseStatus(i, 'yes'));
+
+          const btnNo = document.createElement('button');
+          btnNo.type = 'button';
+          btnNo.className = 'med-dose-mini-btn no' + (states[i] === 'no' ? ' active' : '');
+          btnNo.textContent = 'No';
+          btnNo.addEventListener('click', () => setMedicineDoseStatus(i, 'no'));
+
+          btnsWrap.append(btnYes, btnNo);
+          card.append(infoSpan, btnsWrap);
+          chipsWrap.appendChild(card);
         }
       }
     } else {
@@ -5086,7 +5572,8 @@
         chipsWrap.style.display = 'none';
         chipsWrap.replaceChildren();
       }
-      if (lblRow) lblRow.textContent = en ? '💊 Medicines' : '💊 Medicine';
+      const singleTime = sched.reminderTime ? ` (${sched.reminderTime})` : '';
+      if (lblRow) lblRow.textContent = (en ? '💊 Medicines' : '💊 Medicine') + singleTime;
     }
   }
 
@@ -5220,6 +5707,19 @@
 
   async function setTracker(field, choice) {
     const today = getDateKey(0);
+    if (field === 'medicine') {
+      const currentData = getDayData(today);
+      const nextChoice = (currentData.medicine === choice) ? null : choice;
+      const nextStatus = nextChoice === 'green' ? 'yes' : (nextChoice === 'red' ? 'no' : null);
+      const res = applyMedicineDoseResponseToDay(today, 0, nextStatus, { fromNativeSync: false });
+      if (nextChoice === null) {
+        await renderHome();
+        return;
+      }
+      await handlePostTrackerUpdate(res.data, nextChoice === 'green');
+      return;
+    }
+
     const data = getDayData(today);
 
     if (data[field] === choice) {
@@ -5405,6 +5905,137 @@
     } catch (e) {}
   }
 
+  function syncNativeMedicineReminders() {
+    if (!hasNativeMethod('syncMedicineSchedule')) return;
+    try {
+      const sched = getMedicineSchedule();
+      const todayKey = getDateKey(0);
+      const todayData = getDayData(todayKey);
+      const doses = sched.mode === 'multidose' ? sched.dosesPerDay : 1;
+      const statesMap = getMedicineDoseStatesForDay(todayData, doses);
+      const cleanStates = {};
+      for (let i = 0; i < doses; i++) {
+        cleanStates[String(i)] = statesMap[i] || 'none';
+      }
+      const configPayload = {
+        enabled: isTrackMedicineEnabled(),
+        remindersEnabled: sched.remindersEnabled !== false,
+        mode: sched.mode,
+        weekdays: sched.weekdays,
+        dosesPerDay: sched.dosesPerDay,
+        anchorDate: sched.anchorDate,
+        reminderTime: sched.reminderTime,
+        doseTimes: sched.doseTimes,
+        soundEnabled: sched.soundEnabled !== false,
+        vibrationEnabled: sched.vibrationEnabled !== false,
+        ringtoneUri: sched.ringtoneUri || '',
+        ringtoneTitle: sched.ringtoneTitle || ''
+      };
+      const todayStatesPayload = {
+        dateKey: todayKey,
+        states: cleanStates
+      };
+      window.AndroidBridge.syncMedicineSchedule(
+        JSON.stringify(configPayload),
+        JSON.stringify(todayStatesPayload)
+      );
+    } catch (e) {}
+  }
+
+  function applyProgressMilestonesIdempotentForDate(dateKey, data) {
+    if (!data || data.riposo) return;
+    const pct = calculateDayPercentage(data);
+    const milestoneKey = 'day_milestones_v1_' + dateKey;
+    const earned = safeReadStorageJSON(milestoneKey, [], Array.isArray).map(Number);
+    let earnedChanged = false;
+    [30, 50, 70, 100].forEach(th => {
+      if (pct >= th && !earned.includes(th)) {
+        earned.push(th);
+        earnedChanged = true;
+      }
+    });
+    if (earnedChanged) {
+      safeWriteStorageJSON(milestoneKey, earned);
+    }
+    unlockTrophiesForPercentage(pct, dateKey);
+    if (dateKey === getDateKey(0) && pct >= 70) {
+      const lastSuccess = localStorage.getItem('last_success_date_v3') || '';
+      if (lastSuccess !== dateKey) {
+        const totalGoalDays = checkStreakOnLoad() + 1;
+        safeSetStorageItem('streak_count_v3', String(totalGoalDays));
+        safeSetStorageItem('last_success_date_v3', dateKey);
+      }
+    }
+  }
+
+  window.syncNativeMedicineConfirmations = async function() {
+    if (!hasNativeMethod('getPendingMedicineConfirmations')) return 0;
+    let appliedCount = 0;
+    try {
+      const raw = window.AndroidBridge.getPendingMedicineConfirmations();
+      const records = JSON.parse(String(raw || '[]'));
+      if (!Array.isArray(records) || records.length === 0) return 0;
+
+      const ackIds = [];
+      let anyDataChanged = false;
+
+      records.forEach(rec => {
+        if (!rec || typeof rec !== 'object') return;
+        const dk = String(rec.dateKey || '');
+        const idx = Number(rec.doseIndex);
+        const status = (rec.status === 'yes' || rec.status === 'no') ? rec.status : null;
+        if (!isValidDateKeyFormat(dk) || !Number.isInteger(idx) || idx < 0 || !status) return;
+
+        const res = applyMedicineDoseResponseToDay(dk, idx, status, { fromNativeSync: true });
+        if (res.changed) {
+          anyDataChanged = true;
+          appliedCount++;
+        }
+        applyProgressMilestonesIdempotentForDate(dk, res.data);
+        if (rec.id) ackIds.push(String(rec.id));
+      });
+
+      if (ackIds.length > 0 && hasNativeMethod('acknowledgeMedicineConfirmations')) {
+        window.AndroidBridge.acknowledgeMedicineConfirmations(JSON.stringify(ackIds));
+      }
+
+      if (anyDataChanged && getUserProfile()) {
+        await renderHome();
+      }
+    } catch (e) {}
+    return appliedCount;
+  };
+
+  window.onNativeMedicineRingtonePicked = function(uriStr, titleStr) {
+    const cur = getMedicineSchedule();
+    saveMedicineSchedule({
+      ...cur,
+      ringtoneUri: String(uriStr || ''),
+      ringtoneTitle: String(titleStr || '')
+    });
+    renderMedicineScheduleSettings();
+    const en = getLang() === 'en';
+    showToast(en
+      ? `Medicine ringtone updated: ${titleStr || 'Default'}`
+      : `Suoneria medicinali aggiornata: ${titleStr || 'Predefinita'}`);
+  };
+
+  window.onNativeMedicinePermissionChanged = function(statusJson) {
+    try {
+      const parsed = JSON.parse(String(statusJson || '{}'));
+      renderMedicinePermissionBanner(parsed);
+    } catch (e) {}
+  };
+
+  window.onNativeOpenMedicineTab = function() {
+    if (!getUserProfile()) return;
+    showView('view-home');
+    switchHomeTab(2, true);
+    if (typeof window.syncNativeMedicineConfirmations === 'function') {
+      window.syncNativeMedicineConfirmations();
+    }
+  };
+
   function toggleMoodNotifications() {
     if (hasNativeMethod('requestNotificationPermission')) {
       try { window.AndroidBridge.requestNotificationPermission(); } catch (e) {}
@@ -5475,7 +6106,8 @@
   function checkTimeTriggers() {
     const nativeHandlesAlarm = hasNativeMethod('scheduleAlarm');
     const nativeHandlesMood = hasNativeMethod('setMoodNotifications');
-    if (nativeHandlesAlarm && nativeHandlesMood) return;
+    const nativeHandlesMedicine = hasNativeMethod('syncMedicineSchedule');
+    if (nativeHandlesAlarm && nativeHandlesMood && nativeHandlesMedicine) return;
 
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
@@ -5510,13 +6142,15 @@
       }
     }
 
-    if (!nativeHandlesMood && isTrackMedicineEnabled() && localStorage.getItem('mood_notif_enabled') === 'true') {
+    if (!nativeHandlesMedicine && isTrackMedicineEnabled()) {
       const dataMed = getDayData(todayKey);
       const schedMed = getMedicineSchedule();
-      if (!dataMed.riposo && isMedicineDueOnDate(todayKey, schedMed) && schedMed.mode !== 'multidose') {
+      // Indipendente dai giorni di riposo (dataMed.riposo)
+      if (schedMed.remindersEnabled !== false && isMedicineDueOnDate(todayKey, schedMed) && schedMed.mode !== 'multidose') {
         const medTime = schedMed.reminderTime || '08:30';
         const medFiredKey = `med_single_notif_${todayKey}_${medTime}`;
-        if (currentHHMM === medTime && dataMed.medicine !== 'green' && sessionStorage.getItem(medFiredKey) !== '1') {
+        const statesMed = getMedicineDoseStatesForDay(dataMed, 1);
+        if (currentHHMM === medTime && statesMed[0] === null && sessionStorage.getItem(medFiredKey) !== '1') {
           try { sessionStorage.setItem(medFiredKey, '1'); } catch (e) {}
           sendSystemNotification(
             '💊 Promemoria medicine',
@@ -5528,12 +6162,12 @@
           );
         }
       }
-      if (!dataMed.riposo && isMedicineDueOnDate(todayKey, schedMed) && schedMed.mode === 'multidose') {
-        const doneArr = Array.isArray(dataMed.medicine_doses) ? dataMed.medicine_doses.map(Number) : [];
+      if (schedMed.remindersEnabled !== false && isMedicineDueOnDate(todayKey, schedMed) && schedMed.mode === 'multidose') {
+        const statesMed = getMedicineDoseStatesForDay(dataMed, schedMed.dosesPerDay);
         for (let dIdx = 0; dIdx < schedMed.dosesPerDay; dIdx++) {
           const targetT = schedMed.doseTimes[dIdx] || DEFAULT_DOSE_TIMES[dIdx];
           const firedKey = `med_dose_notif_${todayKey}_${dIdx}_${targetT}`;
-          if (currentHHMM === targetT && !doneArr.includes(dIdx) && sessionStorage.getItem(firedKey) !== '1') {
+          if (currentHHMM === targetT && statesMed[dIdx] === null && sessionStorage.getItem(firedKey) !== '1') {
             try { sessionStorage.setItem(firedKey, '1'); } catch (e) {}
             sendSystemNotification(
               '💊 Promemoria dose',
@@ -5760,10 +6394,13 @@
         content.appendChild(dateDiv);
 
         const mealsDiv = document.createElement('div');
-        if (cfg.trackMedicine || info.medicine !== null) {
+        const hasMedInfo = cfg.trackMedicine || info.medicine !== null ||
+          (info.medicine_dose_states && Object.keys(info.medicine_dose_states).length > 0) ||
+          (Array.isArray(info.medicine_doses) && info.medicine_doses.length > 0);
+        if (hasMedInfo) {
           mealsDiv.appendChild(document.createTextNode('💊 Med: '));
           const bMed = document.createElement('b');
-          bMed.textContent = info.medicine === 'green' ? yesLbl : 'No';
+          bMed.textContent = formatMedicineDaySummary(info, cfg, d, en);
           mealsDiv.appendChild(bMed);
           mealsDiv.appendChild(document.createTextNode(` | 🍽️ ${pastoStr}`));
         } else {
@@ -5855,8 +6492,11 @@
       const merendaStr = info.merenda === 'green' ? (en ? ' | Snack: Yes' : ' | Merenda: Sì') : '';
       const sleepStr = formatSleepSummary(info);
       const sleepPart = sleepStr ? ` | ${sleepStr}` : '';
-      const medPart = (cfg.trackMedicine || info.medicine !== null)
-        ? ` | Med: ${info.medicine === 'green' ? yesLbl : 'No'}`
+      const hasMedInfo = cfg.trackMedicine || info.medicine !== null ||
+        (info.medicine_dose_states && Object.keys(info.medicine_dose_states).length > 0) ||
+        (Array.isArray(info.medicine_doses) && info.medicine_doses.length > 0);
+      const medPart = hasMedInfo
+        ? ` | Med: ${formatMedicineDaySummary(info, cfg, d, en)}`
         : '';
       const optParts = [];
       if (cfg.trackAlcol || info.alcol !== null) optParts.push(`${en ? 'Alcohol' : 'Alcol'}: ${info.alcol === 'red' ? 'No' : (info.alcol === 'green' ? yesLbl : '-')}`);
@@ -6195,7 +6835,10 @@
     const day = getDayData(dateKey);
     const hasTracker = Boolean(
       day.riposo || day.merenda === 'green' || day.sonno_ore != null || day.riposino ||
-      day.medicine !== null || day.colazione !== null || day.pranzo !== null ||
+      day.medicine !== null ||
+      (day.medicine_dose_states && Object.keys(day.medicine_dose_states).length > 0) ||
+      (Array.isArray(day.medicine_doses) && day.medicine_doses.length > 0) ||
+      day.colazione !== null || day.pranzo !== null ||
       day.cena !== null || day.alcol !== null || day.sostanze !== null ||
       (day.custom && Object.keys(day.custom).length > 0) ||
       day.umore_mattino || day.umore_pomeriggio || day.umore_sera
@@ -6313,7 +6956,12 @@
 
     const dayCfg = getDayEffectiveConfig(d);
     const items = [];
-    if (d.medicine === 'green') items.push(en ? '💊 Medicines taken' : '💊 Medicine prese');
+    const hasMedRecorded = d.medicine !== null ||
+      (d.medicine_dose_states && Object.keys(d.medicine_dose_states).length > 0) ||
+      (Array.isArray(d.medicine_doses) && d.medicine_doses.length > 0);
+    if (hasMedRecorded) {
+      items.push(`💊 ${en ? 'Medicines' : 'Medicine'}: ${formatMedicineDaySummary(d, dayCfg, dateKey, en)}`);
+    }
     if (d.colazione === 'green') items.push(en ? '🥐 Breakfast done' : '🥐 Colazione fatta');
     if (d.pranzo === 'green') items.push(en ? '🍝 Lunch done' : '🍝 Pranzo fatto');
     if (d.merenda === 'green') items.push(en ? '🍎 Snack (extra)' : '🍎 Merenda fatta (extra)');
@@ -7678,6 +8326,21 @@
     const base = createEmptyDayData();
     if (!rawDay || typeof rawDay !== 'object' || Array.isArray(rawDay)) return base;
     base.medicine = sanitizeChoiceValue(rawDay.medicine);
+    if (Array.isArray(rawDay.medicine_doses)) {
+      const cleanDoses = Array.from(new Set(
+        rawDay.medicine_doses.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 3)
+      )).sort();
+      if (cleanDoses.length) base.medicine_doses = cleanDoses;
+    }
+    if (rawDay.medicine_dose_states && typeof rawDay.medicine_dose_states === 'object' && !Array.isArray(rawDay.medicine_dose_states)) {
+      const cleanStates = {};
+      Object.entries(rawDay.medicine_dose_states).forEach(([k, v]) => {
+        if (/^[0-3]$/.test(k) && (v === 'yes' || v === 'no')) {
+          cleanStates[k] = v;
+        }
+      });
+      if (Object.keys(cleanStates).length) base.medicine_dose_states = cleanStates;
+    }
     base.colazione = sanitizeChoiceValue(rawDay.colazione);
     base.pranzo = sanitizeChoiceValue(rawDay.pranzo);
     base.cena = sanitizeChoiceValue(rawDay.cena);
@@ -8002,6 +8665,7 @@
       buildSleepSelects();
       syncNativeAlarmIfEnabled();
       syncNativeMoodNotifications();
+      syncNativeMedicineReminders();
       await renderHome();
       showView('view-home');
       showToast(getLang() === 'en' ? 'Backup restored successfully! ✨' : 'Backup ripristinato con successo! ✨');
@@ -8034,7 +8698,11 @@
       const rows = payload.categories.days.slice().reverse().map(item => {
         const d = item.data;
         const pctLbl = d.riposo ? 'Riposo' : `${item.percentage}%`;
-        const medPart = (isTrackMedicineEnabled() || d.medicine !== null) ? `Med ${d.medicine === 'green' ? 'Sì' : '-'}, ` : '';
+        const dayCfg = getDayEffectiveConfig(d);
+        const hasMedInfo = dayCfg.trackMedicine || d.medicine !== null ||
+          (d.medicine_dose_states && Object.keys(d.medicine_dose_states).length > 0) ||
+          (Array.isArray(d.medicine_doses) && d.medicine_doses.length > 0);
+        const medPart = hasMedInfo ? `Med ${escapeHtml(formatMedicineDaySummary(d, dayCfg, item.date, false))}, ` : '';
         const merPart = d.merenda === 'green' ? ', Merenda ✓' : '';
         const sleepStr = formatSleepSummary(d);
         const sleepPart = sleepStr ? `, ${escapeHtml(sleepStr)}` : '';
@@ -9111,6 +9779,8 @@
     todayData.configSnapshot = buildCurrentConfigSnapshot();
     todayData.savedPercentage = computePercentageWithConfig(todayData, todayData.configSnapshot);
     saveDayData(today, todayData, true);
+    renderMedicineScheduleSettings();
+    syncNativeMedicineReminders();
     await renderHome();
     showToast(getLang() === 'en' ? 'Medicines hidden (not counted)' : 'Medicine nascoste (non influiscono sulle percentuali)');
   }
@@ -9131,6 +9801,8 @@
       todayData.configSnapshot = buildCurrentConfigSnapshot();
       todayData.savedPercentage = computePercentageWithConfig(todayData, todayData.configSnapshot);
       saveDayData(today, todayData, true);
+      renderMedicineScheduleSettings();
+      syncNativeMedicineReminders();
       await renderHome();
       showToast(getLang() === 'en' ? 'Medicines: shown and counted' : 'Medicine: attivate nel calcolo obiettivi');
       return;
@@ -9250,7 +9922,14 @@
     }
   }
   setInterval(checkMidnightRollover, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkMidnightRollover(); });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      checkMidnightRollover();
+      if (typeof window.syncNativeMedicineConfirmations === 'function') {
+        window.syncNativeMedicineConfirmations();
+      }
+    }
+  });
 
   // --- NAVIGAZIONE A 4 SCHEDE, SWIPE GESTURE E INDICATORE SCORRIMENTO ---
   let currentHomeTab = 1;
@@ -9687,6 +10366,13 @@
 
   syncNativeAlarmIfEnabled();
   syncNativeMoodNotifications();
+  Promise.resolve(
+    typeof window.syncNativeMedicineConfirmations === 'function'
+      ? window.syncNativeMedicineConfirmations()
+      : 0
+  ).finally(() => {
+    syncNativeMedicineReminders();
+  });
   initPinProtection();
   maybeStartFirstRunCoach();
 </script>

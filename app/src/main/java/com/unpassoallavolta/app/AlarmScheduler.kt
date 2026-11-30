@@ -179,6 +179,7 @@ object AlarmScheduler {
         if (p.getBoolean(KEY_MOOD_ENABLED, false)) {
             saveAndScheduleMoodReminders(context, true)
         }
+        MedicineReminderManager.handleBootReschedule(context)
     }
 
     private fun computeNextTriggerMillis(hour: Int, minute: Int, forceNextDay: Boolean): Long {
