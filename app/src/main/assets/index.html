@@ -2868,6 +2868,78 @@
       color: #F6DCAA;
     }
 
+    #med-confirm-overlay .med-confirm-btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+      transition: transform 0.14s ease, opacity 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    #med-confirm-overlay .med-confirm-btn-danger {
+      background: #B3261E;
+      color: #FFFFFF;
+      transition: transform 0.14s ease, opacity 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    #med-confirm-overlay .sos-btn:active {
+      transform: scale(0.985);
+    }
+
+    #med-confirm-overlay .sos-btn:focus-visible {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: 2px;
+    }
+
+    html[data-theme="dark"] #med-confirm-overlay {
+      background: rgba(8, 12, 10, 0.78);
+      backdrop-filter: blur(2px);
+    }
+
+    html[data-theme="dark"] #med-confirm-overlay .sos-box {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    html[data-theme="dark"] #med-confirm-title {
+      color: var(--accent-dark);
+    }
+
+    html[data-theme="dark"] #med-confirm-text {
+      color: var(--text);
+    }
+
+    html[data-theme="dark"] #med-confirm-warning {
+      background: rgba(180, 126, 32, 0.22);
+      border: 1px solid rgba(242, 201, 125, 0.44);
+      color: #F6DCAA;
+    }
+
+    html[data-theme="dark"] #med-confirm-overlay .med-confirm-btn-primary {
+      background: var(--accent);
+      color: #13201B;
+      border: 1px solid rgba(181, 213, 200, 0.35);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+    }
+
+    html[data-theme="dark"] #med-confirm-overlay .med-confirm-btn-danger {
+      background: #9E332E;
+      color: #FFF5F4;
+      border: 1px solid rgba(242, 160, 155, 0.42);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+    }
+
+    html[data-theme="dark"] #med-confirm-overlay .sos-no {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border-soft);
+    }
+
+    html[data-theme="dark"] #med-confirm-overlay .sos-btn:focus-visible {
+      outline: 2px solid var(--accent-dark);
+      outline-offset: 2px;
+    }
+
     html[data-theme="dark"] .med-v2-item,
     html[data-theme="dark"] .med-v2-editor,
     html[data-theme="dark"] .adh-med-card {
@@ -4324,8 +4396,8 @@
     <h3 id="med-confirm-title" style="color: var(--accent-dark);">💊 Conferma</h3>
     <p id="med-confirm-text" style="margin-bottom: 12px; line-height: 1.5;"></p>
     <p id="med-confirm-warning" class="med-perm-banner" style="display: none; margin: 0 0 12px; text-align: left;"></p>
-    <button id="med-confirm-yes" class="sos-btn" style="background: var(--accent); color: #fff;" onclick="advanceMedicineConfirm()">Continua</button>
-    <button id="med-confirm-alt" class="sos-btn" style="display: none; background: #B3261E; color: #fff;" onclick="handleMedicineConfirmAlt()">No</button>
+    <button id="med-confirm-yes" class="sos-btn med-confirm-btn-primary" onclick="advanceMedicineConfirm()">Continua</button>
+    <button id="med-confirm-alt" class="sos-btn med-confirm-btn-danger" style="display: none;" onclick="handleMedicineConfirmAlt()">No</button>
     <button id="med-confirm-no" class="sos-btn sos-no" onclick="cancelMedicineConfirm()">Annulla</button>
   </div>
 </div>
@@ -13576,15 +13648,24 @@
     }
 
     const en = getLang() === 'en';
+    const setBtnTone = (btn, tone) => {
+      if (!btn) return;
+      btn.style.background = '';
+      btn.style.color = '';
+      btn.classList.toggle('med-confirm-btn-primary', tone === 'primary');
+      btn.classList.toggle('med-confirm-btn-danger', tone === 'danger');
+    };
     if (warn) {
       warn.style.display = 'none';
       warn.textContent = '';
     }
     if (altBtn) {
       altBtn.style.display = 'none';
+      setBtnTone(altBtn, 'danger');
     }
     yesBtn.style.display = 'block';
     noBtn.style.display = 'block';
+    setBtnTone(yesBtn, 'primary');
 
     if (st.mode === 'activate_medicine') {
       if (st.step === 1) {
@@ -13593,11 +13674,11 @@
           ? 'Was this medicine prescribed to you by a doctor?'
           : 'Questa medicina ti è stata prescritta da un medico?';
         yesBtn.textContent = en ? 'Yes, prescribed by a doctor' : 'Sì, è prescritta da un medico';
-        yesBtn.style.background = 'var(--accent)';
+        setBtnTone(yesBtn, 'primary');
         if (altBtn) {
           altBtn.style.display = 'block';
           altBtn.textContent = en ? 'No, not prescribed' : 'No, non è prescritta';
-          altBtn.style.background = '#B3261E';
+          setBtnTone(altBtn, 'danger');
         }
         noBtn.textContent = en ? 'Cancel' : 'Annulla';
       } else if (st.step === 2) {
@@ -13606,11 +13687,11 @@
           ? 'Have you verified that the name, dosage, and times entered match your prescription?'
           : 'Hai verificato che nome, dosaggio e orari inseriti corrispondano alla prescrizione?';
         yesBtn.textContent = en ? 'Yes, I verified everything' : 'Sì, ho verificato tutto';
-        yesBtn.style.background = 'var(--accent)';
+        setBtnTone(yesBtn, 'primary');
         if (altBtn) {
           altBtn.style.display = 'block';
           altBtn.textContent = en ? 'No, let me double-check' : 'No, voglio verificare prima';
-          altBtn.style.background = '#B3261E';
+          setBtnTone(altBtn, 'danger');
         }
         noBtn.textContent = en ? 'Cancel' : 'Annulla';
       } else {
@@ -13639,11 +13720,11 @@
           ? 'Was stopping this medicine indicated by your doctor?'
           : 'La sospensione di questa medicina è stata indicata dal medico?';
         yesBtn.textContent = en ? 'Yes, indicated by my doctor' : 'Sì, indicata dal medico';
-        yesBtn.style.background = 'var(--accent)';
+        setBtnTone(yesBtn, 'primary');
         if (altBtn) {
           altBtn.style.display = 'block';
           altBtn.textContent = en ? 'No, not indicated by a doctor' : 'No, non indicata dal medico';
-          altBtn.style.background = '#B3261E';
+          setBtnTone(altBtn, 'danger');
         }
         noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
       } else if (st.step === 2) {
@@ -13652,11 +13733,11 @@
           ? 'Have you checked with your doctor or pharmacist on how to manage the interruption?'
           : 'Hai verificato con il medico o il farmacista come gestire l\'interruzione?';
         yesBtn.textContent = en ? 'Yes, I checked' : 'Sì, ho verificato';
-        yesBtn.style.background = 'var(--accent)';
+        setBtnTone(yesBtn, 'primary');
         if (altBtn) {
           altBtn.style.display = 'block';
           altBtn.textContent = en ? 'No, not yet' : 'No, non ancora';
-          altBtn.style.background = '#B3261E';
+          setBtnTone(altBtn, 'danger');
         }
         noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
       } else {
@@ -13672,7 +13753,7 @@
             : 'L\'app non obbliga nessuno a continuare una terapia: se desideri comunque interrompere i promemoria puoi procedere qui sotto. Lo storico e i badge già conquistati resteranno conservati.';
         }
         yesBtn.textContent = en ? 'Stop reminders anyway' : 'Disattiva comunque i promemoria';
-        yesBtn.style.background = '#B3261E';
+        setBtnTone(yesBtn, 'danger');
         noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
       }
     } else {
@@ -13685,7 +13766,7 @@
           ? 'Do you really want to turn off the medicines section?'
           : 'Vuoi davvero disattivare la sezione medicine?';
         yesBtn.textContent = en ? 'Continue' : 'Continua';
-        yesBtn.style.background = 'var(--accent)';
+        setBtnTone(yesBtn, 'primary');
         noBtn.textContent = en ? 'Cancel' : 'Annulla';
       } else {
         title.textContent = en ? '🩺 Medical check' : '🩺 Verifica importante';
@@ -13693,7 +13774,7 @@
           ? 'Are you sure that no doctor has prescribed you medication to take regularly?'
           : `Sei ${cert} che nessun medico ti abbia prescritto farmaci da assumere regolarmente?`;
         yesBtn.textContent = en ? 'Yes, confirm and disable' : 'Sì, confermo e disattiva';
-        yesBtn.style.background = '#B3261E';
+        setBtnTone(yesBtn, 'danger');
         noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
       }
     }
