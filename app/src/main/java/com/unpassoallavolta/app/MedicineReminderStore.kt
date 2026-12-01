@@ -47,7 +47,7 @@ object MedicineReminderStore {
         return if (raw.isNullOrBlank()) {
             MedicineScheduleConfig(anchorDate = fallbackDate).sanitized(fallbackDate)
         } else {
-            configFromJsonString(raw, fallbackDate)
+            configFromJsonString(raw, fallbackDate, context)
         }
     }
 
@@ -325,7 +325,11 @@ object MedicineReminderStore {
         }
     }
 
-    fun configFromJsonString(jsonStr: String, fallbackAnchorDate: String): MedicineScheduleConfig {
+    fun configFromJsonString(
+        jsonStr: String,
+        fallbackAnchorDate: String,
+        context: Context? = null
+    ): MedicineScheduleConfig {
         return try {
             val obj = JSONObject(jsonStr)
             val weekdays = mutableListOf<Int>()
@@ -356,7 +360,8 @@ object MedicineReminderStore {
                 ringtoneUri = obj.optString("ringtoneUri", ""),
                 ringtoneTitle = obj.optString("ringtoneTitle", "")
             ).sanitized(fallbackAnchorDate)
-        } catch (_: Exception) {
+        } catch (ex: Exception) {
+            MedDebugLog.e(context, "STORE_CONFIG_PARSE_ERROR fallbackDefault=08:30", ex)
             MedicineScheduleConfig(anchorDate = fallbackAnchorDate).sanitized(fallbackAnchorDate)
         }
     }
@@ -417,7 +422,10 @@ object MedicineReminderStore {
         return result
     }
 
-    fun parseManualStatesJson(jsonStr: String?): Pair<String, Map<Int, MedicineDoseStatus>>? {
+    fun parseManualStatesJson(
+        jsonStr: String?,
+        context: Context? = null
+    ): Pair<String, Map<Int, MedicineDoseStatus>>? {
         if (jsonStr.isNullOrBlank()) return null
         return try {
             val obj = JSONObject(jsonStr)
@@ -435,7 +443,8 @@ object MedicineReminderStore {
                 }
             }
             dateKey to map
-        } catch (_: Exception) {
+        } catch (ex: Exception) {
+            MedDebugLog.e(context, "STORE_STATES_PARSE_ERROR", ex)
             null
         }
     }

@@ -4,6 +4,8 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlarmManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -782,14 +784,63 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         @JavascriptInterface
         fun syncMedicineSchedule(configJson: String, todayStatesJson: String) {
+            MedDebugLog.d(
+                this@MainActivity,
+                "BRIDGE_RX syncMedicineSchedule configLen=${configJson.length} statesLen=${todayStatesJson.length}"
+            )
             runOnUiThread {
-                MedicineReminderManager.syncConfigAndReschedule(
-                    this@MainActivity,
-                    configJson,
-                    todayStatesJson
-                )
-                pushMedicinePermissionStatusToJs()
+                try {
+                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncConfigAndReschedule start")
+                    MedicineReminderManager.syncConfigAndReschedule(
+                        this@MainActivity,
+                        configJson,
+                        todayStatesJson
+                    )
+                    pushMedicinePermissionStatusToJs()
+                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncConfigAndReschedule done")
+                } catch (t: Throwable) {
+                    MedDebugLog.e(this@MainActivity, "BRIDGE_UI_ERROR syncMedicineSchedule", t)
+                    throw t
+                }
             }
+        }
+
+        @JavascriptInterface
+        fun isDebugBuild(): Boolean {
+            return MedDebugLog.isDebugBuild(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun logMedicineDebugEvent(message: String) {
+            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return
+            val safe = message.replace(Regex("[\\r\\n]+"), " ").take(240)
+            MedDebugLog.d(this@MainActivity, safe)
+        }
+
+        @JavascriptInterface
+        fun getMedicineDebugLog(): String {
+            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return ""
+            return MedDebugLog.readBufferedLog(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun copyMedicineDebugLog(): Boolean {
+            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return false
+            val text = MedDebugLog.readBufferedLog(this@MainActivity)
+            return try {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("UPAV_MED_DEBUG", text))
+                true
+            } catch (ex: Exception) {
+                MedDebugLog.e(this@MainActivity, "DEBUG_COPY_ERROR", ex)
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun clearMedicineDebugLog() {
+            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return
+            MedDebugLog.clearBufferedLog(this@MainActivity)
         }
 
         @JavascriptInterface

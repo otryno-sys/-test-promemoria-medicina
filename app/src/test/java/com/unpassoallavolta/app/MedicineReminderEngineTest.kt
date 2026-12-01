@@ -417,4 +417,58 @@ class MedicineReminderEngineTest {
         assertEquals(1, parsedResp.size)
         assertEquals(rec, parsedResp[rec.doseKey])
     }
+
+    @Test
+    fun diagnosticLogger_enforces80LineLimitDebugOnlyGateAndPrivacySanitization() {
+        assertEquals("UPAV_MED_DEBUG", MedDebugLog.TAG)
+        assertEquals(80, MedDebugLog.MAX_LINES)
+
+        // Release builds do not have FLAG_DEBUGGABLE (0x2); Debug builds do
+        assertFalse(MedDebugLog.isDebuggableFlags(0))
+        assertTrue(MedDebugLog.isDebuggableFlags(android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE))
+
+        // Ring buffer strictly bounded to 80 lines (keeps newest)
+        var lines = emptyList<String>()
+        for (i in 1..120) {
+            lines = MedDebugLog.appendBounded(lines, "line-$i")
+        }
+        assertEquals(80, lines.size)
+        assertEquals("line-41", lines.first())
+        assertEquals("line-120", lines.last())
+
+        // Sanitized config never includes custom ringtone URI or title
+        val custom = MedicineScheduleConfig(
+            enabled = true,
+            remindersEnabled = true,
+            mode = MedicineMode.DAILY,
+            reminderTime = "14:25",
+            ringtoneUri = "content://secret-user-ringtone/my_medicine_name",
+            ringtoneTitle = "Personal Private Name"
+        )
+        val summary = MedDebugLog.sanitizeConfigSummary(custom)
+        assertTrue(summary.contains("reminderTime=14:25"))
+        assertTrue(summary.contains("hasCustomRingtone=true"))
+        assertFalse(summary.contains("secret-user-ringtone"))
+        assertFalse(summary.contains("Personal Private Name"))
+
+        // Throwable formatting must NEVER leak raw exception message or JSON fragments
+        val leakyEx = org.json.JSONException("Unterminated object at character 10 of {\"medicine\":\"SecretPill\",\"note\":\"Private\"}")
+        val formattedEx = MedDebugLog.formatSafeThrowable(leakyEx)
+        assertTrue(formattedEx.contains("JSONException"))
+        assertFalse(formattedEx.contains("SecretPill"))
+        assertFalse(formattedEx.contains("Private"))
+        assertFalse(formattedEx.contains("Unterminated"))
+
+        // States summary masks yes/no as answered and none as unanswered
+        val statesSummary = MedDebugLog.sanitizeStatesSummary(
+            "2026-12-01" to mapOf(
+                0 to MedicineDoseStatus.YES,
+                1 to MedicineDoseStatus.NO,
+                2 to MedicineDoseStatus.NONE
+            )
+        )
+        assertEquals("dateKey=2026-12-01 states={0=answered,1=answered,2=unanswered}", statesSummary)
+        assertFalse(statesSummary.contains("yes"))
+        assertFalse(statesSummary.contains("no"))
+    }
 }

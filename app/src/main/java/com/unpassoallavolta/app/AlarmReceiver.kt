@@ -85,7 +85,22 @@ class AlarmReceiver : BroadcastReceiver() {
             }
 
             ACTION_MEDICINE_ALARM -> {
-                MedicineReminderManager.handleAlarmTrigger(context, intent)
+                val dk = intent.getStringExtra(MedicineReminderManager.EXTRA_DATE_KEY) ?: "null"
+                val idx = intent.getIntExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, -1)
+                val tm = intent.getStringExtra(MedicineReminderManager.EXTRA_TIME_HHMM) ?: "null"
+                val schedMs = intent.getLongExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, 0L)
+                val nowMs = System.currentTimeMillis()
+                val driftSec = if (schedMs > 0L) (nowMs - schedMs) / 1000L else -999999L
+                MedDebugLog.d(
+                    context,
+                    "RECEIVER_RX action=ACTION_MEDICINE_ALARM dateKey=$dk doseIndex=$idx time=$tm scheduledMs=$schedMs nowMs=$nowMs driftSec=$driftSec"
+                )
+                try {
+                    MedicineReminderManager.handleAlarmTrigger(context, intent)
+                } catch (t: Throwable) {
+                    MedDebugLog.e(context, "RECEIVER_MEDICINE_ERROR dateKey=$dk doseIndex=$idx", t)
+                    throw t
+                }
             }
 
             ACTION_MEDICINE_EXPIRE -> {

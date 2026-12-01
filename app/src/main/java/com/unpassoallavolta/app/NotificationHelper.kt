@@ -244,7 +244,13 @@ object NotificationHelper {
         notifId: Int,
         remainingMillis: Long
     ) {
-        if (remainingMillis <= 0L) return
+        if (remainingMillis <= 0L) {
+            MedDebugLog.w(
+                context,
+                "NOTIF_SKIP_NON_POSITIVE_REMAINING notifId=$notifId doseKey=${dose.doseKey} remainingMs=$remainingMillis"
+            )
+            return
+        }
         val channelId = ensureMedicineChannel(context, config)
         val slotOffset = (notifId - 3000).coerceAtLeast(0)
 
@@ -326,7 +332,23 @@ object NotificationHelper {
         }
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(notifId, builder.build())
+        val appNotifsEnabled = nm.areNotificationsEnabled()
+        val channelImportance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.getNotificationChannel(channelId)?.importance ?: -1
+        } else {
+            -1
+        }
+        MedDebugLog.d(
+            context,
+            "NOTIF_POST_ATTEMPT notifId=$notifId doseKey=${dose.doseKey} channelId=$channelId remainingMs=$remainingMillis appNotifsEnabled=$appNotifsEnabled channelImportance=$channelImportance"
+        )
+        try {
+            nm.notify(notifId, builder.build())
+            MedDebugLog.d(context, "NOTIF_POST_OK notifId=$notifId channelId=$channelId")
+        } catch (t: Throwable) {
+            MedDebugLog.e(context, "NOTIF_POST_ERROR notifId=$notifId channelId=$channelId", t)
+            throw t
+        }
     }
 
     fun cancelNotification(context: Context, notifId: Int) {

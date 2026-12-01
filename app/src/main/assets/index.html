@@ -3003,6 +3003,15 @@
                 <div id="med-perm-text"></div>
                 <button type="button" id="btn-med-perm-grant" class="med-perm-btn" onclick="requestMedicineNativePermissions()">Attiva autorizzazioni</button>
               </div>
+              <div id="med-debug-log-box" style="display: none; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(92,131,116,0.10); border: 1px dashed var(--accent); font-size: 0.74rem;">
+                <div style="font-weight: 700; color: var(--accent-dark); margin-bottom: 6px;">🛠️ Diagnostica promemoria (solo Debug · max 80 righe)</div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" id="btn-med-debug-copy" class="med-ringtone-btn" onclick="copyMedicineDebugLog()">Copia log diagnostici</button>
+                  <button type="button" id="btn-med-debug-view" class="med-ringtone-btn" onclick="toggleMedicineDebugLogPreview()">Mostra / Aggiorna</button>
+                  <button type="button" id="btn-med-debug-clear" class="med-ringtone-btn" onclick="clearMedicineDebugLog()">Pulisci</button>
+                </div>
+                <pre id="med-debug-log-pre" style="display: none; margin: 8px 0 0; padding: 8px; border-radius: 8px; background: rgba(0,0,0,0.06); font-size: 0.68rem; line-height: 1.35; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word;"></pre>
+              </div>
             </div>
           </div>
           <p id="med-schedule-help" style="font-size: 0.76rem; color: var(--muted); margin: 8px 0 0; line-height: 1.4;"></p>
@@ -6150,6 +6159,7 @@
       ringLabel.textContent = resolvedTitle || (en ? 'System default' : 'Predefinita di sistema');
     }
     renderMedicinePermissionBanner();
+    renderMedicineDebugBox();
 
     if (helpEl) {
       if (sched.mode === 'weekdays') {
@@ -6599,8 +6609,62 @@
     } catch (e) {}
   }
 
+  function isNativeDebugBuild() {
+    if (!hasNativeMethod('isDebugBuild')) return false;
+    try {
+      return window.AndroidBridge.isDebugBuild() === true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function renderMedicineDebugBox() {
+    const box = document.getElementById('med-debug-log-box');
+    if (!box) return;
+    if (!isNativeDebugBuild()) {
+      box.style.display = 'none';
+      const pre = document.getElementById('med-debug-log-pre');
+      if (pre) {
+        pre.style.display = 'none';
+        pre.textContent = '';
+      }
+      return;
+    }
+    box.style.display = 'block';
+  }
+
+  function copyMedicineDebugLog() {
+    if (!isNativeDebugBuild() || !hasNativeMethod('copyMedicineDebugLog')) return;
+    const ok = window.AndroidBridge.copyMedicineDebugLog() === true;
+    showToast(ok ? 'Log diagnostici copiati negli appunti' : 'Impossibile copiare i log diagnostici');
+  }
+
+  function toggleMedicineDebugLogPreview() {
+    if (!isNativeDebugBuild() || !hasNativeMethod('getMedicineDebugLog')) return;
+    const pre = document.getElementById('med-debug-log-pre');
+    if (!pre) return;
+    const content = String(window.AndroidBridge.getMedicineDebugLog() || '');
+    pre.textContent = content || '(Nessun evento registrato)';
+    pre.style.display = 'block';
+  }
+
+  function clearMedicineDebugLog() {
+    if (!isNativeDebugBuild() || !hasNativeMethod('clearMedicineDebugLog')) return;
+    window.AndroidBridge.clearMedicineDebugLog();
+    const pre = document.getElementById('med-debug-log-pre');
+    if (pre) {
+      pre.textContent = '(Log puliti)';
+    }
+    showToast('Log diagnostici puliti');
+  }
+
   function syncNativeMedicineReminders() {
-    if (!hasNativeMethod('syncMedicineSchedule')) return;
+    if (!hasNativeMethod('syncMedicineSchedule')) {
+      if (isNativeDebugBuild() && typeof console !== 'undefined' && console.warn) {
+        console.warn('[UPAV_MED_DEBUG] JS syncMedicineSchedule bridge unavailable');
+      }
+      return;
+    }
     try {
       const sched = getMedicineSchedule();
       const todayKey = getDateKey(0);
@@ -6608,8 +6672,11 @@
       const doses = sched.mode === 'multidose' ? sched.dosesPerDay : 1;
       const statesMap = getMedicineDoseStatesForDay(todayData, doses);
       const cleanStates = {};
+      const debugStatesParts = [];
       for (let i = 0; i < doses; i++) {
-        cleanStates[String(i)] = statesMap[i] || 'none';
+        const st = statesMap[i] || 'none';
+        cleanStates[String(i)] = st;
+        debugStatesParts.push(`${i}=${st === 'none' ? 'unanswered' : 'answered'}`);
       }
       const configPayload = {
         enabled: isTrackMedicineEnabled(),
@@ -6629,11 +6696,26 @@
         dateKey: todayKey,
         states: cleanStates
       };
+      if (isNativeDebugBuild() && hasNativeMethod('logMedicineDebugEvent')) {
+        window.AndroidBridge.logMedicineDebugEvent(
+          `JS_SYNC_SEND mode=${configPayload.mode} reminderTime=${configPayload.reminderTime} enabled=${configPayload.enabled} remindersEnabled=${configPayload.remindersEnabled} today=${todayKey} states={${debugStatesParts.join(',')}}`
+        );
+      }
       window.AndroidBridge.syncMedicineSchedule(
         JSON.stringify(configPayload),
         JSON.stringify(todayStatesPayload)
       );
-    } catch (e) {}
+    } catch (e) {
+      const safeErrName = (e && typeof e.name === 'string' && e.name) ? e.name : 'Error';
+      if (isNativeDebugBuild() && typeof console !== 'undefined' && console.error) {
+        console.error('[UPAV_MED_DEBUG] JS_SYNC_ERROR', safeErrName);
+      }
+      if (isNativeDebugBuild() && hasNativeMethod('logMedicineDebugEvent')) {
+        try {
+          window.AndroidBridge.logMedicineDebugEvent(`JS_SYNC_ERROR type=${safeErrName}`);
+        } catch (_) {}
+      }
+    }
   }
 
   function applyProgressMilestonesIdempotentForDate(dateKey, data) {

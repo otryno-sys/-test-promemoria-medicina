@@ -35,10 +35,12 @@ object MedicineReminderManager {
         zoneId: ZoneId = ZoneId.systemDefault()
     ) {
         val fallbackDate = MedicineReminderStore.parseTodayDateKey(nowMillis, zoneId)
-        val config = MedicineReminderStore.configFromJsonString(configJson, fallbackDate)
+        val config = MedicineReminderStore.configFromJsonString(configJson, fallbackDate, context)
+        MedDebugLog.d(context, "CONFIG_PARSED ${MedDebugLog.sanitizeConfigSummary(config)}")
         MedicineReminderStore.saveConfig(context, config, zoneId)
 
-        val parsedManual = MedicineReminderStore.parseManualStatesJson(todayStatesJson)
+        val parsedManual = MedicineReminderStore.parseManualStatesJson(todayStatesJson, context)
+        MedDebugLog.d(context, "TODAY_STATES_PARSED ${MedDebugLog.sanitizeStatesSummary(parsedManual)}")
         if (parsedManual != null) {
             val (dateKey, statesMap) = parsedManual
             MedicineReminderStore.mergeManualStatesFromJs(context, dateKey, statesMap, nowMillis, zoneId)
@@ -75,13 +77,31 @@ object MedicineReminderManager {
     ) {
         cancelAllTriggerAlarms(context)
         val config = MedicineReminderStore.loadConfig(context, zoneId)
+        val perm = getPermissionStatus(context)
+        val canExact = perm.optBoolean("exactAlarmsGranted", false)
+        val postNotif = perm.optBoolean("notificationsGranted", false)
+        MedDebugLog.d(
+            context,
+            "CONFIG_FLAGS enabled=${config.enabled} remindersEnabled=${config.remindersEnabled} activeForNotif=${config.isActiveForNotifications()}"
+        )
+        MedDebugLog.d(
+            context,
+            "PERMISSIONS sdk=${Build.VERSION.SDK_INT} canScheduleExactAlarms=$canExact postNotifGranted=$postNotif zone=${zoneId.id} nowMs=$nowMillis"
+        )
         if (!config.isActiveForNotifications()) {
+            MedDebugLog.w(context, "RESCHEDULE_ABORT inactive (enabled=${config.enabled}, remindersEnabled=${config.remindersEnabled})")
             cancelAllActiveNotificationsAndExpiryAlarms(context)
             return
         }
 
+        val todayDate = MedicineReminderStore.parseTodayDateKey(nowMillis, zoneId)
         val answeredKeys = MedicineReminderStore.getAnsweredDoseKeys(context, zoneId)
+        val answeredToday = answeredKeys.filter { it.startsWith("$todayDate#") }.sorted()
         val upcoming = MedicineReminderEngine.computeAllUpcomingDoses(config, nowMillis, answeredKeys, zoneId)
+        MedDebugLog.d(
+            context,
+            "UPCOMING_COMPUTED count=${upcoming.size} today=$todayDate answeredToday=$answeredToday totalAnswered=${answeredKeys.size}"
+        )
         upcoming.forEach { dose ->
             scheduleTriggerAlarm(context, dose)
         }
@@ -140,13 +160,23 @@ object MedicineReminderManager {
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ) {
-        val dateKey = intent.getStringExtra(EXTRA_DATE_KEY) ?: return
+        val dateKey = intent.getStringExtra(EXTRA_DATE_KEY)
+        if (dateKey == null) {
+            MedDebugLog.w(context, "TRIGGER_ABORT missing EXTRA_DATE_KEY")
+            return
+        }
         val doseIndex = intent.getIntExtra(EXTRA_DOSE_INDEX, -1)
-        if (doseIndex !in 0 until MAX_DOSE_SLOTS) return
+        if (doseIndex !in 0 until MAX_DOSE_SLOTS) {
+            MedDebugLog.w(context, "TRIGGER_ABORT invalid doseIndex=$doseIndex dateKey=$dateKey")
+            return
+        }
         val timeHHMM = intent.getStringExtra(EXTRA_TIME_HHMM) ?: "08:30"
         val scheduledAtMillis = intent.getLongExtra(EXTRA_SCHEDULED_MILLIS, 0L)
         val totalDoses = intent.getIntExtra(EXTRA_TOTAL_DOSES, 1).coerceIn(1, MAX_DOSE_SLOTS)
-        if (scheduledAtMillis <= 0L) return
+        if (scheduledAtMillis <= 0L) {
+            MedDebugLog.w(context, "TRIGGER_ABORT invalid scheduledAtMillis=$scheduledAtMillis dateKey=$dateKey slot=$doseIndex")
+            return
+        }
 
         val dose = ScheduledDose(
             dateKey = dateKey,
@@ -167,6 +197,11 @@ object MedicineReminderManager {
             nowMillis = nowMillis,
             answeredDoseKeys = answeredKeys,
             deliveredOccurrenceKeys = deliveredKeys
+        )
+        val remainingMs = MedicineReminderEngine.remainingValidityMillis(nowMillis, dose.scheduledAtMillis)
+        MedDebugLog.d(
+            context,
+            "TRIGGER_EVAL result=${evaluation.name} doseKey=${dose.doseKey} time=${dose.timeHHMM} scheduledMs=${dose.scheduledAtMillis} nowMs=$nowMillis driftSec=${(nowMillis - dose.scheduledAtMillis) / 1000L} answered=${answeredKeys.contains(dose.doseKey)} delivered=${deliveredKeys.contains(dose.occurrenceKey)} remainingMs=$remainingMs"
         )
 
         when (evaluation) {
@@ -384,6 +419,12 @@ object MedicineReminderManager {
 
     private fun scheduleTriggerAlarm(context: Context, dose: ScheduledDose) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val reqCode = REQ_MED_TRIGGER_BASE + dose.doseIndex
+        val nowMs = System.currentTimeMillis()
+        MedDebugLog.d(
+            context,
+            "ALARM_PREPARE type=TRIGGER reqCode=$reqCode slot=${dose.doseIndex} dateKey=${dose.dateKey} time=${dose.timeHHMM} scheduledMs=${dose.scheduledAtMillis} nowMs=$nowMs deltaSec=${(dose.scheduledAtMillis - nowMs) / 1000L}"
+        )
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_MEDICINE_ALARM
             putExtra(EXTRA_DATE_KEY, dose.dateKey)
@@ -394,15 +435,16 @@ object MedicineReminderManager {
         }
         val pi = PendingIntent.getBroadcast(
             context,
-            REQ_MED_TRIGGER_BASE + dose.doseIndex,
+            reqCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        scheduleExactOrFallback(am, dose.scheduledAtMillis, pi)
+        scheduleExactOrFallback(context, am, dose.scheduledAtMillis, pi, "TRIGGER#$reqCode(${dose.dateKey} ${dose.timeHHMM})")
     }
 
     private fun scheduleExpiryAlarm(context: Context, dose: ScheduledDose, notifId: Int) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val reqCode = REQ_MED_EXPIRE_BASE + dose.doseIndex
         val intent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_MEDICINE_EXPIRE
             putExtra(EXTRA_DATE_KEY, dose.dateKey)
@@ -411,23 +453,43 @@ object MedicineReminderManager {
         }
         val pi = PendingIntent.getBroadcast(
             context,
-            REQ_MED_EXPIRE_BASE + dose.doseIndex,
+            reqCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        scheduleExactOrFallback(am, dose.expiresAtMillis, pi)
+        scheduleExactOrFallback(context, am, dose.expiresAtMillis, pi, "EXPIRE#$reqCode(${dose.dateKey})")
     }
 
-    private fun scheduleExactOrFallback(am: AlarmManager, triggerAtMillis: Long, pi: PendingIntent) {
+    private fun scheduleExactOrFallback(
+        context: Context,
+        am: AlarmManager,
+        triggerAtMillis: Long,
+        pi: PendingIntent,
+        label: String
+    ) {
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        var fallbackReason = "canScheduleExactAlarms=false"
         if (canExact) {
             try {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+                MedDebugLog.d(context, "ALARM_SET_EXACT_OK label=$label triggerMs=$triggerAtMillis")
                 return
-            } catch (_: SecurityException) {
+            } catch (se: SecurityException) {
+                fallbackReason = "SecurityException"
+                MedDebugLog.e(context, "ALARM_SET_EXACT_SECURITY_EX label=$label triggerMs=$triggerAtMillis", se)
+            } catch (ex: Exception) {
+                MedDebugLog.e(context, "ALARM_SET_EXACT_ERROR label=$label triggerMs=$triggerAtMillis", ex)
+                throw ex
             }
         }
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+        MedDebugLog.w(context, "ALARM_FALLBACK_INEXACT_ATTEMPT label=$label reason=$fallbackReason triggerMs=$triggerAtMillis")
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            MedDebugLog.w(context, "ALARM_FALLBACK_INEXACT_OK label=$label reason=$fallbackReason triggerMs=$triggerAtMillis")
+        } catch (ex: Exception) {
+            MedDebugLog.e(context, "ALARM_FALLBACK_INEXACT_ERROR label=$label triggerMs=$triggerAtMillis", ex)
+            throw ex
+        }
     }
 
     private fun cancelTriggerAlarm(context: Context, doseIndex: Int) {
