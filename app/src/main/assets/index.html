@@ -1925,6 +1925,517 @@
       color: var(--text);
     }
 
+    /* =====================================================================
+       RESTYLING GRAFICO & MODALITÀ SERA (AUTOMATICO / CHIARO / SCURO)
+       Palette: Salvia #E6F0EC · Verde #5C8374 · Avorio #F7F5EF · Sabbia #D8CFC0
+       ===================================================================== */
+    :root {
+      --bg: #E6F0EC;
+      --accent: #5C8374;
+      --accent-dark: #3D5B50;
+      --ivory: #F7F5EF;
+      --sand: #D8CFC0;
+      --card: rgba(247, 245, 239, 0.96);
+      --surface-elevated: #FFFFFF;
+      --surface-subtle: rgba(216, 207, 192, 0.24);
+      --border-soft: rgba(216, 207, 192, 0.85);
+      --border-hairline: rgba(92, 131, 116, 0.16);
+      --soft-sand: #D8CFC0;
+      --emergency: #D46A52;
+      --text: #26302C;
+      --muted: #5B6762;
+      --green-btn: #4A8B6F;
+      --green-soft: #E8F3EC;
+      --red-btn: #C85550;
+      --red-soft: #FBECEB;
+      --radius: 20px;
+      --radius-sm: 13px;
+      --shadow-sm: 0 2px 10px rgba(38, 48, 44, 0.045);
+      --shadow-md: 0 8px 24px rgba(38, 48, 44, 0.065);
+    }
+
+    html {
+      color-scheme: light;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #171F1C;
+      --accent: #7AA896;
+      --accent-dark: #B5D5C8;
+      --ivory: #202B27;
+      --sand: #34443E;
+      --card: rgba(32, 43, 39, 0.96);
+      --surface-elevated: #283631;
+      --surface-subtle: rgba(122, 168, 150, 0.11);
+      --border-soft: rgba(138, 166, 154, 0.24);
+      --border-hairline: rgba(138, 166, 154, 0.18);
+      --soft-sand: #35453F;
+      --emergency: #E07A62;
+      --text: #ECEAE2;
+      --muted: #A6B4AE;
+      --green-btn: #68BC94;
+      --green-soft: rgba(104, 188, 148, 0.16);
+      --red-btn: #E88782;
+      --red-soft: rgba(232, 135, 130, 0.16);
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.34);
+    }
+
+    body {
+      line-height: 1.48;
+      letter-spacing: -0.004em;
+      transition: background-color 0.28s ease, color 0.28s ease;
+    }
+
+    .app-container {
+      padding: max(18px, env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
+      gap: 15px;
+    }
+
+    .view,
+    .home-tab-panel {
+      gap: 15px;
+      animation: gentleReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes gentleReveal {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .header-card,
+    .card,
+    .fullscreen-card {
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-md);
+      transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .header-card {
+      padding: 20px 18px 18px;
+    }
+
+    .greeting-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      color: var(--accent-dark);
+    }
+
+    .date-label {
+      font-size: 0.87rem;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      margin: 0 0 12px;
+    }
+
+    .streak-badge {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-hairline);
+      color: var(--accent-dark);
+      font-size: 0.88rem;
+      padding: 7px 14px;
+    }
+
+    .progress-bar-bg {
+      height: 9px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .dedication-card {
+      background: linear-gradient(155deg, var(--ivory) 0%, #EFEAE0 100%);
+      border: 1px solid var(--sand);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .dedication-quote {
+      font-size: 0.99rem;
+      line-height: 1.58;
+      color: var(--text);
+      margin: 10px 0 14px;
+    }
+
+    .leaf-btn {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.16s ease, background-color 0.2s ease;
+    }
+
+    .sos112-top-btn {
+      box-shadow: 0 3px 10px rgba(179, 38, 30, 0.24);
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+
+    .rest-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-hairline);
+      color: var(--accent-dark);
+    }
+
+    .btn-rest {
+      border: 1.5px dashed var(--border-soft);
+      border-radius: var(--radius-sm);
+      min-height: 42px;
+      color: var(--accent-dark);
+      transition: background-color 0.18s ease, transform 0.14s ease;
+    }
+
+    .btn-rest:active {
+      transform: scale(0.985);
+    }
+
+    .text-input,
+    .select-input,
+    textarea,
+    .alarm-time-input,
+    .mood-time-input,
+    .med-dose-time-input {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1.5px solid var(--border-soft);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.18s ease, background-color 0.2s ease, box-shadow 0.18s ease;
+    }
+
+    .text-input:focus,
+    .select-input:focus,
+    textarea:focus,
+    .alarm-time-input:focus,
+    .mood-time-input:focus,
+    .med-dose-time-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(92, 131, 116, 0.16);
+    }
+
+    button.full-btn {
+      border-radius: 15px;
+      min-height: 46px;
+      font-weight: 700;
+      letter-spacing: -0.005em;
+      transition: transform 0.15s ease, opacity 0.16s ease, background-color 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(92, 131, 116, 0.22);
+    }
+
+    .btn-nav {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      min-height: 44px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-nav:active {
+      transform: scale(0.975);
+    }
+
+    .btn-choice {
+      border-radius: 12px;
+      min-height: 40px;
+      padding: 8px 13px;
+      border-width: 1.5px;
+      transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .btn-green {
+      border-color: rgba(74, 139, 111, 0.34);
+    }
+
+    .btn-red {
+      border-color: rgba(200, 85, 80, 0.34);
+    }
+
+    .tracker-row,
+    .mood-slot {
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .mood-slot-current {
+      background: var(--surface-subtle);
+      border-radius: 14px;
+      padding: 10px 10px 11px !important;
+      margin: 4px -4px;
+      border-bottom-color: transparent;
+    }
+
+    .btn-mood {
+      background: var(--surface-elevated);
+      border: 1.5px solid var(--border-hairline);
+      border-radius: 13px;
+      padding: 9px 3px;
+      transition: transform 0.14s ease, border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .btn-mood:active {
+      transform: scale(0.95);
+    }
+
+    .btn-mood.selected {
+      border-color: var(--accent);
+      background: var(--green-soft);
+    }
+
+    .list-item {
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .quick-guide-subtle {
+      background: var(--card) !important;
+      color: var(--accent-dark) !important;
+      border: 1px solid var(--border-soft) !important;
+      box-shadow: var(--shadow-sm);
+      min-height: 42px !important;
+      font-size: 0.85rem !important;
+    }
+
+    .bottom-tab-bar {
+      background: rgba(247, 245, 239, 0.95);
+      border-top: 1px solid var(--border-soft);
+      box-shadow: 0 -6px 22px rgba(38, 48, 44, 0.06);
+      padding: 7px 10px calc(9px + env(safe-area-inset-bottom));
+      gap: 6px;
+    }
+
+    .bottom-tab-btn {
+      border-radius: 14px;
+      min-height: 48px;
+      padding: 6px 4px;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.14s ease;
+    }
+
+    .bottom-tab-btn.active {
+      background: rgba(92, 131, 116, 0.16);
+      color: var(--accent-dark);
+    }
+
+    .settings-group-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 14px 0 8px;
+    }
+
+    .settings-group-title:first-child {
+      margin-top: 0;
+    }
+
+    .appearance-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .appearance-segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .appearance-opt-btn {
+      border: 1.5px solid var(--border-soft);
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-radius: 12px;
+      min-height: 40px;
+      padding: 8px 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .appearance-opt-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+      box-shadow: 0 3px 10px rgba(92, 131, 116, 0.24);
+    }
+
+    /* Accessible focus outlines */
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* ---- MODALITÀ SERA (DARK THEME OVERRIDES) ---- */
+    html[data-theme="dark"] .photo-frame-overlay {
+      background: rgba(15, 22, 19, 0.56);
+    }
+
+    html[data-theme="dark"] .bottom-tab-bar {
+      background: rgba(25, 34, 31, 0.96);
+      border-top-color: var(--border-soft);
+      box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.35);
+    }
+
+    html[data-theme="dark"] .bottom-tab-btn.active {
+      background: rgba(122, 168, 150, 0.2);
+      color: var(--accent-dark);
+    }
+
+    html[data-theme="dark"] .btn-primary,
+    html[data-theme="dark"] .appearance-opt-btn.active,
+    html[data-theme="dark"] .med-mode-btn.selected,
+    html[data-theme="dark"] .med-day-pill.active {
+      background: var(--accent);
+      color: #13201B;
+      border-color: var(--accent);
+    }
+
+    html[data-theme="dark"] .btn-green.active,
+    html[data-theme="dark"] .med-dose-mini-btn.yes.active {
+      background: var(--green-btn);
+      color: #112119;
+      border-color: var(--green-btn);
+    }
+
+    html[data-theme="dark"] .btn-red.active,
+    html[data-theme="dark"] .med-dose-mini-btn.no.active {
+      background: var(--red-btn);
+      color: #2A1110;
+      border-color: var(--red-btn);
+    }
+
+    html[data-theme="dark"] .dedication-card {
+      background: linear-gradient(155deg, #24312C 0%, #1E2925 100%);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .dedication-quote {
+      color: var(--text);
+    }
+
+    html[data-theme="dark"] .emergency-box {
+      background: rgba(58, 36, 33, 0.88);
+      border-color: rgba(224, 122, 98, 0.35);
+    }
+
+    html[data-theme="dark"] .med-schedule-box,
+    html[data-theme="dark"] .mood-times-box {
+      background: rgba(122, 168, 150, 0.09);
+      border-color: var(--border-hairline);
+    }
+
+    html[data-theme="dark"] .med-mode-btn,
+    html[data-theme="dark"] .med-day-pill,
+    html[data-theme="dark"] .med-dose-time-row,
+    html[data-theme="dark"] .med-ringtone-row {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .med-dose-card {
+      background: rgba(122, 168, 150, 0.1);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .med-dose-mini-btn.no {
+      background: var(--red-soft);
+      color: var(--red-btn);
+      border-color: rgba(232, 135, 130, 0.35);
+    }
+
+    html[data-theme="dark"] .med-perm-banner {
+      background: rgba(180, 126, 32, 0.2);
+      border-color: rgba(242, 201, 125, 0.4);
+      color: #F6DCAA;
+    }
+
+    html[data-theme="dark"] .color-swatch {
+      color: #26302C;
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    html[data-theme="dark"] .color-swatch.selected {
+      border-color: #ECEAE2;
+    }
+
+    html[data-theme="dark"] .pin-overlay {
+      background-color: var(--bg);
+    }
+
+    html[data-theme="dark"] .pin-card,
+    html[data-theme="dark"] .trophy-preview-card,
+    html[data-theme="dark"] .trophy-board-intro,
+    html[data-theme="dark"] .tip-jar-box,
+    html[data-theme="dark"] .tip-btn,
+    html[data-theme="dark"] .cal-cell,
+    html[data-theme="dark"] .highlight-chip,
+    html[data-theme="dark"] .coach-card {
+      background: var(--card);
+      color: var(--text);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .easter-egg-box {
+      background: linear-gradient(145deg, #212D29 0%, #1A2420 100%);
+      border-color: #6B9484;
+    }
+
+    html[data-theme="dark"] .birthday-banner,
+    html[data-theme="dark"] .video-capsule-banner {
+      background: linear-gradient(135deg, #2E2B22 0%, #342B24 100%);
+      border-color: rgba(232, 188, 126, 0.38);
+      color: #F3E5CE;
+    }
+
+    html[data-theme="dark"] .btn-delete {
+      background: rgba(232, 135, 130, 0.18);
+      color: #F2A09B;
+    }
+
+    html[data-theme="dark"] .pin-error {
+      background: rgba(232, 135, 130, 0.2);
+      color: #F8B4B0;
+    }
+
+    html[data-theme="dark"] #view-morning .fullscreen-card {
+      background: var(--card) !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -2063,7 +2574,7 @@
 
     <!-- SCHEDA 1: OGGI -->
     <div id="home-tab-1" class="home-tab-panel active">
-    <button type="button" class="full-btn" style="background: rgba(255,255,255,0.88); color: var(--accent-dark); border: 1.5px solid rgba(92,131,116,0.28); padding: 11px 14px; font-size: 0.88rem;" onclick="openGuide('view-home')">
+    <button type="button" class="full-btn quick-guide-subtle" style="padding: 10px 14px;" onclick="openGuide('view-home')">
       📖 Guida rapida e calma (se ti serve orientarti)
     </button>
     <!-- UNA PAROLA PER TE (Bigliettino personale) -->
@@ -2375,6 +2886,16 @@
       <div class="date-label" style="text-transform:none;">Sfondo, profilo, lingua, protezione e sezioni opzionali</div>
     </div>
     <div class="card">
+        <div class="settings-group-title" id="lbl-settings-group-look">Aspetto e Modalità Sera</div>
+        <div class="appearance-box">
+          <div style="font-size: 0.84rem; font-weight: 700; color: var(--accent-dark);" id="lbl-appearance-title">🌙 Modalità Sera / Tema</div>
+          <div id="appearance-mode-segmented" class="appearance-segmented" role="radiogroup" aria-label="Tema applicazione">
+            <button type="button" class="appearance-opt-btn" data-mode="auto" onclick="setAppearanceMode('auto')">🌗 Automatico</button>
+            <button type="button" class="appearance-opt-btn" data-mode="light" onclick="setAppearanceMode('light')">☀️ Chiaro</button>
+            <button type="button" class="appearance-opt-btn" data-mode="dark" onclick="setAppearanceMode('dark')">🌙 Scuro</button>
+          </div>
+          <p id="lbl-appearance-help" style="font-size: 0.76rem; color: var(--muted); margin: 7px 0 0; line-height: 1.4;">Segue automaticamente il tema di Android, anche mentre l'app è aperta.</p>
+        </div>
 
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           Colori pastello della serenità (fanno anche da cornice alla tua foto):
@@ -2388,6 +2909,7 @@
             🧹 Solo colore
           </button>
         </div>
+        <div class="settings-group-title" id="lbl-settings-group-profile">Profilo e sicurezza</div>
         <button class="btn-nav" style="width: 100%; margin-bottom: 8px;" onclick="editOnboardingProfile()">
           ✏️ Modifica nome o giorno del compleanno
         </button>
@@ -3428,6 +3950,7 @@
       safeWriteStorageJSON('user_profile_v1', prof);
     }
     applyGenderTextsToDOM();
+    syncNativeMorningPhrasesMeta();
     await renderHome();
     if (document.getElementById('view-weekly')?.classList.contains('active')) {
       renderWeeklySummary();
@@ -3516,7 +4039,9 @@
     buildSleepSelects();
     applyGenderTextsToDOM();
     renderPaletteGrid();
+    renderAppearanceModeUI();
     renderMedicineScheduleSettings();
+    syncNativeMorningPhrasesMeta();
     await renderHome();
     renderTrophiesFull();
     renderBricks();
@@ -4405,13 +4930,171 @@
     });
   }
 
-  // --- COLORI E FOTO CORNICE ---
+  // --- COLORI, MODALITÀ SERA (AUTOMATICO / CHIARO / SCURO) E FOTO CORNICE ---
+  const DARK_THEME_VARIANTS = {
+    salvia:  { bg: '#171F1C', accent: '#7AA896', dark: '#B5D5C8' },
+    cielo:   { bg: '#161D24', accent: '#7DA8CC', dark: '#B8D4EA' },
+    lavanda: { bg: '#1C1924', accent: '#9B8AB8', dark: '#CCC2E0' },
+    sabbia:  { bg: '#1F1C18', accent: '#C29B7B', dark: '#E2C9B3' },
+    rosa:    { bg: '#211A1D', accent: '#CA8493', dark: '#E7B9C3' },
+    menta:   { bg: '#15201E', accent: '#6DB1AF', dark: '#ACD7D5' }
+  };
+
+  let nativeSystemNightModeCache = null;
+
+  function getAppearanceMode() {
+    const raw = String(localStorage.getItem('appearance_mode_v1') || 'auto').trim().toLowerCase();
+    return ['auto', 'light', 'dark'].includes(raw) ? raw : 'auto';
+  }
+
+  function isSystemNightModeActive() {
+    if (typeof nativeSystemNightModeCache === 'boolean') {
+      return nativeSystemNightModeCache;
+    }
+    if (hasNativeMethod('getSystemNightMode')) {
+      try {
+        nativeSystemNightModeCache = Boolean(window.AndroidBridge.getSystemNightMode());
+        return nativeSystemNightModeCache;
+      } catch (e) {}
+    }
+    try {
+      if (typeof window.matchMedia === 'function') {
+        return Boolean(window.matchMedia('(prefers-color-scheme: dark)').matches);
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function resolveEffectiveDarkMode(mode = null, systemIsDark = null) {
+    const m = ['auto', 'light', 'dark'].includes(mode) ? mode : getAppearanceMode();
+    if (m === 'dark') return true;
+    if (m === 'light') return false;
+    return typeof systemIsDark === 'boolean' ? systemIsDark : isSystemNightModeActive();
+  }
+
+  function renderAppearanceModeUI() {
+    const mode = getAppearanceMode();
+    const isDark = resolveEffectiveDarkMode(mode);
+    const en = getLang() === 'en';
+    const titleEl = document.getElementById('lbl-appearance-title');
+    const helpEl = document.getElementById('lbl-appearance-help');
+    const grpLook = document.getElementById('lbl-settings-group-look');
+    const grpProf = document.getElementById('lbl-settings-group-profile');
+    if (grpLook) grpLook.textContent = en ? 'Appearance & Evening Mode' : 'Aspetto e Modalità Sera';
+    if (grpProf) grpProf.textContent = en ? 'Profile & security' : 'Profilo e sicurezza';
+    if (titleEl) titleEl.textContent = en ? '🌙 Evening Mode / Theme' : '🌙 Modalità Sera / Tema';
+
+    const labels = en
+      ? { auto: '🌗 Auto', light: '☀️ Light', dark: '🌙 Dark' }
+      : { auto: '🌗 Automatico', light: '☀️ Chiaro', dark: '🌙 Scuro' };
+
+    const seg = document.getElementById('appearance-mode-segmented');
+    if (seg) {
+      seg.querySelectorAll('.appearance-opt-btn').forEach(btn => {
+        const m = btn.dataset.mode;
+        if (labels[m]) btn.textContent = labels[m];
+        const active = m === mode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    if (helpEl) {
+      if (mode === 'auto') {
+        helpEl.textContent = en
+          ? `Follows Android system theme automatically (${isDark ? 'currently Dark' : 'currently Light'}).`
+          : `Segue automaticamente il tema di Android (${isDark ? 'ora attivo: Scuro' : 'ora attivo: Chiaro'}).`;
+      } else if (mode === 'dark') {
+        helpEl.textContent = en
+          ? 'Evening mode always on with soft low-glare tones.'
+          : 'Modalità sera sempre attiva con toni morbidi e riposanti.';
+      } else {
+        helpEl.textContent = en
+          ? 'Light mode always on with sage, ivory, and sand tones.'
+          : 'Modalità chiara sempre attiva con toni salvia, avorio e sabbia.';
+      }
+    }
+  }
+
+  function applyAppearanceMode(mode = null, options = {}) {
+    const cleanMode = ['auto', 'light', 'dark'].includes(mode) ? mode : getAppearanceMode();
+    if (options.persist !== false) {
+      safeSetStorageItem('appearance_mode_v1', cleanMode);
+    }
+    if (hasNativeMethod('setAppearanceMode')) {
+      try { window.AndroidBridge.setAppearanceMode(cleanMode); } catch (e) {}
+    }
+
+    const isDark = resolveEffectiveDarkMode(cleanMode);
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+
+    const themeId = localStorage.getItem('selected_theme_id') || 'salvia';
+    const theme = SERENITY_THEMES.find(t => t.id === themeId) || SERENITY_THEMES[0];
+    const palette = isDark
+      ? (DARK_THEME_VARIANTS[theme.id] || DARK_THEME_VARIANTS.salvia)
+      : { bg: theme.bg, accent: theme.accent, dark: theme.dark };
+
+    document.documentElement.style.setProperty('--bg', palette.bg);
+    document.documentElement.style.setProperty('--accent', palette.accent);
+    document.documentElement.style.setProperty('--accent-dark', palette.dark);
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', palette.bg);
+
+    if (hasNativeMethod('setSystemBarAppearance')) {
+      try { window.AndroidBridge.setSystemBarAppearance(palette.bg, isDark); } catch (e) {}
+    }
+
+    renderAppearanceModeUI();
+    return isDark;
+  }
+
+  function setAppearanceMode(mode) {
+    const cleanMode = ['auto', 'light', 'dark'].includes(mode) ? mode : 'auto';
+    applyAppearanceMode(cleanMode, { persist: true });
+    const en = getLang() === 'en';
+    const msgMap = en
+      ? { auto: 'Theme: Automatic (follows Android)', light: 'Theme: Light', dark: 'Theme: Evening (Dark)' }
+      : { auto: 'Tema: Automatico (segue Android)', light: 'Tema: Chiaro', dark: 'Tema: Scuro (Modalità Sera)' };
+    showToast(msgMap[cleanMode]);
+  }
+
+  window.onNativeNightModeChanged = function(isSystemDark) {
+    nativeSystemNightModeCache = Boolean(isSystemDark);
+    applyAppearanceMode(getAppearanceMode(), { persist: false });
+  };
+
+  try {
+    if (typeof window.matchMedia === 'function') {
+      const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+      const onMediaChange = (e) => {
+        if (!hasNativeMethod('getSystemNightMode')) {
+          nativeSystemNightModeCache = Boolean(e.matches);
+          applyAppearanceMode(getAppearanceMode(), { persist: false });
+        }
+      };
+      if (typeof darkMedia.addEventListener === 'function') {
+        darkMedia.addEventListener('change', onMediaChange);
+      } else if (typeof darkMedia.addListener === 'function') {
+        darkMedia.addListener(onMediaChange);
+      }
+    }
+  } catch (e) {}
+
+  function syncNativeMorningPhrasesMeta() {
+    if (!hasNativeMethod('syncMorningAlarmMeta')) return;
+    try {
+      const lang = getLang();
+      const rawList = (PHRASES[lang] && Array.isArray(PHRASES[lang].morning)) ? PHRASES[lang].morning : [];
+      const adapted = rawList.map(p => gTxt(p));
+      window.AndroidBridge.syncMorningAlarmMeta(lang, JSON.stringify(adapted));
+    } catch (e) {}
+  }
+
   function applyTheme(themeId) {
     const theme = SERENITY_THEMES.find(t => t.id === themeId) || SERENITY_THEMES[0];
     safeSetStorageItem('selected_theme_id', theme.id);
-    document.documentElement.style.setProperty('--bg', theme.bg);
-    document.documentElement.style.setProperty('--accent', theme.accent);
-    document.documentElement.style.setProperty('--accent-dark', theme.dark);
+    applyAppearanceMode(getAppearanceMode(), { persist: false });
     renderPaletteGrid();
   }
 
@@ -5675,13 +6358,20 @@
 
     renderCustomGoals(data);
 
+    const currentMoodSlot = hour < 13 ? 'mattino' : (hour < 19 ? 'pomeriggio' : 'sera');
     ['mattino', 'pomeriggio', 'sera'].forEach(slot => {
       const val = data['umore_' + slot] || '';
       document.getElementById('mood-label-' + slot).textContent = formatMoodDisplay(val);
       const grid = document.querySelector(`.mood-grid[data-slot="${slot}"]`);
-      grid.querySelectorAll('.btn-mood').forEach(btn => {
-        btn.classList.toggle('selected', btn.dataset.mood === val);
-      });
+      if (grid) {
+        const slotWrap = grid.closest ? grid.closest('.mood-slot') : null;
+        if (slotWrap && slotWrap.classList) {
+          slotWrap.classList.toggle('mood-slot-current', slot === currentMoodSlot);
+        }
+        grid.querySelectorAll('.btn-mood').forEach(btn => {
+          btn.classList.toggle('selected', btn.dataset.mood === val);
+        });
+      }
     });
 
     document.getElementById('input-good-thing').value = data.cosa_bella || '';
@@ -8169,6 +8859,7 @@
       payload.categories.profile = {
         userProfile: getUserProfile(),
         themeId: localStorage.getItem('selected_theme_id') || 'salvia',
+        appearanceMode: getAppearanceMode(),
         alarmTime: localStorage.getItem('alarm_time') || '08:00',
         alarmEnabled: localStorage.getItem('alarm_enabled') === 'true',
         moodNotifEnabled: localStorage.getItem('mood_notif_enabled') === 'true',
@@ -8475,6 +9166,9 @@
         }
         if (typeof p.themeId === 'string' && SERENITY_THEMES.some(t => t.id === p.themeId)) {
           safeSetStorageItem('selected_theme_id', p.themeId);
+        }
+        if (typeof p.appearanceMode === 'string' && ['auto', 'light', 'dark'].includes(p.appearanceMode)) {
+          safeSetStorageItem('appearance_mode_v1', p.appearanceMode);
         }
         if (typeof p.alarmTime === 'string' && /^\d{2}:\d{2}$/.test(p.alarmTime)) {
           safeSetStorageItem('alarm_time', p.alarmTime);
@@ -9675,6 +10369,7 @@
       openPinOverlay('unlock', false);
     }
   }
+  window.lockAppNow = lockAppNow;
 
   function initPinProtection() {
     const status = localStorage.getItem('app_pin_configured_v1');
@@ -9722,6 +10417,7 @@
   // --- IMPOSTAZIONI, RIPOSO, SONNO, MERENDA, MEDICINE ---
   function openSettings() {
     renderPaletteGrid();
+    renderAppearanceModeUI();
     const chk = document.getElementById('toggle-track-medicine');
     if (chk) chk.checked = isTrackMedicineEnabled();
     renderMedicineScheduleSettings();
@@ -10364,6 +11060,7 @@
     return 'exit';
   };
 
+  syncNativeMorningPhrasesMeta();
   syncNativeAlarmIfEnabled();
   syncNativeMoodNotifications();
   Promise.resolve(

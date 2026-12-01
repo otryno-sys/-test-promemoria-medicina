@@ -263,12 +263,17 @@ object NotificationHelper {
         nm.cancel(notifId)
     }
 
-    fun showMorningAlarmNotification(context: Context, userName: String) {
+    fun showMorningAlarmNotification(context: Context, userName: String, phrase: String = "") {
         ensureChannels(context)
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(AlarmReceiver.EXTRA_OPEN_MORNING, true)
+        val resolvedPhrase = phrase.ifBlank { AlarmScheduler.getCurrentOrFallbackMorningPhrase(context) }
+
+        val openIntent = Intent(context, MorningAlarmActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+            putExtra(AlarmReceiver.EXTRA_MORNING_USER_NAME, userName)
+            putExtra(AlarmReceiver.EXTRA_MORNING_PHRASE, resolvedPhrase)
         }
         val openPending = PendingIntent.getActivity(
             context,

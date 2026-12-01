@@ -17,6 +17,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_MEDICINE_CONFIRM = "com.unpassoallavolta.app.ACTION_MEDICINE_CONFIRM"
         const val EXTRA_OPEN_MORNING = "open_morning_alarm"
         const val EXTRA_OPEN_MEDICINE_TAB = "open_medicine_tab"
+        const val EXTRA_MORNING_PHRASE = "morning_alarm_phrase"
+        const val EXTRA_MORNING_USER_NAME = "morning_alarm_user_name"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -30,8 +32,10 @@ class AlarmReceiver : BroadcastReceiver() {
 
             ACTION_MORNING_ALARM -> {
                 val userName = AlarmScheduler.getSavedUserName(context)
+                val phrase = AlarmScheduler.nextMorningPhrase(context)
+                AlarmScheduler.markAlarmTriggeredRequiringAppLock(context)
                 AlarmSoundPlayer.start(context)
-                NotificationHelper.showMorningAlarmNotification(context, userName)
+                NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
                 AlarmScheduler.rescheduleMorningAlarmForTomorrow(context)
             }
 

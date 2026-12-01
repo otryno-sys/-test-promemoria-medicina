@@ -7,6 +7,8 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Color
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -171,6 +173,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 pageLoaded = true
+                AlarmScheduler.consumeAlarmLockRequired(this@MainActivity)
                 if (pendingOpenMorningAlarm) {
                     pendingOpenMorningAlarm = false
                     triggerMorningAlarmView()
@@ -182,6 +185,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 pushTipPricesToJs()
                 triggerMedicineSyncInJs()
                 pushMedicinePermissionStatusToJs()
+                pushSystemNightModeToJs()
             }
         }
 
@@ -250,8 +254,19 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         })
 
+        val initialDark = AppAppearanceHelper.resolveCurrentIsDark(this)
+        AppAppearanceHelper.applySystemBars(
+            this,
+            Color.parseColor(if (initialDark) "#171F1C" else "#E6F0EC"),
+            initialDark
+        )
         setupBillingClient()
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        pushSystemNightModeToJs()
     }
 
     override fun onResume() {
@@ -262,8 +277,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             setupBillingClient()
         }
         if (pageLoaded) {
+            if (AlarmScheduler.consumeAlarmLockRequired(this)) {
+                triggerAppLockInJs()
+            }
             triggerMedicineSyncInJs()
             pushMedicinePermissionStatusToJs()
+            pushSystemNightModeToJs()
         }
     }
 
@@ -824,6 +843,55 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun getMedicineRingtoneTitle(uriStr: String): String {
             return resolveRingtoneTitle(uriStr)
+        }
+
+        @JavascriptInterface
+        fun getSystemNightMode(): Boolean {
+            return AppAppearanceHelper.isSystemNightMode(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun setAppearanceMode(mode: String) {
+            AppAppearanceHelper.saveAppearanceMode(this@MainActivity, AppearanceMode.fromWire(mode))
+        }
+
+        @JavascriptInterface
+        fun setSystemBarAppearance(bgHex: String, isDark: Boolean) {
+            runOnUiThread {
+                try {
+                    val parsed = Color.parseColor(bgHex)
+                    AppAppearanceHelper.applySystemBars(this@MainActivity, parsed, isDark)
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun syncMorningAlarmMeta(lang: String, phrasesJson: String) {
+            AlarmScheduler.saveMorningPhrasesMeta(this@MainActivity, lang, phrasesJson)
+        }
+    }
+
+    private fun pushSystemNightModeToJs() {
+        val isNight = AppAppearanceHelper.isSystemNightMode(this)
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.onNativeNightModeChanged && window.onNativeNightModeChanged($isNight);",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun triggerAppLockInJs() {
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.lockAppNow && window.lockAppNow();",
+                    null
+                )
+            }
         }
     }
 }
