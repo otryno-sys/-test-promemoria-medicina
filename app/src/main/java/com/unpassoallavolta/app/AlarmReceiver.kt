@@ -19,6 +19,7 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_OPEN_MEDICINE_TAB = "open_medicine_tab"
         const val EXTRA_MORNING_PHRASE = "morning_alarm_phrase"
         const val EXTRA_MORNING_USER_NAME = "morning_alarm_user_name"
+        const val EXTRA_STOP_SOURCE = "morning_alarm_stop_source"
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -26,32 +27,40 @@ class AlarmReceiver : BroadcastReceiver() {
 
         when (action) {
             ACTION_STOP_ALARM -> {
-                AlarmSoundPlayer.stop()
-                AlarmWakeLock.release()
-                NotificationHelper.cancelMorningAlarmNotification(context)
-                MorningAlarmActivity.finishIfRunning()
+                MorningAlarmPolicy.executeMorningAlarmStop(
+                    onStopAudio = { AlarmSoundPlayer.stop() },
+                    onReleaseWakeLock = { AlarmWakeLock.release() },
+                    onCancelNotification = { NotificationHelper.cancelMorningAlarmNotification(context) },
+                    onFinishActivity = { MorningAlarmActivity.finishIfRunning() }
+                )
             }
 
             ACTION_MORNING_ALARM -> {
+                val readiness = NotificationHelper.checkMorningAlarmNotificationReadiness(context)
                 val fullScreenGranted = NotificationHelper.canUseFullScreenIntent(context)
-                var notificationPosted = false
-                AlarmWakeLock.acquireTemporary(context)
-                try {
-                    val userName = AlarmScheduler.getSavedUserName(context)
-                    val phrase = AlarmScheduler.nextMorningPhrase(context)
-                    AlarmScheduler.markAlarmTriggeredRequiringAppLock(context)
-                    AlarmSoundPlayer.start(context)
-                    // Let Android launch MorningAlarmActivity via Full-Screen Intent without double starts
-                    NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
-                    notificationPosted = true
-                    AlarmScheduler.rescheduleMorningAlarmForTomorrow(context)
-                } finally {
-                    // Release immediately if Full-Screen Intent is not allowed or posting failed;
-                    // otherwise MorningAlarmActivity releases it on launch (max 8s timeout safety net).
-                    if (!notificationPosted || !MorningAlarmPolicy.shouldHoldTransitionWakeLock(fullScreenGranted)) {
-                        AlarmWakeLock.release()
-                    }
+                if (readiness.canDeliver) {
+                    AlarmWakeLock.acquireTemporary(context)
                 }
+                MorningAlarmPolicy.executeMorningAlarmTrigger(
+                    readiness = readiness,
+                    fullScreenGranted = fullScreenGranted,
+                    onMarkReauth = { AlarmScheduler.markAlarmTriggeredRequiringAppLock(context) },
+                    onPostNotification = {
+                        val userName = AlarmScheduler.getSavedUserName(context)
+                        val phrase = AlarmScheduler.nextMorningPhrase(context)
+                        // Post notification BEFORE starting looping audio so audio never runs orphaned
+                        NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
+                    },
+                    onStartAudio = { AlarmSoundPlayer.start(context) },
+                    onStopAudio = { AlarmSoundPlayer.stop() },
+                    onRecordBlocked = { reason ->
+                        AlarmScheduler.recordMorningAlarmBlocked(context, reason)
+                        MedDebugLog.w(context, "MORNING_ALARM_SKIPPED reason=${reason.wireValue}")
+                    },
+                    onClearBlocked = { AlarmScheduler.clearMorningAlarmBlocked(context) },
+                    onReleaseWakeLock = { AlarmWakeLock.release() },
+                    onRescheduleTomorrow = { AlarmScheduler.rescheduleMorningAlarmForTomorrow(context) }
+                )
             }
 
             ACTION_MOOD_MORNING -> {

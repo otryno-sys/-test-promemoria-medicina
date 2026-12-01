@@ -30,16 +30,20 @@ object AlarmScheduler {
     private const val KEY_MORNING_PHRASE_IDX = "morning_phrase_idx"
     private const val KEY_MORNING_LAST_PHRASE = "morning_last_phrase"
     private const val KEY_ALARM_REQUIRES_REAUTH = "alarm_requires_reauth"
+    private const val KEY_ALARM_LAST_BLOCKED_REASON = "alarm_last_blocked_reason"
+    private const val KEY_ALARM_LAST_BLOCKED_AT = "alarm_last_blocked_at"
+    private const val KEY_NOTIF_PERM_REQUESTED = "notif_perm_requested"
 
     const val DEFAULT_MOOD_MATTINO = "10:30"
     const val DEFAULT_MOOD_POMERIGGIO = "16:00"
     const val DEFAULT_MOOD_SERA = "21:30"
     private val TIME_HHMM_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
 
-    private const val REQ_MORNING_ALARM = 1100
-    private const val REQ_MOOD_MORNING = 2101
-    private const val REQ_MOOD_AFTERNOON = 2102
-    private const val REQ_MOOD_EVENING = 2103
+    internal const val REQ_MORNING_ALARM = 1100
+    internal const val REQ_MORNING_SHOW = 1101
+    internal const val REQ_MOOD_MORNING = 2101
+    internal const val REQ_MOOD_AFTERNOON = 2102
+    internal const val REQ_MOOD_EVENING = 2103
 
     private val FALLBACK_MORNING_PHRASES_IT = listOf(
         "Buongiorno! Oggi è una pagina nuova: scrivila con calma.",
@@ -77,20 +81,60 @@ object AlarmScheduler {
     }
 
     fun cancelMorningAlarm(context: Context) {
-        prefs(context).edit().putBoolean(KEY_ALARM_ENABLED, false).apply()
-        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_MORNING_ALARM
-        }
-        val pi = PendingIntent.getBroadcast(
-            context,
-            REQ_MORNING_ALARM,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        MorningAlarmPolicy.executeMorningAlarmCancel(
+            onCancelScheduledAlarm = {
+                prefs(context).edit()
+                    .putBoolean(KEY_ALARM_ENABLED, false)
+                    .remove(KEY_ALARM_LAST_BLOCKED_REASON)
+                    .remove(KEY_ALARM_LAST_BLOCKED_AT)
+                    .apply()
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val intent = Intent(context, AlarmReceiver::class.java).apply {
+                    action = AlarmReceiver.ACTION_MORNING_ALARM
+                }
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    REQ_MORNING_ALARM,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                am.cancel(pi)
+            },
+            onStopAudio = { AlarmSoundPlayer.stop() },
+            onReleaseWakeLock = { AlarmWakeLock.release() },
+            onCancelNotification = { NotificationHelper.cancelMorningAlarmNotification(context) },
+            onFinishActivity = { MorningAlarmActivity.finishIfRunning() }
         )
-        am.cancel(pi)
-        AlarmSoundPlayer.stop()
-        NotificationHelper.cancelMorningAlarmNotification(context)
+    }
+
+    fun recordMorningAlarmBlocked(context: Context, reason: MorningAlarmBlockReason) {
+        if (reason == MorningAlarmBlockReason.NONE) return
+        prefs(context).edit()
+            .putString(KEY_ALARM_LAST_BLOCKED_REASON, reason.wireValue)
+            .putLong(KEY_ALARM_LAST_BLOCKED_AT, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun clearMorningAlarmBlocked(context: Context) {
+        val p = prefs(context)
+        if (p.contains(KEY_ALARM_LAST_BLOCKED_REASON) || p.contains(KEY_ALARM_LAST_BLOCKED_AT)) {
+            p.edit()
+                .remove(KEY_ALARM_LAST_BLOCKED_REASON)
+                .remove(KEY_ALARM_LAST_BLOCKED_AT)
+                .apply()
+        }
+    }
+
+    fun getLastMorningAlarmBlockedReason(context: Context): String {
+        return prefs(context).getString(KEY_ALARM_LAST_BLOCKED_REASON, "") ?: ""
+    }
+
+    fun hasRequestedNotificationPermission(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_NOTIF_PERM_REQUESTED, false)
+    }
+
+    fun markNotificationPermissionRequested(context: Context) {
+        prefs(context).edit().putBoolean(KEY_NOTIF_PERM_REQUESTED, true).apply()
     }
 
     fun getSavedUserName(context: Context): String {
@@ -207,7 +251,7 @@ object AlarmScheduler {
         }
         val showPending = PendingIntent.getActivity(
             context,
-            REQ_MORNING_ALARM + 1,
+            REQ_MORNING_SHOW,
             showIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

@@ -1,11 +1,13 @@
 package com.unpassoallavolta.app
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
@@ -13,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import java.security.MessageDigest
 
 object AlarmWakeLock {
@@ -50,6 +53,46 @@ object AlarmWakeLock {
     }
 }
 
+enum class MorningAlarmBlockReason(val wireValue: String) {
+    NONE("none"),
+    POST_NOTIFICATIONS_DENIED("post_notifications_denied"),
+    APP_NOTIFICATIONS_DISABLED("app_notifications_disabled"),
+    ALARM_CHANNEL_DISABLED("alarm_channel_disabled"),
+    ALARM_CHANNEL_GROUP_BLOCKED("alarm_channel_group_blocked"),
+    NOTIFICATION_POST_FAILED("notification_post_failed")
+}
+
+data class MorningAlarmNotificationReadiness(
+    val postNotificationsGranted: Boolean,
+    val appNotificationsEnabled: Boolean,
+    val alarmChannelEnabled: Boolean,
+    val canDeliver: Boolean,
+    val blockReason: MorningAlarmBlockReason
+)
+
+enum class NotificationPermissionAction(val wireValue: String) {
+    ALREADY_GRANTED("already_granted"),
+    REQUEST_SYSTEM_PROMPT("request_system_prompt"),
+    OPEN_APP_NOTIFICATION_SETTINGS("open_app_notification_settings"),
+    OPEN_ALARM_CHANNEL_SETTINGS("open_alarm_channel_settings")
+}
+
+enum class MorningAlarmTriggerOutcome {
+    TRIGGERED,
+    BLOCKED_NOTIFICATIONS,
+    NOTIFICATION_POST_FAILED,
+    AUDIO_START_FAILED
+}
+
+data class MorningAlarmTriggerResult(
+    val outcome: MorningAlarmTriggerOutcome,
+    val blockReason: MorningAlarmBlockReason,
+    val notificationPosted: Boolean,
+    val audioStarted: Boolean,
+    val wakeLockReleased: Boolean,
+    val rescheduledForTomorrow: Boolean
+)
+
 object MorningAlarmPolicy {
     fun isFullScreenIntentGranted(sdkInt: Int, systemCanUseFullScreenIntent: Boolean): Boolean {
         return if (sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -67,7 +110,260 @@ object MorningAlarmPolicy {
         return sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && alarmEnabled && !systemCanUseFullScreenIntent
     }
 
+    fun shouldShowNotificationDisabledBanner(
+        alarmEnabled: Boolean,
+        readiness: MorningAlarmNotificationReadiness
+    ): Boolean {
+        return alarmEnabled && !readiness.canDeliver
+    }
+
     fun shouldHoldTransitionWakeLock(fullScreenGranted: Boolean): Boolean = fullScreenGranted
+
+    /**
+     * Evaluates whether the morning alarm notification can actually be shown to the user.
+     * Kept pure and JVM-testable; strictly separate from SCHEDULE_EXACT_ALARM and USE_FULL_SCREEN_INTENT.
+     */
+    fun evaluateNotificationReadiness(
+        sdkInt: Int,
+        postNotificationsGranted: Boolean,
+        appNotificationsEnabled: Boolean,
+        alarmChannelImportance: Int,
+        alarmChannelGroupBlocked: Boolean = false
+    ): MorningAlarmNotificationReadiness {
+        val runtimeGranted = if (sdkInt >= Build.VERSION_CODES.TIRAMISU) postNotificationsGranted else true
+        val channelEnabled = if (sdkInt >= Build.VERSION_CODES.O) {
+            alarmChannelImportance != NotificationManager.IMPORTANCE_NONE && !alarmChannelGroupBlocked
+        } else {
+            true
+        }
+
+        val reason = when {
+            !runtimeGranted -> MorningAlarmBlockReason.POST_NOTIFICATIONS_DENIED
+            !appNotificationsEnabled -> MorningAlarmBlockReason.APP_NOTIFICATIONS_DISABLED
+            sdkInt >= Build.VERSION_CODES.O && alarmChannelGroupBlocked ->
+                MorningAlarmBlockReason.ALARM_CHANNEL_GROUP_BLOCKED
+            sdkInt >= Build.VERSION_CODES.O && alarmChannelImportance == NotificationManager.IMPORTANCE_NONE ->
+                MorningAlarmBlockReason.ALARM_CHANNEL_DISABLED
+            else -> MorningAlarmBlockReason.NONE
+        }
+
+        return MorningAlarmNotificationReadiness(
+            postNotificationsGranted = runtimeGranted,
+            appNotificationsEnabled = appNotificationsEnabled,
+            alarmChannelEnabled = channelEnabled,
+            canDeliver = reason == MorningAlarmBlockReason.NONE,
+            blockReason = reason
+        )
+    }
+
+    /**
+     * Resolves the next action when the user asks to enable notifications:
+     * - On Android 13+, uses the system runtime prompt only when it can still be displayed.
+     * - On permanent denial (already requested and rationale not shown) or app-level toggle off,
+     *   directs the user to Android app notification settings.
+     * - If only CHANNEL_ALARM is disabled, directs the user to channel notification settings.
+     */
+    fun resolveNotificationPermissionAction(
+        sdkInt: Int,
+        postNotificationsGranted: Boolean,
+        appNotificationsEnabled: Boolean,
+        alarmChannelEnabled: Boolean,
+        hasRequestedBefore: Boolean,
+        shouldShowRationale: Boolean
+    ): NotificationPermissionAction {
+        if (sdkInt >= Build.VERSION_CODES.TIRAMISU && !postNotificationsGranted) {
+            return if (!hasRequestedBefore || shouldShowRationale) {
+                NotificationPermissionAction.REQUEST_SYSTEM_PROMPT
+            } else {
+                NotificationPermissionAction.OPEN_APP_NOTIFICATION_SETTINGS
+            }
+        }
+        if (!appNotificationsEnabled) {
+            return NotificationPermissionAction.OPEN_APP_NOTIFICATION_SETTINGS
+        }
+        if (sdkInt >= Build.VERSION_CODES.O && !alarmChannelEnabled) {
+            return NotificationPermissionAction.OPEN_ALARM_CHANNEL_SETTINGS
+        }
+        return NotificationPermissionAction.ALREADY_GRANTED
+    }
+
+    /**
+     * Hardened morning alarm trigger lifecycle:
+     * 1. Never starts audio when notifications/channel are disabled.
+     * 2. Posts the alarm notification BEFORE starting looping audio.
+     * 3. Rolls back audio and releases wakelock on any posting or playback failure.
+     * 4. Always reschedules tomorrow's alarm safely.
+     */
+    fun executeMorningAlarmTrigger(
+        readiness: MorningAlarmNotificationReadiness,
+        fullScreenGranted: Boolean,
+        onMarkReauth: () -> Unit,
+        onPostNotification: () -> Boolean,
+        onStartAudio: () -> Unit,
+        onStopAudio: () -> Unit,
+        onRecordBlocked: (MorningAlarmBlockReason) -> Unit,
+        onClearBlocked: () -> Unit,
+        onReleaseWakeLock: () -> Unit,
+        onRescheduleTomorrow: () -> Unit
+    ): MorningAlarmTriggerResult {
+        var wakeLockReleased = false
+        var rescheduled = false
+
+        fun releaseWakeLockOnce() {
+            if (!wakeLockReleased) {
+                wakeLockReleased = true
+                try {
+                    onReleaseWakeLock()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        fun rescheduleSafely() {
+            try {
+                onRescheduleTomorrow()
+                rescheduled = true
+            } catch (_: Throwable) {
+                rescheduled = false
+            }
+        }
+
+        if (!readiness.canDeliver) {
+            try {
+                onRecordBlocked(readiness.blockReason)
+            } catch (_: Throwable) {
+            }
+            releaseWakeLockOnce()
+            rescheduleSafely()
+            return MorningAlarmTriggerResult(
+                outcome = MorningAlarmTriggerOutcome.BLOCKED_NOTIFICATIONS,
+                blockReason = readiness.blockReason,
+                notificationPosted = false,
+                audioStarted = false,
+                wakeLockReleased = wakeLockReleased,
+                rescheduledForTomorrow = rescheduled
+            )
+        }
+
+        val notificationPosted = try {
+            onPostNotification()
+        } catch (_: Throwable) {
+            false
+        }
+
+        if (!notificationPosted) {
+            try {
+                onStopAudio()
+            } catch (_: Throwable) {
+            }
+            try {
+                onRecordBlocked(MorningAlarmBlockReason.NOTIFICATION_POST_FAILED)
+            } catch (_: Throwable) {
+            }
+            releaseWakeLockOnce()
+            rescheduleSafely()
+            return MorningAlarmTriggerResult(
+                outcome = MorningAlarmTriggerOutcome.NOTIFICATION_POST_FAILED,
+                blockReason = MorningAlarmBlockReason.NOTIFICATION_POST_FAILED,
+                notificationPosted = false,
+                audioStarted = false,
+                wakeLockReleased = wakeLockReleased,
+                rescheduledForTomorrow = rescheduled
+            )
+        }
+
+        try {
+            onMarkReauth()
+        } catch (_: Throwable) {
+        }
+        try {
+            onClearBlocked()
+        } catch (_: Throwable) {
+        }
+
+        try {
+            onStartAudio()
+        } catch (_: Throwable) {
+            try {
+                onStopAudio()
+            } catch (_: Throwable) {
+            }
+            releaseWakeLockOnce()
+            rescheduleSafely()
+            return MorningAlarmTriggerResult(
+                outcome = MorningAlarmTriggerOutcome.AUDIO_START_FAILED,
+                blockReason = MorningAlarmBlockReason.NONE,
+                notificationPosted = true,
+                audioStarted = false,
+                wakeLockReleased = wakeLockReleased,
+                rescheduledForTomorrow = rescheduled
+            )
+        }
+
+        if (!shouldHoldTransitionWakeLock(fullScreenGranted)) {
+            releaseWakeLockOnce()
+        }
+        rescheduleSafely()
+        return MorningAlarmTriggerResult(
+            outcome = MorningAlarmTriggerOutcome.TRIGGERED,
+            blockReason = MorningAlarmBlockReason.NONE,
+            notificationPosted = true,
+            audioStarted = true,
+            wakeLockReleased = wakeLockReleased,
+            rescheduledForTomorrow = rescheduled
+        )
+    }
+
+    /**
+     * Idempotent stop sequence for notification action, notification swipe (deleteIntent),
+     * or in-app stop. Safe whether or not MorningAlarmActivity is open.
+     */
+    fun executeMorningAlarmStop(
+        onStopAudio: () -> Unit,
+        onReleaseWakeLock: () -> Unit,
+        onCancelNotification: () -> Unit,
+        onFinishActivity: () -> Unit
+    ) {
+        try {
+            onStopAudio()
+        } catch (_: Throwable) {
+        }
+        try {
+            onReleaseWakeLock()
+        } catch (_: Throwable) {
+        }
+        try {
+            onCancelNotification()
+        } catch (_: Throwable) {
+        }
+        try {
+            onFinishActivity()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Complete cancel sequence when disabling the morning alarm from the app:
+     * cancels future schedule, stops any active audio, clears notification, and closes MorningAlarmActivity.
+     */
+    fun executeMorningAlarmCancel(
+        onCancelScheduledAlarm: () -> Unit,
+        onStopAudio: () -> Unit,
+        onReleaseWakeLock: () -> Unit,
+        onCancelNotification: () -> Unit,
+        onFinishActivity: () -> Unit
+    ) {
+        try {
+            onCancelScheduledAlarm()
+        } catch (_: Throwable) {
+        }
+        executeMorningAlarmStop(
+            onStopAudio = onStopAudio,
+            onReleaseWakeLock = onReleaseWakeLock,
+            onCancelNotification = onCancelNotification,
+            onFinishActivity = onFinishActivity
+        )
+    }
 }
 
 object AlarmSoundPlayer {
@@ -94,6 +390,7 @@ object AlarmSoundPlayer {
                 ringtone = rt
             }
         } catch (_: Exception) {
+            ringtone = null
         }
     }
 
@@ -114,6 +411,9 @@ object NotificationHelper {
     const val CHANNEL_MOOD = "un_passo_mood_reminders_v1"
     const val CHANNEL_MEDICINE_PREFIX = "un_passo_medicine_v1_"
     const val NOTIF_ID_ALARM = 1001
+    const val REQ_MORNING_OPEN = 1001
+    const val REQ_MORNING_STOP_ACTION = 1002
+    const val REQ_MORNING_DELETE = 1003
 
     private val MEDICINE_VIBRATION_PATTERN = longArrayOf(0L, 250L, 150L, 250L)
 
@@ -125,6 +425,54 @@ object NotificationHelper {
             true
         }
         return MorningAlarmPolicy.isFullScreenIntentGranted(Build.VERSION.SDK_INT, systemAllowed)
+    }
+
+    fun checkMorningAlarmNotificationReadiness(context: Context): MorningAlarmNotificationReadiness {
+        try {
+            ensureChannels(context)
+        } catch (_: Throwable) {
+        }
+        val postGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val appEnabled = try {
+            nm.areNotificationsEnabled()
+        } catch (_: Throwable) {
+            false
+        }
+        var channelImportance = NotificationManager.IMPORTANCE_HIGH
+        var channelGroupBlocked = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = try {
+                nm.getNotificationChannel(CHANNEL_ALARM)
+            } catch (_: Throwable) {
+                null
+            }
+            channelImportance = ch?.importance ?: NotificationManager.IMPORTANCE_NONE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && ch != null) {
+                val groupId = ch.group
+                if (!groupId.isNullOrBlank()) {
+                    channelGroupBlocked = try {
+                        nm.getNotificationChannelGroup(groupId)?.isBlocked == true
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+            }
+        }
+        return MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = Build.VERSION.SDK_INT,
+            postNotificationsGranted = postGranted,
+            appNotificationsEnabled = appEnabled,
+            alarmChannelImportance = channelImportance,
+            alarmChannelGroupBlocked = channelGroupBlocked
+        )
     }
 
     fun ensureChannels(context: Context) {
@@ -592,61 +940,84 @@ object NotificationHelper {
         )?.cancel()
     }
 
-    fun showMorningAlarmNotification(context: Context, userName: String, phrase: String = "") {
-        ensureChannels(context)
+    fun showMorningAlarmNotification(context: Context, userName: String, phrase: String = ""): Boolean {
+        return try {
+            ensureChannels(context)
 
-        val resolvedPhrase = phrase.ifBlank { AlarmScheduler.getCurrentOrFallbackMorningPhrase(context) }
+            val resolvedPhrase = phrase.ifBlank { AlarmScheduler.getCurrentOrFallbackMorningPhrase(context) }
 
-        val openIntent = Intent(context, MorningAlarmActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-            putExtra(AlarmReceiver.EXTRA_MORNING_USER_NAME, userName)
-            putExtra(AlarmReceiver.EXTRA_MORNING_PHRASE, resolvedPhrase)
+            val openIntent = Intent(context, MorningAlarmActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+                putExtra(AlarmReceiver.EXTRA_MORNING_USER_NAME, userName)
+                putExtra(AlarmReceiver.EXTRA_MORNING_PHRASE, resolvedPhrase)
+            }
+            val openPending = PendingIntent.getActivity(
+                context,
+                REQ_MORNING_OPEN,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val stopIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_STOP_ALARM
+                putExtra(AlarmReceiver.EXTRA_STOP_SOURCE, "notification_action")
+            }
+            val stopPending = PendingIntent.getBroadcast(
+                context,
+                REQ_MORNING_STOP_ACTION,
+                stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            // On Android 14+, non-FGS ongoing notifications can still be swiped away by the user.
+            // deleteIntent ensures swiping the notification stops looping alarm audio cleanly.
+            val deleteIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_STOP_ALARM
+                putExtra(AlarmReceiver.EXTRA_STOP_SOURCE, "notification_dismiss")
+            }
+            val deletePending = PendingIntent.getBroadcast(
+                context,
+                REQ_MORNING_DELETE,
+                deleteIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val title = if (userName.isNotBlank()) "Buongiorno, $userName!" else "Buongiorno!"
+            val body = "Tocca per spegnere la sveglia e leggere il pensiero di oggi."
+
+            val notif = NotificationCompat.Builder(context, CHANNEL_ALARM)
+                .setSmallIcon(R.drawable.ic_notif_leaf)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setDefaults(0)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(false)
+                .setOngoing(true)
+                .setContentIntent(openPending)
+                .setFullScreenIntent(openPending, true)
+                .setDeleteIntent(deletePending)
+                .addAction(0, "Spegni sveglia", stopPending)
+                .build()
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIF_ID_ALARM, notif)
+            true
+        } catch (_: Throwable) {
+            false
         }
-        val openPending = PendingIntent.getActivity(
-            context,
-            1001,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val stopIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_STOP_ALARM
-        }
-        val stopPending = PendingIntent.getBroadcast(
-            context,
-            1002,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val title = if (userName.isNotBlank()) "Buongiorno, $userName!" else "Buongiorno!"
-        val body = "Tocca per spegnere la sveglia e leggere il pensiero di oggi."
-
-        val notif = NotificationCompat.Builder(context, CHANNEL_ALARM)
-            .setSmallIcon(R.drawable.ic_notif_leaf)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setDefaults(0)
-            .setOnlyAlertOnce(true)
-            .setAutoCancel(false)
-            .setOngoing(true)
-            .setContentIntent(openPending)
-            .setFullScreenIntent(openPending, true)
-            .addAction(0, "Spegni sveglia", stopPending)
-            .build()
-
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID_ALARM, notif)
     }
 
     fun cancelMorningAlarmNotification(context: Context) {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(NOTIF_ID_ALARM)
+        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIF_ID_ALARM)
+        } catch (_: Throwable) {
+        }
     }
 
     fun showMoodNotification(context: Context, notifId: Int, title: String, body: String) {

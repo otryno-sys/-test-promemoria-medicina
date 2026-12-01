@@ -172,4 +172,355 @@ class AppAppearanceAndAlarmTest {
             )
         )
     }
+
+    @Test
+    fun morningAlarmNotificationReadiness_blocksWhenRuntimeAppOrChannelDisabled() {
+        // Android 13+: POST_NOTIFICATIONS denied -> blocked
+        val deniedRuntime = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 34,
+            postNotificationsGranted = false,
+            appNotificationsEnabled = true,
+            alarmChannelImportance = 4
+        )
+        assertFalse(deniedRuntime.canDeliver)
+        assertEquals(MorningAlarmBlockReason.POST_NOTIFICATIONS_DENIED, deniedRuntime.blockReason)
+        assertTrue(MorningAlarmPolicy.shouldShowNotificationDisabledBanner(alarmEnabled = true, readiness = deniedRuntime))
+        assertFalse(MorningAlarmPolicy.shouldShowNotificationDisabledBanner(alarmEnabled = false, readiness = deniedRuntime))
+
+        // App-level notifications disabled -> blocked on API 34 and API 31
+        val appDisabled34 = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 34,
+            postNotificationsGranted = true,
+            appNotificationsEnabled = false,
+            alarmChannelImportance = 4
+        )
+        assertFalse(appDisabled34.canDeliver)
+        assertEquals(MorningAlarmBlockReason.APP_NOTIFICATIONS_DISABLED, appDisabled34.blockReason)
+
+        val appDisabled31 = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 31,
+            postNotificationsGranted = false, // ignored below API 33
+            appNotificationsEnabled = false,
+            alarmChannelImportance = 4
+        )
+        assertFalse(appDisabled31.canDeliver)
+        assertEquals(MorningAlarmBlockReason.APP_NOTIFICATIONS_DISABLED, appDisabled31.blockReason)
+
+        // CHANNEL_ALARM disabled (IMPORTANCE_NONE = 0) -> blocked
+        val channelDisabled = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 34,
+            postNotificationsGranted = true,
+            appNotificationsEnabled = true,
+            alarmChannelImportance = 0
+        )
+        assertFalse(channelDisabled.canDeliver)
+        assertEquals(MorningAlarmBlockReason.ALARM_CHANNEL_DISABLED, channelDisabled.blockReason)
+
+        // Channel group blocked -> blocked
+        val groupBlocked = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 34,
+            postNotificationsGranted = true,
+            appNotificationsEnabled = true,
+            alarmChannelImportance = 4,
+            alarmChannelGroupBlocked = true
+        )
+        assertFalse(groupBlocked.canDeliver)
+        assertEquals(MorningAlarmBlockReason.ALARM_CHANNEL_GROUP_BLOCKED, groupBlocked.blockReason)
+
+        // Everything enabled -> ready to deliver
+        val ready = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 35,
+            postNotificationsGranted = true,
+            appNotificationsEnabled = true,
+            alarmChannelImportance = 4,
+            alarmChannelGroupBlocked = false
+        )
+        assertTrue(ready.canDeliver)
+        assertEquals(MorningAlarmBlockReason.NONE, ready.blockReason)
+        assertFalse(MorningAlarmPolicy.shouldShowNotificationDisabledBanner(alarmEnabled = true, readiness = ready))
+    }
+
+    @Test
+    fun morningAlarmTrigger_neverStartsAudioWhenNotificationsDisabledOrPostFails() {
+        val disabled = MorningAlarmPolicy.evaluateNotificationReadiness(
+            sdkInt = 34,
+            postNotificationsGranted = false,
+            appNotificationsEnabled = false,
+            alarmChannelImportance = 0
+        )
+        val events = mutableListOf<String>()
+        val blockedResult = MorningAlarmPolicy.executeMorningAlarmTrigger(
+            readiness = disabled,
+            fullScreenGranted = true,
+            onMarkReauth = { events.add("reauth") },
+            onPostNotification = { events.add("post"); true },
+            onStartAudio = { events.add("start_audio") },
+            onStopAudio = { events.add("stop_audio") },
+            onRecordBlocked = { r -> events.add("blocked:${r.wireValue}") },
+            onClearBlocked = { events.add("clear_blocked") },
+            onReleaseWakeLock = { events.add("release_wl") },
+            onRescheduleTomorrow = { events.add("reschedule") }
+        )
+        assertEquals(MorningAlarmTriggerOutcome.BLOCKED_NOTIFICATIONS, blockedResult.outcome)
+        assertFalse(blockedResult.audioStarted)
+        assertFalse(blockedResult.notificationPosted)
+        assertTrue(blockedResult.wakeLockReleased)
+        assertTrue(blockedResult.rescheduledForTomorrow)
+        assertEquals(listOf("blocked:post_notifications_denied", "release_wl", "reschedule"), events)
+
+        // Notification post returns false -> audio NEVER started, rollback & diagnostic recorded
+        val ready = MorningAlarmPolicy.evaluateNotificationReadiness(34, true, true, 4)
+        val postFailEvents = mutableListOf<String>()
+        val postFailResult = MorningAlarmPolicy.executeMorningAlarmTrigger(
+            readiness = ready,
+            fullScreenGranted = true,
+            onMarkReauth = { postFailEvents.add("reauth") },
+            onPostNotification = { postFailEvents.add("post"); false },
+            onStartAudio = { postFailEvents.add("start_audio") },
+            onStopAudio = { postFailEvents.add("stop_audio") },
+            onRecordBlocked = { r -> postFailEvents.add("blocked:${r.wireValue}") },
+            onClearBlocked = { postFailEvents.add("clear_blocked") },
+            onReleaseWakeLock = { postFailEvents.add("release_wl") },
+            onRescheduleTomorrow = { postFailEvents.add("reschedule") }
+        )
+        assertEquals(MorningAlarmTriggerOutcome.NOTIFICATION_POST_FAILED, postFailResult.outcome)
+        assertFalse(postFailResult.audioStarted)
+        assertTrue(postFailResult.wakeLockReleased)
+        assertEquals(
+            listOf("post", "stop_audio", "blocked:notification_post_failed", "release_wl", "reschedule"),
+            postFailEvents
+        )
+
+        // Happy path -> notification posted strictly BEFORE audio starts
+        val okEvents = mutableListOf<String>()
+        val okResult = MorningAlarmPolicy.executeMorningAlarmTrigger(
+            readiness = ready,
+            fullScreenGranted = false,
+            onMarkReauth = { okEvents.add("reauth") },
+            onPostNotification = { okEvents.add("post"); true },
+            onStartAudio = { okEvents.add("start_audio") },
+            onStopAudio = { okEvents.add("stop_audio") },
+            onRecordBlocked = { okEvents.add("blocked") },
+            onClearBlocked = { okEvents.add("clear_blocked") },
+            onReleaseWakeLock = { okEvents.add("release_wl") },
+            onRescheduleTomorrow = { okEvents.add("reschedule") }
+        )
+        assertEquals(MorningAlarmTriggerOutcome.TRIGGERED, okResult.outcome)
+        assertTrue(okResult.notificationPosted)
+        assertTrue(okResult.audioStarted)
+        assertTrue(okResult.wakeLockReleased) // FSI denied -> released immediately
+        assertTrue(okResult.rescheduledForTomorrow)
+        assertTrue(okEvents.indexOf("post") < okEvents.indexOf("start_audio"))
+
+        // Audio start throws -> immediate rollback and wakelock release
+        val audioErrEvents = mutableListOf<String>()
+        val audioErrResult = MorningAlarmPolicy.executeMorningAlarmTrigger(
+            readiness = ready,
+            fullScreenGranted = true,
+            onMarkReauth = { audioErrEvents.add("reauth") },
+            onPostNotification = { audioErrEvents.add("post"); true },
+            onStartAudio = { audioErrEvents.add("start_audio"); throw IllegalStateException("audio fail") },
+            onStopAudio = { audioErrEvents.add("stop_audio") },
+            onRecordBlocked = { audioErrEvents.add("blocked") },
+            onClearBlocked = { audioErrEvents.add("clear_blocked") },
+            onReleaseWakeLock = { audioErrEvents.add("release_wl") },
+            onRescheduleTomorrow = { audioErrEvents.add("reschedule") }
+        )
+        assertEquals(MorningAlarmTriggerOutcome.AUDIO_START_FAILED, audioErrResult.outcome)
+        assertFalse(audioErrResult.audioStarted)
+        assertTrue(audioErrResult.wakeLockReleased)
+        assertTrue(audioErrEvents.contains("stop_audio"))
+    }
+
+    @Test
+    fun morningAlarmStopAndCancel_handlesSwipeButtonAppDisableAndMissingActivitySafely() {
+        // 1) Notification swipe (deleteIntent) / Stop button stop sequence
+        val stopEvents = mutableListOf<String>()
+        MorningAlarmPolicy.executeMorningAlarmStop(
+            onStopAudio = { stopEvents.add("stop_audio") },
+            onReleaseWakeLock = { stopEvents.add("release_wl") },
+            onCancelNotification = { stopEvents.add("cancel_notif") },
+            onFinishActivity = { stopEvents.add("finish_activity") }
+        )
+        assertEquals(listOf("stop_audio", "release_wl", "cancel_notif", "finish_activity"), stopEvents)
+
+        // 2) Disabling alarm from app cancels schedule, stops audio, clears notification, AND closes Activity
+        val cancelEvents = mutableListOf<String>()
+        MorningAlarmPolicy.executeMorningAlarmCancel(
+            onCancelScheduledAlarm = { cancelEvents.add("cancel_alarm") },
+            onStopAudio = { cancelEvents.add("stop_audio") },
+            onReleaseWakeLock = { cancelEvents.add("release_wl") },
+            onCancelNotification = { cancelEvents.add("cancel_notif") },
+            onFinishActivity = { cancelEvents.add("finish_activity") }
+        )
+        assertEquals(
+            listOf("cancel_alarm", "stop_audio", "release_wl", "cancel_notif", "finish_activity"),
+            cancelEvents
+        )
+
+        // 3) Activity not open -> MorningAlarmActivity.finishIfRunning() is a safe no-op
+        MorningAlarmActivity.finishIfRunning()
+
+        // 4) Even if one step throws, remaining stop steps still execute
+        val resilientEvents = mutableListOf<String>()
+        MorningAlarmPolicy.executeMorningAlarmStop(
+            onStopAudio = { resilientEvents.add("stop_audio"); throw RuntimeException("boom") },
+            onReleaseWakeLock = { resilientEvents.add("release_wl") },
+            onCancelNotification = { resilientEvents.add("cancel_notif") },
+            onFinishActivity = { resilientEvents.add("finish_activity") }
+        )
+        assertEquals(listOf("stop_audio", "release_wl", "cancel_notif", "finish_activity"), resilientEvents)
+    }
+
+    @Test
+    fun notificationPermissionFlow_handlesAndroid13PermanentDenialAndChannelSettings() {
+        // First request on Android 13+ -> system prompt
+        assertEquals(
+            NotificationPermissionAction.REQUEST_SYSTEM_PROMPT,
+            MorningAlarmPolicy.resolveNotificationPermissionAction(
+                sdkInt = 34,
+                postNotificationsGranted = false,
+                appNotificationsEnabled = false,
+                alarmChannelEnabled = true,
+                hasRequestedBefore = false,
+                shouldShowRationale = false
+            )
+        )
+
+        // Denied once, Android still shows rationale -> system prompt
+        assertEquals(
+            NotificationPermissionAction.REQUEST_SYSTEM_PROMPT,
+            MorningAlarmPolicy.resolveNotificationPermissionAction(
+                sdkInt = 34,
+                postNotificationsGranted = false,
+                appNotificationsEnabled = false,
+                alarmChannelEnabled = true,
+                hasRequestedBefore = true,
+                shouldShowRationale = true
+            )
+        )
+
+        // Permanently denied on Android 13+ (requested before & rationale == false) -> app notification settings
+        assertEquals(
+            NotificationPermissionAction.OPEN_APP_NOTIFICATION_SETTINGS,
+            MorningAlarmPolicy.resolveNotificationPermissionAction(
+                sdkInt = 34,
+                postNotificationsGranted = false,
+                appNotificationsEnabled = false,
+                alarmChannelEnabled = true,
+                hasRequestedBefore = true,
+                shouldShowRationale = false
+            )
+        )
+
+        // Pre-Android 13 with app notifications switched off in settings -> app notification settings
+        assertEquals(
+            NotificationPermissionAction.OPEN_APP_NOTIFICATION_SETTINGS,
+            MorningAlarmPolicy.resolveNotificationPermissionAction(
+                sdkInt = 31,
+                postNotificationsGranted = true,
+                appNotificationsEnabled = false,
+                alarmChannelEnabled = true,
+                hasRequestedBefore = false,
+                shouldShowRationale = false
+            )
+        )
+
+        // App notifications enabled, but CHANNEL_ALARM disabled -> channel notification settings
+        assertEquals(
+            NotificationPermissionAction.OPEN_ALARM_CHANNEL_SETTINGS,
+            MorningAlarmPolicy.resolveNotificationPermissionAction(
+                sdkInt = 34,
+                postNotificationsGranted = true,
+                appNotificationsEnabled = true,
+                alarmChannelEnabled = false,
+                hasRequestedBefore = true,
+                shouldShowRationale = false
+            )
+        )
+
+        // After returning from Settings with everything enabled -> already granted
+        assertEquals(
+            NotificationPermissionAction.ALREADY_GRANTED,
+            MorningAlarmPolicy.resolveNotificationPermissionAction(
+                sdkInt = 34,
+                postNotificationsGranted = true,
+                appNotificationsEnabled = true,
+                alarmChannelEnabled = true,
+                hasRequestedBefore = true,
+                shouldShowRationale = false
+            )
+        )
+    }
+
+    @Test
+    fun pendingIntentRequestCodesAndNotificationIds_haveZeroCollisionsAcrossAllSubsystems() {
+        // Morning alarm dedicated IDs and request codes
+        val morningAllCodes = listOf(
+            NotificationHelper.REQ_MORNING_OPEN,        // 1001 (Activity)
+            NotificationHelper.REQ_MORNING_STOP_ACTION, // 1002 (Broadcast action)
+            NotificationHelper.REQ_MORNING_DELETE,      // 1003 (Broadcast deleteIntent)
+            AlarmScheduler.REQ_MORNING_ALARM,           // 1100 (Broadcast trigger)
+            AlarmScheduler.REQ_MORNING_SHOW             // 1101 (Activity showIntent)
+        )
+        assertEquals(
+            "All morning alarm PendingIntent request codes must be strictly unique",
+            morningAllCodes.size,
+            morningAllCodes.toSet().size
+        )
+
+        // All Notification IDs across Morning Alarm, Mood, Medicine v1, and Medicine v2
+        val notifIds = mutableSetOf<Int>()
+        assertTrue(notifIds.add(NotificationHelper.NOTIF_ID_ALARM))
+        for (moodNotifId in listOf(2001, 2002, 2003)) {
+            assertTrue("Mood notifId $moodNotifId collided", notifIds.add(moodNotifId))
+        }
+        for (v1NotifId in 3000..3069) {
+            assertTrue("Medicine v1 notifId $v1NotifId collided", notifIds.add(v1NotifId))
+        }
+        for (v2NotifId in 20000..20699) {
+            assertTrue("Medicine v2 notifId $v2NotifId collided", notifIds.add(v2NotifId))
+        }
+
+        // All Broadcast PendingIntent request codes across all subsystems
+        val broadcastReqCodes = mutableSetOf<Int>()
+        val morningBroadcasts = listOf(
+            NotificationHelper.REQ_MORNING_STOP_ACTION,
+            NotificationHelper.REQ_MORNING_DELETE,
+            AlarmScheduler.REQ_MORNING_ALARM
+        )
+        val moodBroadcasts = listOf(
+            AlarmScheduler.REQ_MOOD_MORNING,
+            AlarmScheduler.REQ_MOOD_AFTERNOON,
+            AlarmScheduler.REQ_MOOD_EVENING
+        )
+        for (code in morningBroadcasts + moodBroadcasts) {
+            assertTrue("Broadcast reqCode $code collided", broadcastReqCodes.add(code))
+        }
+        for (code in 3000..3069) assertTrue(broadcastReqCodes.add(code)) // Med v1 trigger
+        for (code in 3100..3169) assertTrue(broadcastReqCodes.add(code)) // Med v1 expire
+        for (code in 4100..4169) assertTrue(broadcastReqCodes.add(code)) // Med v1 YES
+        for (code in 4200..4269) assertTrue(broadcastReqCodes.add(code)) // Med v1 NO
+        for (code in 10000..10035) assertTrue(broadcastReqCodes.add(code)) // Med v2 trigger
+        for (code in 11000..11035) assertTrue(broadcastReqCodes.add(code)) // Med v2 expire
+        for (code in 40000..40699) assertTrue(broadcastReqCodes.add(code)) // Med v2 YES
+        for (code in 50000..50699) assertTrue(broadcastReqCodes.add(code)) // Med v2 NO
+
+        // All Activity PendingIntent request codes across all subsystems
+        val activityReqCodes = mutableSetOf<Int>()
+        for (code in listOf(
+            NotificationHelper.REQ_MORNING_OPEN,
+            AlarmScheduler.REQ_MORNING_SHOW,
+            2001, 2002, 2003
+        )) {
+            assertTrue("Activity reqCode $code collided", activityReqCodes.add(code))
+        }
+        for (code in 4000..4069) assertTrue(activityReqCodes.add(code)) // Med v1 open
+        for (code in 30000..30699) assertTrue(activityReqCodes.add(code)) // Med v2 open
+
+        // Verify deleteIntent code 1003 is strictly distinct from stop action 1002 and open 1001
+        assertEquals(1001, NotificationHelper.REQ_MORNING_OPEN)
+        assertEquals(1002, NotificationHelper.REQ_MORNING_STOP_ACTION)
+        assertEquals(1003, NotificationHelper.REQ_MORNING_DELETE)
+    }
 }

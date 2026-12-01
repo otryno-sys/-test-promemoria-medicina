@@ -30,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
@@ -67,7 +68,11 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
+        if (NotificationHelper.checkMorningAlarmNotificationReadiness(this).canDeliver) {
+            AlarmScheduler.clearMorningAlarmBlocked(this)
+        }
         pushMedicinePermissionStatusToJs()
+        pushAlarmPermissionStatusToJs()
         MedicineReminderManager.rescheduleAllFuture(this)
     }
 
@@ -281,6 +286,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             MedicineReminderManager.rescheduleAllFuture(this)
         }
         lastKnownExactAlarmsGranted = exactNow
+
+        if (NotificationHelper.checkMorningAlarmNotificationReadiness(this).canDeliver) {
+            AlarmScheduler.clearMorningAlarmBlocked(this)
+        }
 
         if (isBillingConnected) {
             queryExistingPurchasesAndConsume()
@@ -617,16 +626,92 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
-    private fun requestNotificationPermissionInternal() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
+    private fun resolveCurrentNotificationPermissionAction(
+        readiness: MorningAlarmNotificationReadiness = NotificationHelper.checkMorningAlarmNotificationReadiness(this),
+        includeAlarmChannel: Boolean = true
+    ): NotificationPermissionAction {
+        val hasRequestedBefore = AlarmScheduler.hasRequestedNotificationPermission(this)
+        val shouldShowRationale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ActivityCompat.shouldShowRequestPermissionRationale(
                 this,
                 Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            )
+        } else {
+            false
+        }
+        return MorningAlarmPolicy.resolveNotificationPermissionAction(
+            sdkInt = Build.VERSION.SDK_INT,
+            postNotificationsGranted = readiness.postNotificationsGranted,
+            appNotificationsEnabled = readiness.appNotificationsEnabled,
+            alarmChannelEnabled = if (includeAlarmChannel) readiness.alarmChannelEnabled else true,
+            hasRequestedBefore = hasRequestedBefore,
+            shouldShowRationale = shouldShowRationale
+        )
+    }
+
+    private fun openAppNotificationSettings(channelId: String? = null) {
+        if (!channelId.isNullOrBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val chIntent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                }
+                startActivity(chIntent)
+                return
+            } catch (_: Exception) {
             }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+                startActivity(appNotifIntent)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(fallback)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun requestNotificationPermissionInternal(
+        allowSettingsRedirect: Boolean = false,
+        includeAlarmChannel: Boolean = true
+    ): NotificationPermissionAction {
+        val readiness = NotificationHelper.checkMorningAlarmNotificationReadiness(this)
+        val action = resolveCurrentNotificationPermissionAction(readiness, includeAlarmChannel)
+        when (action) {
+            NotificationPermissionAction.REQUEST_SYSTEM_PROMPT -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    AlarmScheduler.markNotificationPermissionRequested(this)
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            NotificationPermissionAction.OPEN_APP_NOTIFICATION_SETTINGS -> {
+                if (allowSettingsRedirect) {
+                    openAppNotificationSettings(null)
+                }
+            }
+            NotificationPermissionAction.OPEN_ALARM_CHANNEL_SETTINGS -> {
+                if (allowSettingsRedirect) {
+                    openAppNotificationSettings(NotificationHelper.CHANNEL_ALARM)
+                }
+            }
+            NotificationPermissionAction.ALREADY_GRANTED -> {
+                if (readiness.canDeliver) {
+                    AlarmScheduler.clearMorningAlarmBlocked(this)
+                }
+            }
+        }
+        pushAlarmPermissionStatusToJs()
+        pushMedicinePermissionStatusToJs()
+        return action
     }
 
     private fun ensureExactAlarmPermissionHint() {
@@ -720,14 +805,31 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun requestNotificationPermission() {
             runOnUiThread {
-                requestNotificationPermissionInternal()
+                requestNotificationPermissionInternal(allowSettingsRedirect = false)
+            }
+        }
+
+        @JavascriptInterface
+        fun requestMorningAlarmNotificationPermission() {
+            runOnUiThread {
+                requestNotificationPermissionInternal(
+                    allowSettingsRedirect = true,
+                    includeAlarmChannel = true
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun openNotificationSettings() {
+            runOnUiThread {
+                openAppNotificationSettings(null)
             }
         }
 
         @JavascriptInterface
         fun scheduleAlarm(hour: Int, minute: Int, userName: String) {
             runOnUiThread {
-                requestNotificationPermissionInternal()
+                requestNotificationPermissionInternal(allowSettingsRedirect = false)
                 ensureExactAlarmPermissionHint()
                 AlarmScheduler.saveAndScheduleMorningAlarm(this@MainActivity, hour, minute, userName)
                 pushAlarmPermissionStatusToJs()
@@ -745,9 +847,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun stopAlarmSound() {
             runOnUiThread {
-                AlarmSoundPlayer.stop()
-                NotificationHelper.cancelMorningAlarmNotification(this@MainActivity)
-                MorningAlarmActivity.finishIfRunning()
+                MorningAlarmPolicy.executeMorningAlarmStop(
+                    onStopAudio = { AlarmSoundPlayer.stop() },
+                    onReleaseWakeLock = { AlarmWakeLock.release() },
+                    onCancelNotification = { NotificationHelper.cancelMorningAlarmNotification(this@MainActivity) },
+                    onFinishActivity = { MorningAlarmActivity.finishIfRunning() }
+                )
             }
         }
 
@@ -946,8 +1051,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun requestMedicinePermissions() {
             runOnUiThread {
-                requestNotificationPermissionInternal()
-                ensureExactAlarmPermissionHint()
+                val action = requestNotificationPermissionInternal(
+                    allowSettingsRedirect = true,
+                    includeAlarmChannel = false
+                )
+                if (action == NotificationPermissionAction.ALREADY_GRANTED) {
+                    ensureExactAlarmPermissionHint()
+                }
                 pushMedicinePermissionStatusToJs()
             }
         }
@@ -1009,9 +1119,22 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun buildMorningAlarmPermissionStatusJson(): JSONObject {
-        val base = MedicineReminderManager.getPermissionStatus(this)
-        base.put("fullScreenGranted", NotificationHelper.canUseFullScreenIntent(this))
-        return base
+        val readiness = NotificationHelper.checkMorningAlarmNotificationReadiness(this)
+        val permAction = resolveCurrentNotificationPermissionAction(readiness, includeAlarmChannel = true)
+        return JSONObject().apply {
+            // Strictly distinct permission states: notifications vs exact alarms vs full-screen intent
+            put("notificationsGranted", readiness.postNotificationsGranted && readiness.appNotificationsEnabled)
+            put("postNotificationsGranted", readiness.postNotificationsGranted)
+            put("appNotificationsEnabled", readiness.appNotificationsEnabled)
+            put("alarmChannelEnabled", readiness.alarmChannelEnabled)
+            put("alarmNotificationUsable", readiness.canDeliver)
+            put("alarmBlockReason", readiness.blockReason.wireValue)
+            put("notificationPermissionAction", permAction.wireValue)
+            put("lastAlarmBlockedReason", AlarmScheduler.getLastMorningAlarmBlockedReason(this@MainActivity))
+            put("exactAlarmsGranted", isExactAlarmPermissionGranted())
+            put("fullScreenGranted", NotificationHelper.canUseFullScreenIntent(this@MainActivity))
+            put("sdkInt", Build.VERSION.SDK_INT)
+        }
     }
 
     private fun openFullScreenIntentSettings() {

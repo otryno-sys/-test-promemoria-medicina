@@ -3552,6 +3552,10 @@
           Spenta
         </button>
       </div>
+      <div id="alarm-notif-banner" class="med-perm-banner" style="margin-top: 10px;">
+        <div id="alarm-notif-text"></div>
+        <button type="button" id="btn-alarm-notif-grant" class="med-perm-btn" onclick="requestAlarmNotificationPermission()">Consenti notifiche</button>
+      </div>
       <div id="alarm-fsi-banner" class="med-perm-banner" style="margin-top: 10px;">
         <div id="alarm-fsi-text"></div>
         <button type="button" id="btn-alarm-fsi-grant" class="med-perm-btn" onclick="requestAlarmFullScreenPermission()">Consenti sveglia a schermo bloccato</button>
@@ -9830,44 +9834,113 @@
     }
   }
 
-  function renderAlarmPermissionBanner(statusObj = null) {
-    const banner = document.getElementById('alarm-fsi-banner');
-    const textEl = document.getElementById('alarm-fsi-text');
-    const btnEl = document.getElementById('btn-alarm-fsi-grant');
-    if (!banner || !textEl) return;
-
-    const alarmEnabled = localStorage.getItem('alarm_enabled') === 'true';
-    if (!alarmEnabled) {
-      banner.style.display = 'none';
-      return;
+  function requestAlarmNotificationPermission() {
+    if (hasNativeMethod('requestMorningAlarmNotificationPermission')) {
+      try { window.AndroidBridge.requestMorningAlarmNotificationPermission(); } catch (e) {}
+    } else if (hasNativeMethod('requestNotificationPermission')) {
+      try { window.AndroidBridge.requestNotificationPermission(); } catch (e) {}
+    } else {
+      requestNotificationPermissionIfNeeded();
     }
+  }
 
+  function getResolvedAlarmPermissionStatus(statusObj = null) {
     let st = statusObj;
     if (st && typeof st === 'object') {
       lastAlarmPermStatusCache = st;
-    } else if (hasNativeMethod('getMorningAlarmPermissionStatus')) {
+      return st;
+    }
+    if (hasNativeMethod('getMorningAlarmPermissionStatus')) {
       try {
         st = JSON.parse(window.AndroidBridge.getMorningAlarmPermissionStatus() || '{}');
         lastAlarmPermStatusCache = st;
+        return st;
       } catch (e) {
-        st = lastAlarmPermStatusCache;
+        return lastAlarmPermStatusCache;
       }
-    } else {
-      st = lastAlarmPermStatusCache;
     }
+    return lastAlarmPermStatusCache;
+  }
 
-    if (!st || Number(st.sdkInt || 0) < 34 || st.fullScreenGranted !== false) {
-      banner.style.display = 'none';
+  function isAlarmNotificationBlocked(st) {
+    if (!st || typeof st !== 'object') return false;
+    return st.alarmNotificationUsable === false ||
+      st.postNotificationsGranted === false ||
+      st.appNotificationsEnabled === false ||
+      st.alarmChannelEnabled === false;
+  }
+
+  function renderAlarmPermissionBanner(statusObj = null) {
+    const notifBanner = document.getElementById('alarm-notif-banner');
+    const notifTextEl = document.getElementById('alarm-notif-text');
+    const notifBtnEl = document.getElementById('btn-alarm-notif-grant');
+    const fsiBanner = document.getElementById('alarm-fsi-banner');
+    const fsiTextEl = document.getElementById('alarm-fsi-text');
+    const fsiBtnEl = document.getElementById('btn-alarm-fsi-grant');
+
+    const alarmEnabled = localStorage.getItem('alarm_enabled') === 'true';
+    if (!alarmEnabled) {
+      if (notifBanner) notifBanner.style.display = 'none';
+      if (fsiBanner) fsiBanner.style.display = 'none';
       return;
     }
 
+    const st = getResolvedAlarmPermissionStatus(statusObj);
     const en = getLang() === 'en';
-    banner.style.display = 'block';
-    textEl.textContent = en
-      ? 'To show the morning alarm directly above the lock screen on Android 14+, enable Full-Screen Notifications in Android settings.'
-      : 'Per mostrare la sveglia direttamente sopra la schermata di blocco su Android 14+, abilita "Notifiche a schermo intero" nelle impostazioni Android.';
-    if (btnEl) {
-      btnEl.textContent = en ? 'Allow lock-screen alarm' : 'Consenti sveglia a schermo bloccato';
+
+    // 1) Notification / alarm channel readiness banner (strictly separate from FSI and exact alarms)
+    if (notifBanner && notifTextEl) {
+      if (isAlarmNotificationBlocked(st)) {
+        notifBanner.style.display = 'block';
+        const reason = String(st.alarmBlockReason || '');
+        const permAction = String(st.notificationPermissionAction || '');
+        const hadSkippedAlarm = Boolean(st.lastAlarmBlockedReason);
+
+        if (reason === 'alarm_channel_disabled' || reason === 'alarm_channel_group_blocked') {
+          notifTextEl.textContent = en
+            ? (hadSkippedAlarm
+                ? 'The last morning alarm could not ring because the "Sveglia Buongiorno" notification channel is disabled. Re-enable it in Android settings.'
+                : 'The "Sveglia Buongiorno" notification channel is disabled. Re-enable it in Android settings so the alarm can ring.')
+            : (hadSkippedAlarm
+                ? 'L\'ultima sveglia non ha potuto suonare perché il canale notifiche "Sveglia Buongiorno" è disattivato. Riabilitalo nelle impostazioni Android.'
+                : 'Il canale notifiche "Sveglia Buongiorno" è disattivato. Riabilitalo nelle impostazioni Android affinché la sveglia possa suonare.');
+        } else {
+          notifTextEl.textContent = en
+            ? (hadSkippedAlarm
+                ? 'The last morning alarm was skipped because notifications are disabled. Re-enable notifications for the app so the alarm can work.'
+                : 'Notifications are currently disabled: the morning alarm cannot ring until you re-enable notifications for the app.')
+            : (hadSkippedAlarm
+                ? 'L\'ultima sveglia non è suonata perché le notifiche sono disattivate. Riabilita le notifiche dell\'app affinché la sveglia possa funzionare.'
+                : 'Le notifiche sono disattivate: la sveglia non potrà suonare finché non riabiliti le notifiche dell\'app.');
+        }
+
+        if (notifBtnEl) {
+          if (permAction === 'open_alarm_channel_settings') {
+            notifBtnEl.textContent = en ? 'Open alarm channel settings' : 'Apri impostazioni canale sveglia';
+          } else if (permAction === 'open_app_notification_settings') {
+            notifBtnEl.textContent = en ? 'Open notification settings' : 'Apri impostazioni notifiche';
+          } else {
+            notifBtnEl.textContent = en ? 'Allow notifications' : 'Consenti notifiche';
+          }
+        }
+      } else {
+        notifBanner.style.display = 'none';
+      }
+    }
+
+    // 2) Android 14+ Full-Screen Intent banner (kept strictly distinct from POST_NOTIFICATIONS)
+    if (fsiBanner && fsiTextEl) {
+      if (!st || Number(st.sdkInt || 0) < 34 || st.fullScreenGranted !== false) {
+        fsiBanner.style.display = 'none';
+      } else {
+        fsiBanner.style.display = 'block';
+        fsiTextEl.textContent = en
+          ? 'To show the morning alarm directly above the lock screen on Android 14+, enable Full-Screen Notifications in Android settings.'
+          : 'Per mostrare la sveglia direttamente sopra la schermata di blocco su Android 14+, abilita "Notifiche a schermo intero" nelle impostazioni Android.';
+        if (fsiBtnEl) {
+          fsiBtnEl.textContent = en ? 'Allow lock-screen alarm' : 'Consenti sveglia a schermo bloccato';
+        }
+      }
     }
   }
 
@@ -9896,24 +9969,47 @@
     alarmTriggeredToday = "";
     syncNativeAlarmIfEnabled();
     if (localStorage.getItem('alarm_enabled') === 'true') {
-      showToast(getLang() === 'en' ? `Alarm set for ${time}` : `Sveglia impostata alle ${time}`);
+      const st = getResolvedAlarmPermissionStatus();
+      const en = getLang() === 'en';
+      if (isAlarmNotificationBlocked(st)) {
+        showToast(en
+          ? `Alarm time saved (${time}), but notifications are disabled: enable them so it can ring.`
+          : `Orario sveglia salvato (${time}), ma le notifiche sono disattivate: riabilitale per farla suonare.`);
+      } else {
+        showToast(en ? `Alarm set for ${time}` : `Sveglia impostata alle ${time}`);
+      }
     }
   }
 
   function toggleAlarm() {
-    if (hasNativeMethod('requestNotificationPermission')) {
-      try { window.AndroidBridge.requestNotificationPermission(); } catch (e) {}
-    } else {
-      requestNotificationPermissionIfNeeded();
-    }
     const current = localStorage.getItem('alarm_enabled') === 'true';
     const next = !current;
+    if (next && !hasNativeMethod('scheduleAlarm')) {
+      if (hasNativeMethod('requestNotificationPermission')) {
+        try { window.AndroidBridge.requestNotificationPermission(); } catch (e) {}
+      } else {
+        requestNotificationPermissionIfNeeded();
+      }
+    }
+    const alarmTimeVal = document.getElementById('alarm-time').value;
     safeSetStorageItem('alarm_enabled', String(next));
-    safeSetStorageItem('alarm_time', document.getElementById('alarm-time').value);
+    safeSetStorageItem('alarm_time', alarmTimeVal);
     alarmTriggeredToday = "";
     syncNativeAlarmIfEnabled();
     renderAlarmUI();
-    showToast(getLang() === 'en' ? (next ? `Alarm on for ${document.getElementById('alarm-time').value}` : 'Alarm off') : (next ? `Sveglia attivata per le ${document.getElementById('alarm-time').value}` : 'Sveglia disattivata'));
+    const en = getLang() === 'en';
+    if (!next) {
+      showToast(en ? 'Alarm off' : 'Sveglia disattivata');
+      return;
+    }
+    const st = getResolvedAlarmPermissionStatus();
+    if (isAlarmNotificationBlocked(st)) {
+      showToast(en
+        ? `Alarm saved for ${alarmTimeVal}, but notifications are disabled: enable them so it can ring.`
+        : `Sveglia salvata per le ${alarmTimeVal}, ma le notifiche sono disattivate: riabilitale per farla suonare.`);
+    } else {
+      showToast(en ? `Alarm on for ${alarmTimeVal}` : `Sveglia attivata per le ${alarmTimeVal}`);
+    }
   }
 
   window.onNativeMorningAlarm = function() {

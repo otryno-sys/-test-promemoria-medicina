@@ -42,12 +42,18 @@ class MorningAlarmActivity : AppCompatActivity() {
         private var activeRef: WeakReference<MorningAlarmActivity>? = null
 
         fun finishIfRunning() {
-            val activity = activeRef?.get() ?: return
-            activity.runOnUiThread {
-                if (!activity.isFinishing && !activity.isDestroyed) {
-                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    activity.finishAndRemoveTask()
+            try {
+                val activity = activeRef?.get() ?: return
+                activity.runOnUiThread {
+                    try {
+                        if (!activity.isFinishing && !activity.isDestroyed) {
+                            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            activity.finishAndRemoveTask()
+                        }
+                    } catch (_: Throwable) {
+                    }
                 }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -334,10 +340,14 @@ class MorningAlarmActivity : AppCompatActivity() {
 
     private fun stopAlarmAndFinish() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        AlarmSoundPlayer.stop()
-        AlarmWakeLock.release()
-        NotificationHelper.cancelMorningAlarmNotification(this)
-        // Never opens MainActivity or creates an authenticated session; device stays locked
-        finishAndRemoveTask()
+        MorningAlarmPolicy.executeMorningAlarmStop(
+            onStopAudio = { AlarmSoundPlayer.stop() },
+            onReleaseWakeLock = { AlarmWakeLock.release() },
+            onCancelNotification = { NotificationHelper.cancelMorningAlarmNotification(this) },
+            onFinishActivity = {
+                // Never opens MainActivity or creates an authenticated session; device stays locked
+                finishAndRemoveTask()
+            }
+        )
     }
 }
