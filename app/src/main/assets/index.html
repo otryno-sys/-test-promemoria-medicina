@@ -1954,6 +1954,397 @@
       cursor: pointer;
     }
 
+    /* Multi-Medicine v2 Manager, Cura Cards & Therapeutic Adherence */
+    .med-v2-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .med-v2-counter {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      background: rgba(92, 131, 116, 0.14);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .med-v2-add-btn {
+      border: 1.5px solid var(--accent);
+      background: var(--accent);
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 8px;
+    }
+
+    .med-v2-add-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .med-v2-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .med-v2-item {
+      background: #FFFFFF;
+      border: 1px solid rgba(92, 131, 116, 0.25);
+      border-radius: 12px;
+      padding: 10px 11px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .med-v2-item.paused {
+      opacity: 0.82;
+      border-style: dashed;
+    }
+
+    .med-v2-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .med-v2-item-name {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .med-v2-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(92, 131, 116, 0.14);
+      color: var(--accent-dark);
+      flex-shrink: 0;
+    }
+
+    .med-v2-badge.paused {
+      background: rgba(180, 126, 32, 0.16);
+      color: #7D5408;
+    }
+
+    .med-v2-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+
+    .med-v2-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .med-v2-act-btn {
+      border: 1px solid rgba(92, 131, 116, 0.35);
+      background: rgba(92, 131, 116, 0.08);
+      color: var(--accent-dark);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .med-v2-act-btn.danger {
+      border-color: rgba(179, 38, 30, 0.32);
+      background: #FDECEA;
+      color: #B3261E;
+    }
+
+    .med-v2-editor {
+      display: none;
+      margin-top: 8px;
+      margin-bottom: 10px;
+      padding: 11px;
+      border-radius: 12px;
+      background: #FFFFFF;
+      border: 1.5px solid var(--accent);
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .med-v2-editor-title {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--accent-dark);
+      margin-bottom: 8px;
+    }
+
+    .med-v2-quick-days {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 4px 0 6px;
+    }
+
+    .med-v2-quick-day-btn {
+      border: 1px solid rgba(92, 131, 116, 0.3);
+      background: transparent;
+      color: var(--accent-dark);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .med-v2-dose-count-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .med-v2-count-btn {
+      border: 1.5px solid rgba(92, 131, 116, 0.3);
+      background: #F8FBF9;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .med-v2-count-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+
+    .med-v2-editor-footer {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .med-v2-editor-footer button {
+      flex: 1 1 0;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Cura tab per-medicine group card */
+    .med-cura-group {
+      background: rgba(92, 131, 116, 0.05);
+      border: 1px solid rgba(92, 131, 116, 0.22);
+      border-radius: 14px;
+      padding: 10px 11px;
+      margin-bottom: 10px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    .med-cura-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .med-cura-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .med-cura-group-name {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .med-cura-group-prog {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent-dark);
+      flex-shrink: 0;
+    }
+
+    .med-dose-state-tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+
+    .med-dose-state-tag.taken { background: #E3F3E7; color: #266A36; }
+    .med-dose-state-tag.missed { background: #FDECEA; color: #B3261E; }
+    .med-dose-state-tag.pending { background: #FFF4DF; color: #8A5A00; }
+    .med-dose-state-tag.upcoming { background: rgba(92, 131, 116, 0.14); color: var(--accent-dark); }
+
+    /* Therapeutic Adherence & Individual History Module */
+    .adh-range-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .adh-range-btn {
+      border: 1.5px solid rgba(92, 131, 116, 0.28);
+      background: #F8FBF9;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .adh-range-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+
+    .adh-summary-box {
+      background: rgba(92, 131, 116, 0.08);
+      border: 1px solid rgba(92, 131, 116, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .adh-summary-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .adh-pct-big {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--accent-dark);
+    }
+
+    .adh-bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(92, 131, 116, 0.18);
+      overflow: hidden;
+      margin: 7px 0;
+    }
+
+    .adh-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    .adh-counts-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .adh-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .adh-pill.taken { background: #E3F3E7; color: #266A36; }
+    .adh-pill.missed { background: #FDECEA; color: #B3261E; }
+    .adh-pill.pending { background: #FFF4DF; color: #8A5A00; }
+    .adh-pill.upcoming { background: rgba(92, 131, 116, 0.14); color: var(--accent-dark); }
+
+    .adh-med-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .adh-med-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(92, 131, 116, 0.22);
+      border-radius: 12px;
+      padding: 9px 11px;
+      box-sizing: border-box;
+    }
+
+    .adh-history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .adh-hist-row {
+      background: rgba(92, 131, 116, 0.05);
+      border: 1px solid rgba(92, 131, 116, 0.18);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .adh-hist-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 5px;
+    }
+
+    .adh-hist-chips {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .adh-hist-chip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 8px;
+    }
+
+    .adh-hist-chip.taken { background: #E3F3E7; color: #266A36; }
+    .adh-hist-chip.missed { background: #FDECEA; color: #B3261E; }
+    .adh-hist-chip.pending { background: #FFF4DF; color: #8A5A00; }
+    .adh-hist-chip.upcoming { background: rgba(92, 131, 116, 0.14); color: var(--accent-dark); }
+
     .mood-times-box {
       display: none;
       background: #F4F8F6;
@@ -2477,6 +2868,85 @@
       color: #F6DCAA;
     }
 
+    html[data-theme="dark"] .med-v2-item,
+    html[data-theme="dark"] .med-v2-editor,
+    html[data-theme="dark"] .adh-med-card {
+      background: var(--surface-elevated);
+      border-color: var(--border-soft);
+      color: var(--text);
+    }
+
+    html[data-theme="dark"] .med-v2-editor {
+      border-color: var(--accent);
+    }
+
+    html[data-theme="dark"] .med-v2-count-btn,
+    html[data-theme="dark"] .adh-range-btn,
+    html[data-theme="dark"] .med-v2-quick-day-btn {
+      background: var(--surface-subtle);
+      color: var(--text);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .med-v2-count-btn.active,
+    html[data-theme="dark"] .adh-range-btn.active {
+      background: var(--accent);
+      color: #13201B;
+      border-color: var(--accent);
+    }
+
+    html[data-theme="dark"] .med-v2-act-btn {
+      background: rgba(122, 168, 150, 0.16);
+      color: var(--text);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .med-v2-act-btn.danger {
+      background: var(--red-soft);
+      color: var(--red-btn);
+      border-color: rgba(232, 135, 130, 0.35);
+    }
+
+    html[data-theme="dark"] .med-v2-badge.paused {
+      background: rgba(242, 201, 125, 0.18);
+      color: #F6DCAA;
+    }
+
+    html[data-theme="dark"] .med-cura-group,
+    html[data-theme="dark"] .adh-summary-box,
+    html[data-theme="dark"] .adh-hist-row {
+      background: rgba(122, 168, 150, 0.1);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .med-dose-state-tag.taken,
+    html[data-theme="dark"] .adh-pill.taken,
+    html[data-theme="dark"] .adh-hist-chip.taken {
+      background: rgba(96, 179, 118, 0.22);
+      color: #A6E8B8;
+    }
+
+    html[data-theme="dark"] .med-dose-state-tag.missed,
+    html[data-theme="dark"] .adh-pill.missed,
+    html[data-theme="dark"] .adh-hist-chip.missed {
+      background: rgba(232, 135, 130, 0.22);
+      color: #F6B3AF;
+    }
+
+    html[data-theme="dark"] .med-dose-state-tag.pending,
+    html[data-theme="dark"] .adh-pill.pending,
+    html[data-theme="dark"] .adh-hist-chip.pending {
+      background: rgba(242, 201, 125, 0.2);
+      color: #F6DCAA;
+    }
+
+    html[data-theme="dark"] .med-dose-state-tag.upcoming,
+    html[data-theme="dark"] .adh-pill.upcoming,
+    html[data-theme="dark"] .adh-hist-chip.upcoming {
+      background: rgba(122, 168, 150, 0.2);
+      color: #CBE4D9;
+    }
+
     html[data-theme="dark"] .color-swatch {
       color: #26302C;
       border-color: rgba(255, 255, 255, 0.16);
@@ -2882,6 +3352,39 @@
 
     <!-- SCHEDA 2: CURA -->
     <div id="home-tab-2" class="home-tab-panel">
+    <!-- TERAPIE MULTIPLE v2 (separata dal punteggio giornaliero) -->
+    <div id="card-medicine-therapies" class="card" style="display: none;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+        <p class="section-title" id="lbl-med-therapies-title" style="margin: 0;">💊 Terapie di oggi</p>
+        <button type="button" class="med-ringtone-btn" id="btn-med-manage-shortcut" onclick="openSettings()">⚙️ Gestisci</button>
+      </div>
+      <p id="lbl-med-therapies-note" style="font-size: 0.74rem; color: var(--muted); margin: 0 0 10px; line-height: 1.35;">
+        Monitoraggio terapie separato dal punteggio giornaliero. I promemoria restano attivi anche nei giorni di riposo.
+      </p>
+      <div id="med-v2-today-list"></div>
+    </div>
+
+    <!-- ADERENZA TERAPEUTICA E STORICO INDIVIDUALE (modulo separato) -->
+    <div id="card-medicine-adherence" class="card" style="display: none;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+        <p class="section-title" id="lbl-med-adherence-title" style="margin: 0;">📊 Aderenza terapeutica</p>
+        <span id="lbl-med-adherence-badge" class="med-v2-counter">Separata</span>
+      </div>
+      <div id="adh-range-row" class="adh-range-row">
+        <button type="button" class="adh-range-btn" data-adh-range="today" onclick="setTherapeuticAdherenceRange('today')">Oggi</button>
+        <button type="button" class="adh-range-btn active" data-adh-range="7d" onclick="setTherapeuticAdherenceRange('7d')">7 giorni</button>
+        <button type="button" class="adh-range-btn" data-adh-range="30d" onclick="setTherapeuticAdherenceRange('30d')">30 giorni</button>
+      </div>
+      <div id="adh-overall-box" class="adh-summary-box"></div>
+      <div id="adh-badges-strip" style="display: none; margin-bottom: 10px;"></div>
+      <div id="adh-per-med-list" class="adh-med-list"></div>
+      <div style="border-top: 1px solid rgba(92,131,116,0.2); padding-top: 9px; margin-top: 4px;">
+        <label class="field-label" for="adh-history-med-filter" id="lbl-adh-history-title" style="margin: 0 0 5px; font-size: 0.8rem; color: var(--accent-dark);">🗓️ Storico individuale somministrazioni</label>
+        <select id="adh-history-med-filter" class="select-input" style="padding: 8px 10px; font-size: 0.84rem;" onchange="setTherapeuticHistoryFilter(this.value)"></select>
+        <div id="adh-history-list" class="adh-history-list"></div>
+      </div>
+    </div>
+
     <!-- CIBO, MEDICINE E OBIETTIVI EXTRA PERSONALIZZABILI -->
     <div class="card">
       <p class="section-title">Cura quotidiana e pasti</p>
@@ -3169,37 +3672,48 @@
 
       <div style="background: rgba(92,131,116,0.08); border-radius: 14px; padding: 10px 12px; margin-top: 10px;">
         <label class="export-check-row" style="padding: 7px 0; font-size: 0.88rem; border-bottom: none;">
-          <input type="checkbox" id="toggle-track-medicine" onchange="onToggleMedicine(this)" /> 💊 Mostra e calcola Medicine
+          <input type="checkbox" id="toggle-track-medicine" onchange="onToggleMedicine(this)" />
+          <span id="lbl-toggle-track-medicine">💊 Gestione terapie e medicinali</span>
         </label>
         <div id="med-schedule-settings-box" class="med-schedule-box">
-          <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">Schema di assunzione medicine</div>
-          <div id="med-mode-grid" class="med-mode-grid"></div>
-          <div id="med-weekdays-wrap" style="display: none;">
-            <div style="font-size: 0.76rem; color: var(--muted); margin-top: 8px;">Giorni in cui le prendi:</div>
-            <div id="med-weekdays-grid" class="med-day-pills"></div>
+          <div class="med-v2-header-row">
+            <div id="lbl-med-v2-section-title" style="font-size: 0.82rem; font-weight: 800; color: var(--accent-dark);">Le tue terapie (max 6 attive)</div>
+            <span id="med-v2-active-counter" class="med-v2-counter">Attivi: 0 / 6</span>
           </div>
-          <div id="med-alternate-wrap" style="display: none; margin-top: 8px;">
-            <label class="field-label" for="med-alternate-start" style="margin: 0 0 4px; font-size: 0.76rem; color: var(--muted);">Data di riferimento per i giorni alterni:</label>
-            <input id="med-alternate-start" class="text-input" type="date" style="padding: 8px 10px; font-size: 0.86rem;" onchange="setMedicineAlternateStart(this.value)" />
-          </div>
-          <div id="med-single-time-wrap" style="display: none; margin-top: 8px;">
-            <label class="field-label" for="med-single-reminder-time" style="margin: 0 0 4px; font-size: 0.76rem; color: var(--muted);">Orario promemoria medicina:</label>
-            <input id="med-single-reminder-time" class="text-input med-dose-time-input" type="time" style="width: auto; padding: 7px 10px; font-size: 0.86rem;" onchange="setMedicineSingleReminderTime(this.value)" />
-          </div>
-          <div id="med-doses-wrap" style="display: none; margin-top: 8px;">
-            <label class="field-label" for="med-doses-count" style="margin: 0 0 4px; font-size: 0.76rem; color: var(--muted);">Assunzioni giornaliere previste:</label>
-            <select id="med-doses-count" class="select-input" style="padding: 8px 10px; font-size: 0.86rem;" onchange="setMedicineDosesPerDay(this.value)">
-              <option value="2">2 volte al giorno</option>
-              <option value="3">3 volte al giorno</option>
-              <option value="4">4 volte al giorno</option>
-            </select>
-            <div id="med-dose-times-grid" class="med-dose-times-grid"></div>
-          </div>
-          <div id="med-notif-settings-wrap" class="med-notif-settings">
-            <label class="export-check-row" style="padding: 5px 0; font-size: 0.82rem; border-bottom: none;">
-              <input type="checkbox" id="med-reminders-enabled" onchange="setMedicineRemindersEnabled(this.checked)" />
-              <span id="lbl-med-reminders-enabled">🔔 Promemoria medicinali (attivi anche nei giorni di riposo)</span>
+          <button type="button" id="btn-med-v2-add" class="med-v2-add-btn" onclick="openMedicineV2Editor(null)">➕ Aggiungi medicinale</button>
+
+          <!-- Editor inline per creazione / modifica medicinale -->
+          <div id="med-v2-editor" class="med-v2-editor">
+            <div id="med-v2-editor-title" class="med-v2-editor-title">Nuovo medicinale</div>
+            <label class="field-label" for="med-v2-edit-name" id="lbl-med-v2-name" style="margin: 0 0 4px; font-size: 0.76rem; color: var(--muted);">Nome del medicinale:</label>
+            <input id="med-v2-edit-name" class="text-input" type="text" maxlength="40" placeholder="Es. Vitamina D, Eutirox..." style="padding: 8px 10px; font-size: 0.88rem; margin-bottom: 8px;" />
+
+            <div id="lbl-med-v2-weekdays" style="font-size: 0.76rem; color: var(--muted); font-weight: 700;">Giorni della settimana (indipendenti):</div>
+            <div class="med-v2-quick-days">
+              <button type="button" class="med-v2-quick-day-btn" onclick="setMedicineV2EditorWeekdaysPreset('all')">Tutti i giorni</button>
+              <button type="button" class="med-v2-quick-day-btn" onclick="setMedicineV2EditorWeekdaysPreset('workdays')">Lun–Ven</button>
+            </div>
+            <div id="med-v2-edit-weekdays" class="med-day-pills"></div>
+
+            <div id="lbl-med-v2-doses" style="font-size: 0.76rem; color: var(--muted); font-weight: 700; margin-top: 9px;">Dosi giornaliere (1–6):</div>
+            <div id="med-v2-edit-dose-count" class="med-v2-dose-count-row"></div>
+            <div id="med-v2-edit-dose-times" class="med-dose-times-grid"></div>
+
+            <label class="export-check-row" style="padding: 7px 0 2px; font-size: 0.82rem; border-bottom: none; margin-top: 6px;">
+              <input type="checkbox" id="med-v2-edit-reminders" checked />
+              <span id="lbl-med-v2-edit-reminders">🔔 Promemoria nativi attivi per questo medicinale</span>
             </label>
+
+            <div class="med-v2-editor-footer">
+              <button type="button" class="btn-primary" style="border: none;" id="btn-med-v2-save" onclick="saveMedicineV2Editor()">Salva medicinale</button>
+              <button type="button" class="med-v2-act-btn" id="btn-med-v2-cancel" onclick="closeMedicineV2Editor()">Annulla</button>
+            </div>
+          </div>
+
+          <div id="med-v2-list" class="med-v2-list"></div>
+
+          <div id="med-notif-settings-wrap" class="med-notif-settings">
+            <div id="lbl-med-audio-title" style="font-size: 0.78rem; font-weight: 700; color: var(--accent-dark); margin-bottom: 4px;">🔔 Suono, vibrazione e autorizzazioni promemoria</div>
             <div id="med-audio-options-wrap">
               <label class="export-check-row" style="padding: 5px 0; font-size: 0.82rem; border-bottom: none;">
                 <input type="checkbox" id="med-sound-enabled" onchange="setMedicineSoundEnabled(this.checked)" />
@@ -3231,7 +3745,7 @@
               </div>
             </div>
           </div>
-          <p id="med-schedule-help" style="font-size: 0.76rem; color: var(--muted); margin: 8px 0 0; line-height: 1.4;"></p>
+          <p id="med-schedule-help" style="font-size: 0.75rem; color: var(--muted); margin: 8px 0 0; line-height: 1.4;"></p>
         </div>
       </div>
       <div class="tip-jar-box">
@@ -3341,6 +3855,17 @@
         <span id="trophy-board-counter" class="streak-badge" style="padding: 5px 12px; font-size: 0.84rem;">0 su 4 conquistati</span>
       </div>
       <div id="trophy-full-grid" class="trophy-grid"></div>
+    </div>
+
+    <div class="card" id="therapy-trophies-board-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+        <p class="section-title" id="lbl-therapy-trophies-title" style="margin: 0;">💊 Costanza terapeutica</p>
+        <span id="therapy-trophy-board-counter" class="streak-badge" style="padding: 5px 12px; font-size: 0.84rem;">0 su 3 conquistati</span>
+      </div>
+      <p id="lbl-therapy-trophies-subtitle" style="font-size: 0.8rem; color: var(--muted); margin: 0 0 12px; line-height: 1.45;">
+        Riconoscimenti dedicati esclusivamente alle terapie dichiarate come prescritte da un medico. I badge conquistati restano tuoi per sempre anche se la terapia viene sospesa o conclusa.
+      </p>
+      <div id="therapy-trophy-full-grid" class="trophy-grid"></div>
     </div>
 
     <button class="full-btn btn-nav" onclick="showView('view-home')">⬅️ Torna alla home</button>
@@ -3797,8 +4322,10 @@
 <div id="med-confirm-overlay" class="sos-overlay">
   <div class="sos-box">
     <h3 id="med-confirm-title" style="color: var(--accent-dark);">💊 Conferma</h3>
-    <p id="med-confirm-text" style="margin-bottom: 14px; line-height: 1.5;"></p>
+    <p id="med-confirm-text" style="margin-bottom: 12px; line-height: 1.5;"></p>
+    <p id="med-confirm-warning" class="med-perm-banner" style="display: none; margin: 0 0 12px; text-align: left;"></p>
     <button id="med-confirm-yes" class="sos-btn" style="background: var(--accent); color: #fff;" onclick="advanceMedicineConfirm()">Continua</button>
+    <button id="med-confirm-alt" class="sos-btn" style="display: none; background: #B3261E; color: #fff;" onclick="handleMedicineConfirmAlt()">No</button>
     <button id="med-confirm-no" class="sos-btn sos-no" onclick="cancelMedicineConfirm()">Annulla</button>
   </div>
 </div>
@@ -4524,6 +5051,39 @@
     }
   ];
 
+  const THERAPY_TROPHY_DEFINITIONS = [
+    {
+      id: 'therapy_week_1',
+      metric: 'streak',
+      requiredDays: 7,
+      icon: '💊',
+      name: 'Una settimana di costanza',
+      nameEn: 'One Week of Consistency',
+      desc: 'Hai completato 7 giorni programmati consecutivi di terapia prescritta assumendo tutte le dosi previste.',
+      descEn: 'You completed 7 consecutive scheduled days of prescribed therapy taking all planned doses.'
+    },
+    {
+      id: 'therapy_month_1',
+      metric: 'streak',
+      requiredDays: 30,
+      icon: '🌱',
+      name: 'Un mese di costanza',
+      nameEn: 'One Month of Consistency',
+      desc: 'Hai completato 30 giorni programmati consecutivi di terapia prescritta seguendo fedelmente il tuo piano.',
+      descEn: 'You completed 30 consecutive scheduled days of prescribed therapy following your plan faithfully.'
+    },
+    {
+      id: 'therapy_continuous',
+      metric: 'total',
+      requiredDays: 60,
+      icon: '🏅',
+      name: 'Costanza terapeutica continuativa',
+      nameEn: 'Continuous Therapeutic Consistency',
+      desc: 'Hai raggiunto 60 giorni programmati completi di terapia prescritta nel tempo: una cura costante che resta tua per sempre.',
+      descEn: 'You reached 60 completed scheduled days of prescribed therapy over time: steady care that stays yours forever.'
+    }
+  ];
+
   function getUnlockedTrophies() {
     return safeReadStorageJSON('unlocked_trophies_v1', {}, v => v && typeof v === 'object' && !Array.isArray(v));
   }
@@ -4783,6 +5343,87 @@
       const dateDiv = document.createElement('div');
       dateDiv.className = 'trophy-date';
       dateDiv.textContent = `🏅 ${totalStr}`;
+
+      info.append(titleRow, descP, dateDiv);
+      card.append(badge, info);
+      grid.appendChild(card);
+    });
+
+    renderTherapyTrophiesFull();
+  }
+
+  function renderTherapyTrophiesFull() {
+    const grid = document.getElementById('therapy-trophy-full-grid');
+    const counter = document.getElementById('therapy-trophy-board-counter');
+    if (!grid || !counter) return;
+
+    const en = getLang() === 'en';
+    const progress = (typeof evaluateAndUnlockTherapeuticBadges === 'function')
+      ? evaluateAndUnlockTherapeuticBadges()
+      : { unlocked: getUnlockedTrophies(), bestStreak: 0, totalCompletedDays: 0 };
+    const unlocked = progress.unlocked || getUnlockedTrophies();
+
+    const titleEl = document.getElementById('lbl-therapy-trophies-title');
+    if (titleEl) titleEl.textContent = en ? '💊 Therapeutic consistency' : '💊 Costanza terapeutica';
+    const subEl = document.getElementById('lbl-therapy-trophies-subtitle');
+    if (subEl) {
+      subEl.textContent = en
+        ? 'Badges reserved exclusively for therapies declared as prescribed by a doctor. Earned badges stay yours forever even if a therapy is paused or ended.'
+        : 'Riconoscimenti dedicati esclusivamente alle terapie dichiarate come prescritte da un medico. I badge conquistati restano tuoi per sempre anche se la terapia viene sospesa o conclusa.';
+    }
+
+    const unlockedCount = THERAPY_TROPHY_DEFINITIONS.filter(b => Boolean(unlocked[b.id])).length;
+    counter.textContent = en
+      ? `${unlockedCount} of ${THERAPY_TROPHY_DEFINITIONS.length} earned`
+      : `${unlockedCount} su ${THERAPY_TROPHY_DEFINITIONS.length} conquistati`;
+
+    grid.replaceChildren();
+    THERAPY_TROPHY_DEFINITIONS.forEach(tr => {
+      const rec = unlocked[tr.id] || null;
+      const isUnlocked = Boolean(rec);
+      const currentVal = tr.metric === 'total' ? progress.totalCompletedDays : progress.bestStreak;
+      const clampedVal = Math.min(tr.requiredDays, currentVal);
+
+      const card = document.createElement('div');
+      card.className = 'trophy-card' + (isUnlocked ? ' unlocked' : '');
+
+      const badge = document.createElement('div');
+      badge.className = 'trophy-badge-icon';
+      badge.textContent = isUnlocked ? tr.icon : '🔒';
+
+      const info = document.createElement('div');
+      info.className = 'trophy-info';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'trophy-title-row';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'trophy-name';
+      nameSpan.textContent = en ? tr.nameEn : tr.name;
+
+      const statusPill = document.createElement('span');
+      statusPill.className = 'trophy-status-pill';
+      statusPill.textContent = isUnlocked
+        ? (en ? 'Earned ✓' : 'Conquistato ✓')
+        : `${clampedVal}/${tr.requiredDays} ${en ? 'd' : 'gg'}`;
+
+      titleRow.append(nameSpan, statusPill);
+
+      const descP = document.createElement('p');
+      descP.className = 'trophy-desc';
+      descP.textContent = en ? tr.descEn : tr.desc;
+
+      const dateDiv = document.createElement('div');
+      dateDiv.className = 'trophy-date';
+      if (isUnlocked && rec.unlockedAt) {
+        dateDiv.textContent = en
+          ? `🏅 Earned on ${formatDisplayDate(rec.unlockedAt)} (permanent)`
+          : `🏅 Conquistato il ${formatDisplayDate(rec.unlockedAt)} (permanente)`;
+      } else {
+        dateDiv.textContent = en
+          ? `📅 Prescribed scheduled days: ${clampedVal} / ${tr.requiredDays}`
+          : `📅 Giorni programmati prescritti: ${clampedVal} / ${tr.requiredDays}`;
+      }
 
       info.append(titleRow, descP, dateDiv);
       card.append(badge, info);
@@ -5653,9 +6294,17 @@
     };
   }
 
+  function isMedicineTherapiesV2Active() {
+    try {
+      return Boolean(localStorage.getItem('medicine_therapies_v2'));
+    } catch (e) {
+      return false;
+    }
+  }
+
   function buildCurrentConfigSnapshot() {
     return {
-      trackMedicine: isTrackMedicineEnabled(),
+      trackMedicine: isMedicineTherapiesV2Active() ? false : isTrackMedicineEnabled(),
       trackAlcol: isTrackAlcolEnabled(),
       trackSostanze: isTrackSostanzeEnabled(),
       customGoals: getCustomGoalsList().map(g => ({ id: g.id, label: g.label })),
@@ -6162,6 +6811,11 @@
   function setMedicineSoundEnabled(enabled) {
     const cur = getMedicineSchedule();
     saveMedicineSchedule({ ...cur, soundEnabled: Boolean(enabled) });
+    const curV2 = getMedicineTherapiesV2();
+    saveMedicineTherapiesV2({
+      ...curV2,
+      audio: { ...curV2.audio, soundEnabled: Boolean(enabled) }
+    });
     renderMedicineScheduleSettings();
     syncNativeMedicineReminders();
     const en = getLang() === 'en';
@@ -6173,6 +6827,11 @@
   function setMedicineVibrationEnabled(enabled) {
     const cur = getMedicineSchedule();
     saveMedicineSchedule({ ...cur, vibrationEnabled: Boolean(enabled) });
+    const curV2 = getMedicineTherapiesV2();
+    saveMedicineTherapiesV2({
+      ...curV2,
+      audio: { ...curV2.audio, vibrationEnabled: Boolean(enabled) }
+    });
     renderMedicineScheduleSettings();
     syncNativeMedicineReminders();
     const en = getLang() === 'en';
@@ -6182,10 +6841,11 @@
   }
 
   function openMedicineRingtonePicker() {
-    const cur = getMedicineSchedule();
+    const curV2 = getMedicineTherapiesV2();
+    const uri = (curV2 && curV2.audio && curV2.audio.ringtoneUri) || getMedicineSchedule().ringtoneUri || '';
     if (hasNativeMethod('pickMedicineRingtone')) {
       try {
-        window.AndroidBridge.pickMedicineRingtone(cur.ringtoneUri || '');
+        window.AndroidBridge.pickMedicineRingtone(uri);
         return;
       } catch (e) {}
     }
@@ -6262,37 +6922,163 @@
     await setMedicineDoseStatus(idx, 'yes');
   }
 
-  function renderMedicineScheduleSettings() {
-    const box = document.getElementById('med-schedule-settings-box');
-    const modeGrid = document.getElementById('med-mode-grid');
-    const wkWrap = document.getElementById('med-weekdays-wrap');
-    const wkGrid = document.getElementById('med-weekdays-grid');
-    const altWrap = document.getElementById('med-alternate-wrap');
-    const altInp = document.getElementById('med-alternate-start');
-    const dosesWrap = document.getElementById('med-doses-wrap');
-    const dosesSel = document.getElementById('med-doses-count');
-    const helpEl = document.getElementById('med-schedule-help');
-    if (!box || !modeGrid) return;
+  // ---- Multi-Medicine v2 Editor & UI State ----
+  let medV2EditorState = null; // { editingId: string|null, name, weekdays: number[], doseCount: number, doseTimes: string[], remindersEnabled: boolean }
+  let medV2PendingDeleteId = null;
+  let therapeuticAdherenceRange = '7d';
+  let therapeuticHistoryFilterMedId = 'all';
 
-    const enabled = isTrackMedicineEnabled();
-    box.style.display = enabled ? 'block' : 'none';
-    if (!enabled) return;
+  function formatWeekdaysSummaryV2(med, en = false) {
+    if (med.recurrence === 'alternate') {
+      return en ? 'Alternate days' : 'Giorni alterni';
+    }
+    const wk = sanitizeWeekdaysV2(med.weekdays, ALL_WEEKDAYS_V2);
+    if (wk.length === 7) return en ? 'Every day' : 'Tutti i giorni';
+    if (wk.length === 5 && [1, 2, 3, 4, 5].every(d => wk.includes(d))) {
+      return en ? 'Mon–Fri' : 'Lun–Ven';
+    }
+    const labels = en
+      ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      : ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+    const order = [1, 2, 3, 4, 5, 6, 0];
+    return order.filter(d => wk.includes(d)).map(d => labels[d]).join(', ');
+  }
 
+  function openMedicineV2Editor(medId) {
     const en = getLang() === 'en';
-    const sched = getMedicineSchedule();
-    modeGrid.replaceChildren();
+    const therapies = getMedicineTherapiesV2();
+    medV2PendingDeleteId = null;
 
-    MED_MODES.forEach(m => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'med-mode-btn' + (sched.mode === m.id ? ' selected' : '');
-      btn.textContent = en ? m.en : m.it;
-      btn.addEventListener('click', () => setMedicineMode(m.id));
-      modeGrid.appendChild(btn);
-    });
+    if (medId) {
+      const target = therapies.medicines.find(m => m.id === medId && m.status !== 'deleted');
+      if (!target) return;
+      const paddedTimes = target.doseTimes.slice();
+      while (paddedTimes.length < MAX_DOSES_PER_MED_V2) {
+        paddedTimes.push(DEFAULT_DOSE_TIMES_V2[paddedTimes.length] || '20:00');
+      }
+      medV2EditorState = {
+        editingId: target.id,
+        name: target.name,
+        weekdays: target.weekdays.slice(),
+        doseCount: Math.max(1, Math.min(MAX_DOSES_PER_MED_V2, target.doseTimes.length)),
+        doseTimes: paddedTimes,
+        remindersEnabled: target.remindersEnabled !== false
+      };
+    } else {
+      if (getActiveMedicinesV2(therapies).length >= MAX_ACTIVE_MEDICINES_V2) {
+        showToast(en
+          ? 'Maximum 6 active medicines reached. Pause or remove one first.'
+          : 'Hai raggiunto il limite di 6 medicinali attivi. Sospendine o eliminane uno prima di aggiungerne un altro.');
+        return;
+      }
+      medV2EditorState = {
+        editingId: null,
+        name: '',
+        weekdays: ALL_WEEKDAYS_V2.slice(),
+        doseCount: 1,
+        doseTimes: DEFAULT_DOSE_TIMES_V2.slice(),
+        remindersEnabled: true
+      };
+    }
 
-    if (wkWrap && wkGrid) {
-      wkWrap.style.display = sched.mode === 'weekdays' ? 'block' : 'none';
+    renderMedicineScheduleSettings();
+    const nameInp = document.getElementById('med-v2-edit-name');
+    if (nameInp) {
+      nameInp.value = medV2EditorState.name;
+      try { nameInp.focus(); } catch (_) {}
+    }
+  }
+
+  function closeMedicineV2Editor() {
+    medV2EditorState = null;
+    renderMedicineScheduleSettings();
+  }
+
+  function syncMedicineV2EditorNameFromDom() {
+    if (!medV2EditorState) return;
+    const nameInp = document.getElementById('med-v2-edit-name');
+    if (nameInp && typeof nameInp.value === 'string') {
+      medV2EditorState.name = nameInp.value;
+    }
+  }
+
+  function setMedicineV2EditorWeekdaysPreset(preset) {
+    if (!medV2EditorState) return;
+    syncMedicineV2EditorNameFromDom();
+    if (preset === 'workdays') {
+      medV2EditorState.weekdays = [1, 2, 3, 4, 5];
+    } else {
+      medV2EditorState.weekdays = ALL_WEEKDAYS_V2.slice();
+    }
+    renderMedicineV2EditorControls();
+  }
+
+  function toggleMedicineV2EditorWeekday(dayIdx) {
+    if (!medV2EditorState) return;
+    syncMedicineV2EditorNameFromDom();
+    const set = new Set(medV2EditorState.weekdays);
+    if (set.has(dayIdx)) {
+      if (set.size <= 1) {
+        showToast(getLang() === 'en' ? 'Select at least one day of the week' : 'Seleziona almeno un giorno della settimana');
+        return;
+      }
+      set.delete(dayIdx);
+    } else {
+      set.add(dayIdx);
+    }
+    medV2EditorState.weekdays = Array.from(set).sort((a, b) => a - b);
+    renderMedicineV2EditorControls();
+  }
+
+  function setMedicineV2EditorDoseCount(count) {
+    if (!medV2EditorState) return;
+    syncMedicineV2EditorNameFromDom();
+    const n = Number(count);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_DOSES_PER_MED_V2) return;
+    medV2EditorState.doseCount = n;
+    renderMedicineV2EditorControls();
+  }
+
+  function renderMedicineV2EditorControls() {
+    const editorBox = document.getElementById('med-v2-editor');
+    if (!editorBox) return;
+    if (!medV2EditorState) {
+      editorBox.style.display = 'none';
+      return;
+    }
+    editorBox.style.display = 'block';
+    const en = getLang() === 'en';
+
+    const titleEl = document.getElementById('med-v2-editor-title');
+    if (titleEl) {
+      titleEl.textContent = medV2EditorState.editingId
+        ? (en ? 'Edit medicine' : 'Modifica medicinale')
+        : (en ? 'New medicine' : 'Nuovo medicinale');
+    }
+    const nameInp = document.getElementById('med-v2-edit-name');
+    if (nameInp && nameInp.value !== medV2EditorState.name) {
+      nameInp.value = medV2EditorState.name;
+    }
+    if (nameInp && !nameInp._medV2Bound) {
+      nameInp._medV2Bound = true;
+      nameInp.addEventListener('input', (e) => {
+        if (medV2EditorState) medV2EditorState.name = e.target.value;
+      });
+    }
+
+    const remChk = document.getElementById('med-v2-edit-reminders');
+    if (remChk) {
+      remChk.checked = medV2EditorState.remindersEnabled !== false;
+      if (!remChk._medV2Bound) {
+        remChk._medV2Bound = true;
+        remChk.addEventListener('change', (e) => {
+          if (medV2EditorState) medV2EditorState.remindersEnabled = Boolean(e.target.checked);
+        });
+      }
+    }
+
+    const wkGrid = document.getElementById('med-v2-edit-weekdays');
+    if (wkGrid) {
       wkGrid.replaceChildren();
       const dayLabels = en
         ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -6301,76 +7087,368 @@
       order.forEach(dIdx => {
         const pill = document.createElement('button');
         pill.type = 'button';
-        pill.className = 'med-day-pill' + (sched.weekdays.includes(dIdx) ? ' active' : '');
+        pill.className = 'med-day-pill' + (medV2EditorState.weekdays.includes(dIdx) ? ' active' : '');
         pill.textContent = dayLabels[dIdx];
-        pill.addEventListener('click', () => toggleMedicineWeekday(dIdx));
+        pill.addEventListener('click', () => toggleMedicineV2EditorWeekday(dIdx));
         wkGrid.appendChild(pill);
       });
     }
 
-    if (altWrap && altInp) {
-      altWrap.style.display = sched.mode === 'alternate' ? 'block' : 'none';
-      altInp.value = sched.anchorDate || getDateKey(0);
-    }
-
-    const singleWrap = document.getElementById('med-single-time-wrap');
-    const singleInp = document.getElementById('med-single-reminder-time');
-    if (singleWrap && singleInp) {
-      singleWrap.style.display = sched.mode === 'multidose' ? 'none' : 'block';
-      singleInp.value = sched.reminderTime || '08:30';
-    }
-
-    if (dosesWrap && dosesSel) {
-      dosesWrap.style.display = sched.mode === 'multidose' ? 'block' : 'none';
-      dosesSel.value = String(sched.dosesPerDay);
-      const timesGrid = document.getElementById('med-dose-times-grid');
-      if (timesGrid) {
-        timesGrid.replaceChildren();
-        for (let i = 0; i < sched.dosesPerDay; i++) {
-          const row = document.createElement('div');
-          row.className = 'med-dose-time-row';
-          const span = document.createElement('span');
-          span.textContent = `${en ? 'Dose' : 'Dose'} ${i + 1}`;
-          const tInp = document.createElement('input');
-          tInp.type = 'time';
-          tInp.className = 'med-dose-time-input';
-          tInp.value = sched.doseTimes[i] || DEFAULT_DOSE_TIMES[i];
-          tInp.addEventListener('change', (e) => setMedicineDoseTime(i, e.target.value));
-          row.append(span, tInp);
-          timesGrid.appendChild(row);
-        }
+    const countRow = document.getElementById('med-v2-edit-dose-count');
+    if (countRow) {
+      countRow.replaceChildren();
+      for (let n = 1; n <= MAX_DOSES_PER_MED_V2; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'med-v2-count-btn' + (medV2EditorState.doseCount === n ? ' active' : '');
+        btn.textContent = String(n);
+        btn.addEventListener('click', () => setMedicineV2EditorDoseCount(n));
+        countRow.appendChild(btn);
       }
     }
 
-    const chkRem = document.getElementById('med-reminders-enabled');
-    const audioWrap = document.getElementById('med-audio-options-wrap');
+    const timesGrid = document.getElementById('med-v2-edit-dose-times');
+    if (timesGrid) {
+      timesGrid.replaceChildren();
+      for (let i = 0; i < medV2EditorState.doseCount; i++) {
+        const row = document.createElement('div');
+        row.className = 'med-dose-time-row';
+        const span = document.createElement('span');
+        span.textContent = `Dose ${i + 1}`;
+        const tInp = document.createElement('input');
+        tInp.type = 'time';
+        tInp.className = 'med-dose-time-input';
+        tInp.value = sanitizeTimeHHMM(medV2EditorState.doseTimes[i], DEFAULT_DOSE_TIMES_V2[i] || '08:30');
+        tInp.addEventListener('change', (e) => {
+          if (medV2EditorState) {
+            medV2EditorState.doseTimes[i] = sanitizeTimeHHMM(e.target.value, DEFAULT_DOSE_TIMES_V2[i] || '08:30');
+          }
+        });
+        row.append(span, tInp);
+        timesGrid.appendChild(row);
+      }
+    }
+  }
+
+  async function commitMedicineV2EditorSave(payload, editingId, prescribedConfirmed) {
+    const en = getLang() === 'en';
+    const finalPayload = { ...payload, prescribedConfirmed: Boolean(prescribedConfirmed) };
+    const res = editingId
+      ? updateMedicineTherapyV2(editingId, finalPayload)
+      : addMedicineTherapyV2(finalPayload);
+
+    if (!res.ok) {
+      if (res.error === 'max_active_reached') {
+        showToast(en ? 'Maximum 6 active medicines reached.' : 'Limite massimo di 6 medicinali attivi raggiunto.');
+      }
+      return false;
+    }
+
+    if (finalPayload.remindersEnabled && hasNativeMethod('requestMedicinePermissions')) {
+      try {
+        const st = hasNativeMethod('getMedicinePermissionStatus')
+          ? JSON.parse(window.AndroidBridge.getMedicinePermissionStatus() || '{}')
+          : {};
+        if (st.notificationsGranted === false) {
+          window.AndroidBridge.requestMedicinePermissions();
+        }
+      } catch (e) {}
+    }
+
+    medV2EditorState = null;
+    renderMedicineScheduleSettings();
+    syncNativeMedicineReminders();
+    await renderHome();
+    showToast(en ? 'Prescribed therapy saved' : 'Terapia prescritta salvata');
+    return true;
+  }
+
+  async function saveMedicineV2Editor() {
+    if (!medV2EditorState) return;
+    const en = getLang() === 'en';
+    const nameInp = document.getElementById('med-v2-edit-name');
+    const rawName = (nameInp ? nameInp.value : medV2EditorState.name) || '';
+    const trimmedName = rawName.trim();
+    if (!trimmedName) {
+      showToast(en ? 'Enter the medicine name' : 'Inserisci il nome del medicinale');
+      if (nameInp) try { nameInp.focus(); } catch (_) {}
+      return;
+    }
+
+    const selectedTimes = medV2EditorState.doseTimes
+      .slice(0, medV2EditorState.doseCount)
+      .map((t, i) => sanitizeTimeHHMM(t, DEFAULT_DOSE_TIMES_V2[i] || '08:30'));
+    const uniqueTimes = Array.from(new Set(selectedTimes)).sort();
+    if (uniqueTimes.length < selectedTimes.length) {
+      showToast(en
+        ? 'Duplicate dose times were merged automatically.'
+        : 'Gli orari duplicati per lo stesso medicinale sono stati uniti automaticamente.');
+    }
+
+    const payload = {
+      name: trimmedName,
+      weekdays: sanitizeWeekdaysV2(medV2EditorState.weekdays, ALL_WEEKDAYS_V2),
+      recurrence: 'weekdays',
+      doseTimes: uniqueTimes,
+      remindersEnabled: Boolean(medV2EditorState.remindersEnabled)
+    };
+
+    const editingId = medV2EditorState.editingId;
+    const therapies = getMedicineTherapiesV2();
+    const existing = editingId ? therapies.medicines.find(m => m.id === editingId) : null;
+
+    // Require the 2 mandatory prescription questions for every new therapy (or legacy unverified therapy)
+    const needsPrescriptionCheck = !editingId || !existing || !existing.prescribedConfirmed;
+    if (needsPrescriptionCheck) {
+      startMedicineActivationSafetyFlow({
+        medName: trimmedName,
+        onApproved: async () => {
+          await commitMedicineV2EditorSave(payload, editingId, true);
+        }
+      });
+      return;
+    }
+
+    await commitMedicineV2EditorSave(payload, editingId, true);
+  }
+
+  async function executePauseOrDeleteMedicineV2(medId, actionType) {
+    const en = getLang() === 'en';
+    medV2PendingDeleteId = null;
+    if (actionType === 'delete') {
+      if (medV2EditorState && medV2EditorState.editingId === medId) {
+        medV2EditorState = null;
+      }
+      softDeleteMedicineTherapyV2(medId);
+      renderMedicineScheduleSettings();
+      syncNativeMedicineReminders();
+      await renderHome();
+      showToast(en ? 'Medicine removed (history & badges preserved)' : 'Medicinale eliminato (storico e badge conservati)');
+      return;
+    }
+    const res = pauseMedicineTherapyV2(medId);
+    if (!res.ok) return;
+    renderMedicineScheduleSettings();
+    syncNativeMedicineReminders();
+    await renderHome();
+    showToast(en ? 'Medicine paused (weekdays, history & badges preserved)' : 'Medicinale sospeso (giorni, storico e badge conservati)');
+  }
+
+  async function onPauseOrResumeMedicineV2(medId, currentlyPaused) {
+    const en = getLang() === 'en';
+    medV2PendingDeleteId = null;
+    const therapies = getMedicineTherapiesV2();
+    const target = therapies.medicines.find(m => m.id === medId);
+    if (!target) return;
+
+    if (currentlyPaused) {
+      if (getActiveMedicinesV2(therapies).length >= MAX_ACTIVE_MEDICINES_V2) {
+        showToast(en
+          ? 'Cannot reactivate: 6 active medicines already in use.'
+          : 'Impossibile riattivare: hai già 6 medicinali attivi.');
+        return;
+      }
+      const doResume = async (confirmedPrescribed) => {
+        const res = resumeMedicineTherapyV2(medId, { prescribedConfirmed: confirmedPrescribed });
+        if (!res.ok) return;
+        renderMedicineScheduleSettings();
+        syncNativeMedicineReminders();
+        await renderHome();
+        showToast(en ? 'Medicine reactivated' : 'Medicinale riattivato');
+      };
+      if (!target.prescribedConfirmed) {
+        startMedicineActivationSafetyFlow({
+          medName: target.name,
+          onApproved: async () => { await doResume(true); }
+        });
+        return;
+      }
+      await doResume(true);
+      return;
+    }
+
+    // Active -> Pause: require the 2 deactivation safety questions (warning if uncoordinated, never blocking)
+    startMedicineDeactivationSafetyFlow({
+      medName: target.name,
+      actionType: 'pause',
+      onProceed: async () => {
+        await executePauseOrDeleteMedicineV2(medId, 'pause');
+      }
+    });
+  }
+
+  async function onRequestDeleteMedicineV2(medId) {
+    const therapies = getMedicineTherapiesV2();
+    const target = therapies.medicines.find(m => m.id === medId);
+    if (!target) return;
+
+    if (target.status === 'active') {
+      // Active -> Delete: require the 2 deactivation safety questions (warning if uncoordinated, never blocking)
+      medV2PendingDeleteId = null;
+      startMedicineDeactivationSafetyFlow({
+        medName: target.name,
+        actionType: 'delete',
+        onProceed: async () => {
+          await executePauseOrDeleteMedicineV2(medId, 'delete');
+        }
+      });
+      return;
+    }
+
+    // Already paused -> simple 2-tap confirm to soft-delete (history & badges preserved)
+    if (medV2PendingDeleteId !== medId) {
+      medV2PendingDeleteId = medId;
+      renderMedicineScheduleSettings();
+      return;
+    }
+    await executePauseOrDeleteMedicineV2(medId, 'delete');
+  }
+
+  function renderMedicineScheduleSettings() {
+    const box = document.getElementById('med-schedule-settings-box');
+    const listEl = document.getElementById('med-v2-list');
+    const counterEl = document.getElementById('med-v2-active-counter');
+    const addBtn = document.getElementById('btn-med-v2-add');
+    const helpEl = document.getElementById('med-schedule-help');
+    const chkMaster = document.getElementById('toggle-track-medicine');
+    if (!box) return;
+
+    const therapies = getMedicineTherapiesV2();
+    const enabled = Boolean(therapies.enabled);
+    if (chkMaster) chkMaster.checked = enabled;
+    box.style.display = enabled ? 'block' : 'none';
+    if (!enabled) return;
+
+    const en = getLang() === 'en';
+    const activeMeds = getActiveMedicinesV2(therapies);
+    const visibleMeds = getVisibleMedicinesV2(therapies);
+
+    const lblToggle = document.getElementById('lbl-toggle-track-medicine');
+    if (lblToggle) lblToggle.textContent = en ? '💊 Manage therapies & medicines' : '💊 Gestione terapie e medicinali';
+    const lblSec = document.getElementById('lbl-med-v2-section-title');
+    if (lblSec) lblSec.textContent = en ? 'Your therapies (max 6 active)' : 'Le tue terapie (max 6 attive)';
+    if (counterEl) {
+      counterEl.textContent = en
+        ? `Active: ${activeMeds.length} / ${MAX_ACTIVE_MEDICINES_V2}`
+        : `Attivi: ${activeMeds.length} / ${MAX_ACTIVE_MEDICINES_V2}`;
+    }
+    if (addBtn) {
+      const atMax = activeMeds.length >= MAX_ACTIVE_MEDICINES_V2;
+      addBtn.disabled = atMax;
+      addBtn.textContent = atMax
+        ? (en ? 'Limit reached (6 / 6 active)' : 'Limite raggiunto (6 / 6 medicinali attivi)')
+        : (en ? '➕ Add medicine' : '➕ Aggiungi medicinale');
+    }
+
+    renderMedicineV2EditorControls();
+
+    if (listEl) {
+      listEl.replaceChildren();
+      if (visibleMeds.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'med-v2-meta';
+        empty.textContent = en
+          ? 'No medicines configured yet. Tap "Add medicine" to create your first therapy.'
+          : 'Nessun medicinale configurato. Tocca "Aggiungi medicinale" per iniziare.';
+        listEl.appendChild(empty);
+      } else {
+        const ordered = visibleMeds.slice().sort((a, b) => {
+          if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
+          return a.name.localeCompare(b.name);
+        });
+        ordered.forEach(med => {
+          const isPaused = med.status === 'paused';
+          const card = document.createElement('div');
+          card.className = 'med-v2-item' + (isPaused ? ' paused' : '');
+
+          const top = document.createElement('div');
+          top.className = 'med-v2-item-top';
+          const nameEl = document.createElement('span');
+          nameEl.className = 'med-v2-item-name';
+          nameEl.textContent = med.name;
+
+          const badge = document.createElement('span');
+          badge.className = 'med-v2-badge' + (isPaused ? ' paused' : '');
+          badge.textContent = isPaused
+            ? (en ? 'Paused' : 'Sospesa')
+            : (med.remindersEnabled ? (en ? '🔔 Active' : '🔔 Attiva') : (en ? '🔕 Muted' : '🔕 Senza avvisi'));
+          top.append(nameEl, badge);
+
+          const meta = document.createElement('div');
+          meta.className = 'med-v2-meta';
+          const wkStr = formatWeekdaysSummaryV2(med, en);
+          const timesStr = med.doseTimes.join(' · ');
+          const prescStr = med.prescribedConfirmed
+            ? (en ? '✓ Prescribed' : '✓ Prescritta')
+            : (en ? '⚠ Prescription not yet confirmed' : '⚠ Prescrizione da confermare');
+          meta.textContent = `${wkStr}  |  ${med.doseTimes.length} ${med.doseTimes.length === 1 ? (en ? 'dose' : 'dose') : (en ? 'doses' : 'dosi')}: ${timesStr}  |  ${prescStr}`;
+
+          const actions = document.createElement('div');
+          actions.className = 'med-v2-actions';
+
+          const btnEdit = document.createElement('button');
+          btnEdit.type = 'button';
+          btnEdit.className = 'med-v2-act-btn';
+          btnEdit.textContent = en ? 'Edit' : 'Modifica';
+          btnEdit.addEventListener('click', () => openMedicineV2Editor(med.id));
+
+          const btnToggle = document.createElement('button');
+          btnToggle.type = 'button';
+          btnToggle.className = 'med-v2-act-btn';
+          btnToggle.textContent = isPaused
+            ? (en ? 'Reactivate' : 'Riattiva')
+            : (en ? 'Pause' : 'Sospendi');
+          btnToggle.addEventListener('click', () => onPauseOrResumeMedicineV2(med.id, isPaused));
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'med-v2-act-btn danger';
+          btnDel.textContent = medV2PendingDeleteId === med.id
+            ? (en ? 'Confirm remove' : 'Conferma elimina')
+            : (en ? 'Remove' : 'Elimina');
+          btnDel.addEventListener('click', () => onRequestDeleteMedicineV2(med.id));
+
+          actions.append(btnEdit, btnToggle, btnDel);
+          if (medV2PendingDeleteId === med.id) {
+            const btnCancelDel = document.createElement('button');
+            btnCancelDel.type = 'button';
+            btnCancelDel.className = 'med-v2-act-btn';
+            btnCancelDel.textContent = en ? 'Cancel' : 'Annulla';
+            btnCancelDel.addEventListener('click', () => {
+              medV2PendingDeleteId = null;
+              renderMedicineScheduleSettings();
+            });
+            actions.appendChild(btnCancelDel);
+          }
+
+          card.append(top, meta, actions);
+          listEl.appendChild(card);
+        });
+      }
+    }
+
+    const audio = therapies.audio || {};
     const chkSound = document.getElementById('med-sound-enabled');
     const chkVib = document.getElementById('med-vibration-enabled');
     const ringLabel = document.getElementById('med-ringtone-label');
     const ringRow = document.getElementById('med-ringtone-row');
-    const lblRem = document.getElementById('lbl-med-reminders-enabled');
     const lblSound = document.getElementById('lbl-med-sound-enabled');
     const lblVib = document.getElementById('lbl-med-vibration-enabled');
     const lblRingTitle = document.getElementById('lbl-med-ringtone-title');
     const btnRingPick = document.getElementById('btn-med-ringtone-pick');
 
-    if (chkRem) chkRem.checked = sched.remindersEnabled !== false;
-    if (audioWrap) audioWrap.style.display = sched.remindersEnabled !== false ? 'block' : 'none';
-    if (chkSound) chkSound.checked = sched.soundEnabled !== false;
-    if (chkVib) chkVib.checked = sched.vibrationEnabled !== false;
-    if (ringRow) ringRow.style.opacity = sched.soundEnabled !== false ? '1' : '0.55';
-    if (lblRem) lblRem.textContent = en
-      ? '🔔 Medicine notifications (active even on rest days)'
-      : '🔔 Promemoria medicinali (attivi anche nei giorni di riposo)';
+    if (chkSound) chkSound.checked = audio.soundEnabled !== false;
+    if (chkVib) chkVib.checked = audio.vibrationEnabled !== false;
+    if (ringRow) ringRow.style.opacity = audio.soundEnabled !== false ? '1' : '0.55';
     if (lblSound) lblSound.textContent = en ? '🔊 Notification sound' : '🔊 Suono notifica';
     if (lblVib) lblVib.textContent = en ? '📳 Notification vibration' : '📳 Vibrazione notifica';
     if (lblRingTitle) lblRingTitle.textContent = en ? '🎵 Notification ringtone' : '🎵 Suoneria notifica';
     if (btnRingPick) btnRingPick.textContent = en ? 'Change' : 'Cambia';
     if (ringLabel) {
-      let resolvedTitle = sched.ringtoneTitle || '';
+      let resolvedTitle = audio.ringtoneTitle || '';
       if (!resolvedTitle && hasNativeMethod('getMedicineRingtoneTitle')) {
         try {
-          resolvedTitle = window.AndroidBridge.getMedicineRingtoneTitle(sched.ringtoneUri || '') || '';
+          resolvedTitle = window.AndroidBridge.getMedicineRingtoneTitle(audio.ringtoneUri || '') || '';
         } catch (e) {}
       }
       ringLabel.textContent = resolvedTitle || (en ? 'System default' : 'Predefinita di sistema');
@@ -6379,118 +7457,1685 @@
     renderMedicineDebugBox();
 
     if (helpEl) {
-      if (sched.mode === 'weekdays') {
-        helpEl.textContent = en
-          ? 'On unselected days (e.g. weekends), medicines are not counted against your daily percentage.'
-          : 'Nei giorni non selezionati (ad es. il weekend), le medicine non incidono sulla percentuale del giorno.';
-      } else if (sched.mode === 'alternate') {
-        helpEl.textContent = en
-          ? 'Alternates active days and off days starting from the reference date.'
-          : 'Alterna giorni attivi e giorni di pausa a partire dalla data di riferimento.';
-      } else if (sched.mode === 'multidose') {
-        helpEl.textContent = en
-          ? 'Confirm each scheduled dose independently (Yes / No). Only taken doses add points.'
-          : 'Conferma ogni dose in modo indipendente (Sì / No). Solo le dosi assunte assegnano punti.';
-      } else {
-        helpEl.textContent = en
-          ? 'Tracked once every day when medicines are enabled. Reminders stay active on rest days.'
-          : 'Tracciata una volta al giorno quando la sezione medicine è attiva. I promemoria restano attivi anche nei giorni di riposo.';
-      }
+      helpEl.textContent = en
+        ? 'Each medicine has independent days, doses (1–6), and notifications (active even on rest days). Therapeutic adherence is tracked separately from your daily score.'
+        : 'Ogni medicinale ha giorni, dosi (1–6) e notifiche indipendenti (attive anche nei giorni di riposo). L\'aderenza terapeutica è separata dal punteggio giornaliero.';
     }
   }
 
-  function renderMedicineHomeControl(data, cfg, dateKey) {
-    const rowMed = document.getElementById('row-medicine');
-    if (!rowMed) return;
-    const enabled = Boolean(cfg && cfg.trackMedicine);
-    rowMed.style.display = enabled ? 'flex' : 'none';
-    if (!enabled) return;
+  async function onClickMedicineDoseV2(medId, doseIndex, targetStatus) {
+    const todayKey = getDateKey(0);
+    const therapies = getMedicineTherapiesV2();
+    const med = therapies.medicines.find(m => m.id === medId);
+    if (!med) return;
+    const data = getDayData(todayKey);
+    const states = getMedicineDoseStatesForMedOnDayV2(data, med);
+    const nextStatus = states[doseIndex] === targetStatus ? null : targetStatus;
+    applyMedicineDoseResponseV2ToDay(todayKey, medId, doseIndex, nextStatus, { fromNativeSync: false });
+    renderMedicineHomeControl(getDayData(todayKey), getDayEffectiveConfig(getDayData(todayKey)), todayKey);
+  }
 
-    const sched = (cfg.medicineSchedule && typeof cfg.medicineSchedule === 'object')
-      ? cfg.medicineSchedule
-      : getMedicineSchedule();
-    const dueToday = isMedicineDueOnDate(dateKey, sched);
-    const stdBtns = document.getElementById('med-standard-btns');
-    const chipsWrap = document.getElementById('med-multidose-chips');
-    const offHint = document.getElementById('med-scheduled-off-hint');
-    const lblRow = document.getElementById('lbl-medicine-row');
+  function setTherapeuticAdherenceRange(range) {
+    if (!['today', '7d', '30d'].includes(range)) return;
+    therapeuticAdherenceRange = range;
+    const todayKey = getDateKey(0);
+    renderTherapeuticAdherenceCard(todayKey);
+  }
+
+  function setTherapeuticHistoryFilter(medId) {
+    therapeuticHistoryFilterMedId = medId || 'all';
+    const todayKey = getDateKey(0);
+    renderTherapeuticAdherenceCard(todayKey);
+  }
+
+  function renderTherapeuticAdherenceCard(dateKey) {
+    const card = document.getElementById('card-medicine-adherence');
+    if (!card) return;
+    const therapies = getMedicineTherapiesV2();
+    const todayKey = dateKey || getDateKey(0);
+    const stats = computeTherapeuticAdherenceStats({
+      therapies,
+      range: therapeuticAdherenceRange,
+      todayKey
+    });
+
+    const hasAnything = therapies.enabled && (therapies.medicines.length > 0 || stats.history.length > 0);
+    card.style.display = hasAnything ? 'block' : 'none';
+    if (!hasAnything) return;
+
     const en = getLang() === 'en';
+    const titleEl = document.getElementById('lbl-med-adherence-title');
+    if (titleEl) titleEl.textContent = en ? '📊 Therapeutic adherence' : '📊 Aderenza terapeutica';
+    const badgeEl = document.getElementById('lbl-med-adherence-badge');
+    if (badgeEl) badgeEl.textContent = en ? 'Separate' : 'Separata';
 
-    if (!dueToday) {
-      if (stdBtns) stdBtns.style.display = 'none';
-      if (chipsWrap) {
-        chipsWrap.style.display = 'none';
-        chipsWrap.replaceChildren();
+    document.querySelectorAll('#adh-range-row .adh-range-btn').forEach(btn => {
+      const r = btn.getAttribute('data-adh-range');
+      btn.classList.toggle('active', r === therapeuticAdherenceRange);
+      if (r === 'today') btn.textContent = en ? 'Today' : 'Oggi';
+      else if (r === '7d') btn.textContent = en ? '7 days' : '7 giorni';
+      else if (r === '30d') btn.textContent = en ? '30 days' : '30 giorni';
+    });
+
+    // Overall summary box
+    const overallBox = document.getElementById('adh-overall-box');
+    if (overallBox) {
+      overallBox.replaceChildren();
+      const top = document.createElement('div');
+      top.className = 'adh-summary-top';
+      const lbl = document.createElement('span');
+      lbl.style.fontSize = '0.82rem';
+      lbl.style.fontWeight = '700';
+      lbl.textContent = en ? 'Overall adherence' : 'Aderenza complessiva';
+      const pctEl = document.createElement('span');
+      pctEl.className = 'adh-pct-big';
+      pctEl.textContent = stats.overall.percentage === null ? '—' : `${stats.overall.percentage}%`;
+      top.append(lbl, pctEl);
+
+      const barTrack = document.createElement('div');
+      barTrack.className = 'adh-bar-track';
+      const barFill = document.createElement('div');
+      barFill.className = 'adh-bar-fill';
+      barFill.style.width = `${stats.overall.percentage === null ? 0 : stats.overall.percentage}%`;
+      barTrack.appendChild(barFill);
+
+      const countsRow = document.createElement('div');
+      countsRow.className = 'adh-counts-row';
+      const addPill = (cls, txt) => {
+        const sp = document.createElement('span');
+        sp.className = `adh-pill ${cls}`;
+        sp.textContent = txt;
+        countsRow.appendChild(sp);
+      };
+      addPill('taken', `✓ ${stats.overall.taken} ${en ? 'Taken' : 'Assunte'}`);
+      addPill('missed', `✕ ${stats.overall.missed} ${en ? 'Missed' : 'Non assunte'}`);
+      addPill('pending', `⏳ ${stats.overall.pending} ${en ? 'Pending' : 'In attesa'}`);
+      if (stats.overall.upcoming > 0) {
+        addPill('upcoming', `🕒 ${stats.overall.upcoming} ${en ? 'Scheduled' : 'Programmate'}`);
       }
-      if (offHint) {
-        offHint.style.display = 'block';
-        offHint.textContent = en
-          ? 'Scheduled off-day: no impact on today\'s percentage.'
-          : 'Pausa prevista oggi secondo lo schema impostato: nessun peso sulla percentuale di oggi.';
-      }
-      if (lblRow) lblRow.textContent = en ? '💊 Medicines (pause)' : '💊 Medicine (pausa)';
-      return;
+      overallBox.append(top, barTrack, countsRow);
     }
 
-    if (offHint) offHint.style.display = 'none';
+    // Therapeutic consistency badges strip (for prescribed medicines, synced with Bacheca dei traguardi)
+    const badgesStrip = document.getElementById('adh-badges-strip');
+    if (badgesStrip && typeof evaluateAndUnlockTherapeuticBadges === 'function') {
+      const badgeProg = evaluateAndUnlockTherapeuticBadges({ therapies, todayKey });
+      const unlocked = badgeProg.unlocked || {};
+      const hasPrescribedOrBadge = therapies.medicines.some(m => m.prescribedConfirmed) ||
+        THERAPY_TROPHY_DEFINITIONS.some(b => Boolean(unlocked[b.id]));
+      badgesStrip.style.display = hasPrescribedOrBadge ? 'block' : 'none';
+      if (hasPrescribedOrBadge) {
+        badgesStrip.replaceChildren();
+        const wrap = document.createElement('div');
+        wrap.className = 'adh-summary-box';
+        wrap.style.marginBottom = '0';
 
-    if (sched.mode === 'multidose') {
-      if (stdBtns) stdBtns.style.display = 'none';
-      if (chipsWrap) {
-        chipsWrap.style.display = 'flex';
-        chipsWrap.replaceChildren();
-        const doses = [2, 3, 4].includes(Number(sched.dosesPerDay)) ? Number(sched.dosesPerDay) : 2;
-        const states = getMedicineDoseStatesForDay(data, doses);
-        if (lblRow) lblRow.textContent = en ? `💊 Medicines (${doses}x/day)` : `💊 Medicine (${doses}/gg)`;
-        for (let i = 0; i < doses; i++) {
-          const card = document.createElement('div');
-          card.className = 'med-dose-card';
+        const hd = document.createElement('div');
+        hd.className = 'med-v2-item-top';
+        hd.style.marginBottom = '6px';
+        const ttl = document.createElement('span');
+        ttl.style.fontSize = '0.78rem';
+        ttl.style.fontWeight = '800';
+        ttl.textContent = en ? '🏅 Therapeutic consistency badges' : '🏅 Badge costanza terapeutica';
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'med-v2-quick-day-btn';
+        openBtn.textContent = en ? 'Open board' : 'Apri Bacheca';
+        openBtn.addEventListener('click', () => openTrophies());
+        hd.append(ttl, openBtn);
 
-          const infoSpan = document.createElement('div');
-          const lblSpan = document.createElement('span');
-          lblSpan.className = 'med-dose-card-label';
-          lblSpan.textContent = `${en ? 'Dose' : 'Dose'} ${i + 1}`;
-          infoSpan.appendChild(lblSpan);
+        const row = document.createElement('div');
+        row.className = 'adh-counts-row';
+        THERAPY_TROPHY_DEFINITIONS.forEach(b => {
+          const earned = Boolean(unlocked[b.id]);
+          const curVal = b.metric === 'total' ? badgeProg.totalCompletedDays : badgeProg.bestStreak;
+          const sp = document.createElement('span');
+          sp.className = 'adh-pill ' + (earned ? 'taken' : 'upcoming');
+          const bTitle = en ? b.nameEn : b.name;
+          sp.textContent = earned
+            ? `${b.icon} ${bTitle} ✓`
+            : `🔒 ${bTitle} (${Math.min(b.requiredDays, curVal)}/${b.requiredDays})`;
+          row.appendChild(sp);
+        });
 
-          const dTime = sched.doseTimes && sched.doseTimes[i] ? sched.doseTimes[i] : DEFAULT_DOSE_TIMES[i];
-          if (dTime) {
-            const timeSpan = document.createElement('span');
-            timeSpan.className = 'med-dose-card-time';
-            timeSpan.textContent = `· ${dTime}`;
-            infoSpan.appendChild(timeSpan);
+        wrap.append(hd, row);
+        badgesStrip.appendChild(wrap);
+      }
+    }
+
+    // Per-medicine adherence cards
+    const perMedList = document.getElementById('adh-per-med-list');
+    if (perMedList) {
+      perMedList.replaceChildren();
+      stats.byMedicine.forEach(m => {
+        const mCard = document.createElement('div');
+        mCard.className = 'adh-med-card';
+
+        const head = document.createElement('div');
+        head.className = 'med-v2-item-top';
+        const nm = document.createElement('span');
+        nm.className = 'med-v2-item-name';
+        nm.style.fontSize = '0.84rem';
+        const suffix = m.status === 'paused'
+          ? (en ? ' (Paused)' : ' (Sospesa)')
+          : (m.status === 'deleted' ? (en ? ' (Archived)' : ' (Archiviata)') : '');
+        nm.textContent = m.name + suffix;
+
+        const mPct = document.createElement('span');
+        mPct.className = 'med-v2-counter';
+        mPct.textContent = m.percentage === null ? '—' : `${m.percentage}%`;
+        head.append(nm, mPct);
+
+        const barTrack = document.createElement('div');
+        barTrack.className = 'adh-bar-track';
+        const barFill = document.createElement('div');
+        barFill.className = 'adh-bar-fill';
+        barFill.style.width = `${m.percentage === null ? 0 : m.percentage}%`;
+        barTrack.appendChild(barFill);
+
+        const cRow = document.createElement('div');
+        cRow.className = 'adh-counts-row';
+        const mk = (cls, txt) => {
+          const sp = document.createElement('span');
+          sp.className = `adh-pill ${cls}`;
+          sp.textContent = txt;
+          cRow.appendChild(sp);
+        };
+        mk('taken', `✓ ${m.taken}`);
+        mk('missed', `✕ ${m.missed}`);
+        mk('pending', `⏳ ${m.pending}`);
+        if (m.upcoming > 0) mk('upcoming', `🕒 ${m.upcoming}`);
+
+        mCard.append(head, barTrack, cRow);
+        perMedList.appendChild(mCard);
+      });
+    }
+
+    // History filter dropdown
+    const filterSel = document.getElementById('adh-history-med-filter');
+    if (filterSel) {
+      const validIds = new Set(['all', ...stats.byMedicine.map(m => m.medId)]);
+      if (!validIds.has(therapeuticHistoryFilterMedId)) {
+        therapeuticHistoryFilterMedId = 'all';
+      }
+      filterSel.replaceChildren();
+      const optAll = document.createElement('option');
+      optAll.value = 'all';
+      optAll.textContent = en ? 'All medicines' : 'Tutti i medicinali';
+      filterSel.appendChild(optAll);
+      stats.byMedicine.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.medId;
+        opt.textContent = m.name + (m.status === 'deleted' ? (en ? ' (Archived)' : ' (Archiviata)') : '');
+        filterSel.appendChild(opt);
+      });
+      filterSel.value = therapeuticHistoryFilterMedId;
+    }
+
+    // Individual chronological history (strictly scheduled days only)
+    const histList = document.getElementById('adh-history-list');
+    if (histList) {
+      histList.replaceChildren();
+      const filtered = therapeuticHistoryFilterMedId === 'all'
+        ? stats.history
+        : stats.history.filter(h => h.medId === therapeuticHistoryFilterMedId);
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'med-v2-meta';
+        empty.textContent = en
+          ? 'No scheduled doses recorded in this period.'
+          : 'Nessuna somministrazione programmata in questo periodo.';
+        histList.appendChild(empty);
+      } else {
+        filtered.slice(0, 45).forEach(entry => {
+          const row = document.createElement('div');
+          row.className = 'adh-hist-row';
+
+          const hd = document.createElement('div');
+          hd.className = 'adh-hist-head';
+          const left = document.createElement('span');
+          left.textContent = entry.medName;
+          const right = document.createElement('span');
+          right.style.color = 'var(--muted)';
+          right.style.fontSize = '0.73rem';
+          right.textContent = formatDisplayDate(entry.dateKey);
+          hd.append(left, right);
+
+          const chips = document.createElement('div');
+          chips.className = 'adh-hist-chips';
+          entry.doses.forEach(d => {
+            const chip = document.createElement('span');
+            chip.className = `adh-hist-chip ${d.displayState}`;
+            const label = d.displayState === 'taken'
+              ? (en ? 'Taken' : 'Assunta')
+              : d.displayState === 'missed'
+                ? (en ? 'Missed' : 'Non assunta')
+                : d.displayState === 'upcoming'
+                  ? (d.preRecorded
+                    ? (en ? 'Scheduled (marked early)' : 'Programmata (segnata in anticipo)')
+                    : (en ? 'Scheduled' : 'Programmata'))
+                  : (en ? 'Pending' : 'In attesa');
+            chip.textContent = `${d.timeHHMM} · ${label}`;
+            chips.appendChild(chip);
+          });
+          if (Array.isArray(entry.archivedDoses) && entry.archivedDoses.length > 0) {
+            entry.archivedDoses.forEach(ad => {
+              const chip = document.createElement('span');
+              chip.className = `adh-hist-chip ${ad.displayState} archived`;
+              chip.style.opacity = '0.78';
+              chip.style.borderStyle = 'dashed';
+              const aLbl = ad.status === 'yes'
+                ? (en ? 'Taken' : 'Assunta')
+                : (en ? 'Missed' : 'Non assunta');
+              chip.textContent = `${ad.timeHHMM} · ${aLbl} (${en ? 'plan updated' : 'piano modificato'})`;
+              chips.appendChild(chip);
+            });
           }
 
-          const btnsWrap = document.createElement('div');
-          btnsWrap.className = 'med-dose-card-btns';
-
-          const btnYes = document.createElement('button');
-          btnYes.type = 'button';
-          btnYes.className = 'med-dose-mini-btn yes' + (states[i] === 'yes' ? ' active' : '');
-          btnYes.textContent = en ? 'Yes' : 'Sì';
-          btnYes.addEventListener('click', () => setMedicineDoseStatus(i, 'yes'));
-
-          const btnNo = document.createElement('button');
-          btnNo.type = 'button';
-          btnNo.className = 'med-dose-mini-btn no' + (states[i] === 'no' ? ' active' : '');
-          btnNo.textContent = 'No';
-          btnNo.addEventListener('click', () => setMedicineDoseStatus(i, 'no'));
-
-          btnsWrap.append(btnYes, btnNo);
-          card.append(infoSpan, btnsWrap);
-          chipsWrap.appendChild(card);
-        }
+          row.append(hd, chips);
+          histList.appendChild(row);
+        });
       }
-    } else {
-      if (stdBtns) stdBtns.style.display = 'flex';
-      if (chipsWrap) {
-        chipsWrap.style.display = 'none';
-        chipsWrap.replaceChildren();
-      }
-      const singleTime = sched.reminderTime ? ` (${sched.reminderTime})` : '';
-      if (lblRow) lblRow.textContent = (en ? '💊 Medicines' : '💊 Medicine') + singleTime;
     }
   }
 
+  function renderMedicineHomeControl(data, cfg, dateKey, nowMinutesOverride) {
+    // Keep legacy single-medicine row inside meals card hidden when v2 therapies are active
+    const rowMed = document.getElementById('row-medicine');
+    if (rowMed) rowMed.style.display = 'none';
+
+    const card = document.getElementById('card-medicine-therapies');
+    const listEl = document.getElementById('med-v2-today-list');
+    const todayKey = dateKey || getDateKey(0);
+    const therapies = getMedicineTherapiesV2();
+    const en = getLang() === 'en';
+
+    if (card && listEl) {
+      if (!therapies.enabled) {
+        card.style.display = 'none';
+      } else {
+        card.style.display = 'block';
+        const titleEl = document.getElementById('lbl-med-therapies-title');
+        if (titleEl) titleEl.textContent = en ? '💊 Today\'s therapies' : '💊 Terapie di oggi';
+        const noteEl = document.getElementById('lbl-med-therapies-note');
+        if (noteEl) {
+          noteEl.textContent = en
+            ? 'Tracked separately from your daily score. Reminders stay active even on rest days.'
+            : 'Monitoraggio terapie separato dal punteggio giornaliero. I promemoria restano attivi anche nei giorni di riposo.';
+        }
+        const shortcutBtn = document.getElementById('btn-med-manage-shortcut');
+        if (shortcutBtn) shortcutBtn.textContent = en ? '⚙️ Manage' : '⚙️ Gestisci';
+
+        listEl.replaceChildren();
+        const activeMeds = getActiveMedicinesV2(therapies);
+        const dueTodayMeds = activeMeds.filter(m => isMedicineDueOnDateV2(todayKey, m));
+        const nowMins = Number.isFinite(Number(nowMinutesOverride)) ? Number(nowMinutesOverride) : getCurrentLocalMinutesV2();
+
+        if (activeMeds.length === 0) {
+          const msg = document.createElement('div');
+          msg.className = 'med-v2-meta';
+          msg.textContent = en
+            ? 'No active medicines yet. Open Settings to add up to 6 independent therapies.'
+            : 'Nessun medicinale attivo. Apri Impostazioni per aggiungere fino a 6 terapie indipendenti.';
+          listEl.appendChild(msg);
+        } else if (dueTodayMeds.length === 0) {
+          const msg = document.createElement('div');
+          msg.className = 'med-v2-meta';
+          msg.textContent = en
+            ? 'No doses scheduled today according to your configured weekdays.'
+            : 'Nessuna somministrazione programmata per oggi secondo i giorni impostati.';
+          listEl.appendChild(msg);
+        } else {
+          dueTodayMeds.forEach(med => {
+            const states = getMedicineDoseStatesForMedOnDayV2(data, med);
+            const rangesForDate = getMedicineActiveRangesForDateV2(todayKey, med);
+            const visibleDoses = [];
+            med.doseTimes.forEach((timeStr, idx) => {
+              const st = states[idx];
+              const doseMins = parseTimeToMinutesV2(timeStr);
+              const inActiveRange = rangesForDate.length === 0 || isDoseWithinActiveRangesOnDateV2(todayKey, doseMins, rangesForDate);
+              // Exclude unconfirmed doses before activation (fromMinutes) or outside active interval
+              if (!inActiveRange && st !== 'yes' && st !== 'no') return;
+              visibleDoses.push({ timeStr, idx, st, doseMins, inActiveRange });
+            });
+
+            const totalVisibleDoses = visibleDoses.length;
+            let takenCount = 0;
+            visibleDoses.forEach(d => {
+              const isFuture = d.doseMins > nowMins;
+              if (d.st === 'yes' && !isFuture && d.inActiveRange) takenCount++;
+            });
+
+            const group = document.createElement('div');
+            group.className = 'med-cura-group';
+
+            const head = document.createElement('div');
+            head.className = 'med-cura-group-head';
+            const nm = document.createElement('span');
+            nm.className = 'med-cura-group-name';
+            nm.textContent = med.name;
+            const prog = document.createElement('span');
+            prog.className = 'med-cura-group-prog';
+            prog.textContent = totalVisibleDoses > 0
+              ? `${takenCount}/${totalVisibleDoses} ${en ? 'taken' : 'assunte'}`
+              : (en ? 'Starts next scheduled day' : 'Attiva dal prossimo giorno');
+            head.append(nm, prog);
+
+            const cardsWrap = document.createElement('div');
+            cardsWrap.className = 'med-dose-cards';
+            cardsWrap.style.marginTop = '4px';
+
+            if (totalVisibleDoses === 0) {
+              const infoMsg = document.createElement('div');
+              infoMsg.className = 'med-v2-meta';
+              infoMsg.textContent = en
+                ? 'Activated after today\'s scheduled times. Next reminders start on the next scheduled day.'
+                : 'Attivata dopo gli orari di oggi. I prossimi promemoria partiranno dal prossimo giorno programmato.';
+              cardsWrap.appendChild(infoMsg);
+            } else {
+              visibleDoses.forEach((d, displayPos) => {
+                const { timeStr, idx, st, doseMins } = d;
+                const isFuture = doseMins > nowMins;
+                const stateKey = st === 'no'
+                  ? 'missed'
+                  : (isFuture ? 'upcoming' : (st === 'yes' ? 'taken' : 'pending'));
+                const stateText = stateKey === 'taken'
+                  ? (en ? 'Taken' : 'Assunta')
+                  : stateKey === 'missed'
+                    ? (en ? 'Missed' : 'Non assunta')
+                    : stateKey === 'upcoming'
+                      ? (st === 'yes'
+                        ? (en ? 'Scheduled (marked early)' : 'Programmata (in anticipo)')
+                        : (en ? 'Scheduled' : 'Programmata'))
+                      : (en ? 'Pending' : 'In attesa');
+
+                const doseCard = document.createElement('div');
+                doseCard.className = 'med-dose-card';
+
+                const infoDiv = document.createElement('div');
+                const lblSpan = document.createElement('span');
+                lblSpan.className = 'med-dose-card-label';
+                lblSpan.textContent = med.doseTimes.length > 1 ? `Dose ${idx + 1}` : (en ? 'Dose' : 'Dose');
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'med-dose-card-time';
+                timeSpan.textContent = `· ${timeStr}`;
+                const tagSpan = document.createElement('span');
+                tagSpan.className = `med-dose-state-tag ${stateKey}`;
+                tagSpan.textContent = stateText;
+                infoDiv.append(lblSpan, timeSpan, tagSpan);
+
+                const btnsWrap = document.createElement('div');
+                btnsWrap.className = 'med-dose-card-btns';
+
+                const btnYes = document.createElement('button');
+                btnYes.type = 'button';
+                btnYes.className = 'med-dose-mini-btn yes' + (st === 'yes' ? ' active' : '');
+                btnYes.textContent = en ? 'Taken' : 'Assunta';
+                btnYes.addEventListener('click', () => onClickMedicineDoseV2(med.id, idx, 'yes'));
+
+                const btnNo = document.createElement('button');
+                btnNo.type = 'button';
+                btnNo.className = 'med-dose-mini-btn no' + (st === 'no' ? ' active' : '');
+                btnNo.textContent = en ? 'Not taken' : 'Non assunta';
+                btnNo.addEventListener('click', () => onClickMedicineDoseV2(med.id, idx, 'no'));
+
+                btnsWrap.append(btnYes, btnNo);
+                doseCard.append(infoDiv, btnsWrap);
+                cardsWrap.appendChild(doseCard);
+              });
+            }
+
+            group.append(head, cardsWrap);
+            listEl.appendChild(group);
+          });
+        }
+      }
+    }
+
+    renderTherapeuticAdherenceCard(todayKey);
+  }
+
+
+  // ============================================================================
+  // GESTIONE TERAPIE MULTIPLE v2 (max 6 medicinali attivi, separata dal punteggio)
+  // ============================================================================
+  const MAX_ACTIVE_MEDICINES_V2 = 6;
+  const MAX_DOSES_PER_MED_V2 = 6;
+  const MAX_MED_NAME_LEN_V2 = 40;
+  const LEGACY_MED_ID_V2 = 'med_legacy_1';
+  const ALL_WEEKDAYS_V2 = [0, 1, 2, 3, 4, 5, 6];
+  const DEFAULT_DOSE_TIMES_V2 = ['08:00', '12:00', '16:00', '20:00', '22:00', '23:00'];
+
+  function parseTimeToMinutesV2(hhmm) {
+    const clean = sanitizeTimeHHMM(hhmm, '08:30');
+    const parts = clean.split(':');
+    return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+  }
+
+  function getCurrentLocalMinutesV2() {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  }
+
+  function sanitizeMedicineNameV2(raw, fallback = 'Medicinale') {
+    const s = String(raw ?? '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+      .slice(0, MAX_MED_NAME_LEN_V2);
+    return s || fallback;
+  }
+
+  function sanitizeMedicineIdV2(raw, fallback) {
+    const s = String(raw ?? '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    return s || fallback;
+  }
+
+  function sanitizeWeekdaysV2(rawWeekdays, fallback = ALL_WEEKDAYS_V2) {
+    if (!Array.isArray(rawWeekdays)) return fallback.slice();
+    const clean = Array.from(new Set(
+      rawWeekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)
+    )).sort((a, b) => a - b);
+    return clean.length > 0 ? clean : fallback.slice();
+  }
+
+  function sanitizeDoseTimesV2(rawTimes, fallback = ['08:30']) {
+    if (!Array.isArray(rawTimes)) return fallback.slice();
+    const valid = [];
+    rawTimes.forEach(t => {
+      const s = String(t ?? '').trim();
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) valid.push(s);
+    });
+    const uniqueSorted = Array.from(new Set(valid)).sort().slice(0, MAX_DOSES_PER_MED_V2);
+    return uniqueSorted.length > 0 ? uniqueSorted : fallback.slice();
+  }
+
+  function sanitizeArchivedDosesV2(rawArchived) {
+    if (!Array.isArray(rawArchived)) return [];
+    const clean = [];
+    rawArchived.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const timeHHMM = String(item.timeHHMM ?? '').trim();
+      const status = item.status === 'yes' || item.status === 'no' ? item.status : null;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeHHMM) || !status) return;
+      clean.push({ timeHHMM, status });
+    });
+    return clean.slice(0, 12);
+  }
+
+  function sanitizeActiveRangesV2(rawRanges, createdAt, status, deactivatedAt, masterEnabled = true) {
+    const clean = [];
+    if (Array.isArray(rawRanges)) {
+      rawRanges.forEach(r => {
+        if (!r || typeof r !== 'object') return;
+        const from = isValidDateKeyFormat(r.from) ? r.from : null;
+        if (!from) return;
+        const to = isValidDateKeyFormat(r.to) ? r.to : null;
+        const item = { from, to };
+        if (r.fromMinutes !== null && r.fromMinutes !== undefined && r.fromMinutes !== '' && Number.isFinite(Number(r.fromMinutes))) {
+          item.fromMinutes = Math.max(0, Math.min(1439, Math.round(Number(r.fromMinutes))));
+        }
+        if (to && r.toMinutes !== null && r.toMinutes !== undefined && r.toMinutes !== '' && Number.isFinite(Number(r.toMinutes))) {
+          item.toMinutes = Math.max(0, Math.min(1439, Math.round(Number(r.toMinutes))));
+        }
+        clean.push(item);
+      });
+    }
+    if (clean.length === 0) {
+      if (status === 'active' && masterEnabled) {
+        clean.push({ from: createdAt, to: null });
+      } else if (status !== 'active' && isValidDateKeyFormat(deactivatedAt)) {
+        clean.push({ from: createdAt, to: deactivatedAt });
+      }
+    }
+    return clean;
+  }
+
+  function sanitizeMedicineTherapyItemV2(raw, fallbackDate, fallbackId, masterEnabled = true) {
+    const statusRaw = String(raw?.status || 'active').toLowerCase();
+    const status = ['active', 'paused', 'deleted'].includes(statusRaw) ? statusRaw : 'active';
+    const recRaw = String(raw?.recurrence || 'weekdays').toLowerCase();
+    const recurrence = recRaw === 'alternate' ? 'alternate' : 'weekdays';
+    const rawSlot = Number(raw?.slotIndex);
+    const slotIndex = (status === 'active' && Number.isInteger(rawSlot) && rawSlot >= 0 && rawSlot < MAX_ACTIVE_MEDICINES_V2)
+      ? rawSlot
+      : -1;
+    const createdAt = isValidDateKeyFormat(raw?.createdAt) ? raw.createdAt : fallbackDate;
+    const deactivatedAt = (status !== 'active' && isValidDateKeyFormat(raw?.deactivatedAt))
+      ? raw.deactivatedAt
+      : '';
+    return {
+      id: sanitizeMedicineIdV2(raw?.id, fallbackId),
+      slotIndex,
+      name: sanitizeMedicineNameV2(raw?.name, 'Medicinale'),
+      status,
+      remindersEnabled: typeof raw?.remindersEnabled === 'boolean' ? raw.remindersEnabled : true,
+      recurrence,
+      weekdays: sanitizeWeekdaysV2(raw?.weekdays, ALL_WEEKDAYS_V2),
+      anchorDate: isValidDateKeyFormat(raw?.anchorDate) ? raw.anchorDate : fallbackDate,
+      doseTimes: sanitizeDoseTimesV2(raw?.doseTimes, ['08:30']),
+      createdAt,
+      prescribedConfirmed: Boolean(raw?.prescribedConfirmed),
+      deactivatedAt,
+      activeRanges: sanitizeActiveRangesV2(raw?.activeRanges, createdAt, status, deactivatedAt, masterEnabled)
+    };
+  }
+
+  function sanitizeMedicineTherapiesV2(raw, fallbackDate = null) {
+    const todayKey = fallbackDate || getDateKey(0);
+    const masterEnabled = typeof raw?.enabled === 'boolean' ? raw.enabled : true;
+    const audioRaw = (raw && typeof raw.audio === 'object' && raw.audio) ? raw.audio : {};
+    const audio = {
+      soundEnabled: typeof audioRaw.soundEnabled === 'boolean' ? audioRaw.soundEnabled : true,
+      vibrationEnabled: typeof audioRaw.vibrationEnabled === 'boolean' ? audioRaw.vibrationEnabled : true,
+      ringtoneUri: typeof audioRaw.ringtoneUri === 'string' ? audioRaw.ringtoneUri : '',
+      ringtoneTitle: typeof audioRaw.ringtoneTitle === 'string' ? audioRaw.ringtoneTitle : ''
+    };
+    const seenIds = new Set();
+    const items = [];
+    const rawList = Array.isArray(raw?.medicines) ? raw.medicines : [];
+    rawList.forEach((m, idx) => {
+      if (!m || typeof m !== 'object') return;
+      const clean = sanitizeMedicineTherapyItemV2(m, todayKey, `med_${idx + 1}`, masterEnabled);
+      if (!seenIds.has(clean.id)) {
+        seenIds.add(clean.id);
+        items.push(clean);
+      }
+    });
+
+    // Enforce max 6 active medicines with unique slotIndex 0..5
+    const usedSlots = new Set();
+    const activeIndices = [];
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].status === 'active') {
+        if (activeIndices.length >= MAX_ACTIVE_MEDICINES_V2) {
+          items[i] = { ...items[i], status: 'paused', slotIndex: -1 };
+        } else {
+          activeIndices.push(i);
+          if (items[i].slotIndex >= 0 && items[i].slotIndex < MAX_ACTIVE_MEDICINES_V2 && !usedSlots.has(items[i].slotIndex)) {
+            usedSlots.add(items[i].slotIndex);
+          } else {
+            items[i] = { ...items[i], slotIndex: -1 };
+          }
+        }
+      } else {
+        items[i] = { ...items[i], slotIndex: -1 };
+      }
+    }
+    for (const idx of activeIndices) {
+      if (items[idx].slotIndex < 0) {
+        let freeSlot = 0;
+        while (usedSlots.has(freeSlot) && freeSlot < MAX_ACTIVE_MEDICINES_V2) freeSlot++;
+        usedSlots.add(freeSlot);
+        items[idx] = { ...items[idx], slotIndex: freeSlot };
+      }
+    }
+
+    return {
+      version: 2,
+      enabled: masterEnabled,
+      audio,
+      medicines: items
+    };
+  }
+
+  /**
+   * Idempotent, non-destructive migration from legacy medicine_schedule_v1 into medicine_therapies_v2.
+   * Freezes historical day configSnapshots first, preserves medicine_schedule_v1 intact,
+   * and copies existing day medicine doses into day.medicine_entries_v2['med_legacy_1']
+   * without ever modifying savedPercentage or historical snapshots.
+   */
+  function ensureMedicineTherapiesV2Migrated(options = {}) {
+    const forceFromLegacy = Boolean(options.forceFromLegacy);
+    const existingRaw = safeReadStorageJSON('medicine_therapies_v2', null, o => o && typeof o === 'object' && !Array.isArray(o));
+    if (existingRaw && !forceFromLegacy) {
+      return sanitizeMedicineTherapiesV2(existingRaw);
+    }
+
+    if (!forceFromLegacy) {
+      // Freeze any historical day lacking a configSnapshot BEFORE v2 switches buildCurrentConfigSnapshot
+      freezeHistoricalDayConfigs(false);
+    }
+
+    const todayKey = getDateKey(0);
+    const rawTrackFlag = localStorage.getItem('track_medicine_v1');
+    const legacyTrack = isTrackMedicineEnabled();
+    const legacySched = getMedicineSchedule();
+    const hasLegacyRaw = Boolean(localStorage.getItem('medicine_schedule_v1'));
+    const allDates = safeReadStorageJSON('all_dates_v3', [], Array.isArray);
+    const hasLegacyDayResponses = allDates.some(dk => {
+      if (!isValidDateKeyFormat(dk)) return false;
+      const d = safeReadStorageJSON('day_v3_' + dk, null, o => o && typeof o === 'object' && !Array.isArray(o));
+      if (!d) return false;
+      return Boolean(
+        d.medicine === 'green' || d.medicine === 'red' ||
+        (d.medicine_dose_states && Object.keys(d.medicine_dose_states).length > 0) ||
+        (Array.isArray(d.medicine_doses) && d.medicine_doses.length > 0)
+      );
+    });
+    const hasLegacyMedicineToMigrate = hasLegacyRaw || rawTrackFlag === 'true' || (legacyTrack && hasLegacyDayResponses);
+
+    const recurrence = legacySched.mode === 'alternate' ? 'alternate' : 'weekdays';
+    const weekdays = legacySched.mode === 'weekdays'
+      ? sanitizeWeekdaysV2(legacySched.weekdays, ALL_WEEKDAYS_V2)
+      : ALL_WEEKDAYS_V2.slice();
+    const doseTimes = legacySched.mode === 'multidose'
+      ? sanitizeDoseTimesV2(legacySched.doseTimes.slice(0, legacySched.dosesPerDay), ['08:00', '14:00'])
+      : sanitizeDoseTimesV2([legacySched.reminderTime || '08:30'], ['08:30']);
+
+    const medicines = [];
+    if (hasLegacyMedicineToMigrate) {
+      const legacyCreatedAt = legacySched.anchorDate || todayKey;
+      medicines.push({
+        id: LEGACY_MED_ID_V2,
+        slotIndex: 0,
+        name: getLang() === 'en' ? 'Medicine' : 'Medicinale',
+        status: 'active',
+        remindersEnabled: legacySched.remindersEnabled !== false,
+        recurrence,
+        weekdays,
+        anchorDate: legacyCreatedAt,
+        doseTimes,
+        createdAt: legacyCreatedAt,
+        prescribedConfirmed: false,
+        // If legacy tracking was disabled (trackMedicine === false), NEVER create a retroactive open active range!
+        activeRanges: legacyTrack ? [{ from: legacyCreatedAt, to: null }] : []
+      });
+    }
+
+    const migrated = sanitizeMedicineTherapiesV2({
+      version: 2,
+      enabled: legacyTrack,
+      audio: {
+        soundEnabled: legacySched.soundEnabled !== false,
+        vibrationEnabled: legacySched.vibrationEnabled !== false,
+        ringtoneUri: legacySched.ringtoneUri || '',
+        ringtoneTitle: legacySched.ringtoneTitle || ''
+      },
+      medicines
+    }, todayKey);
+
+    safeWriteStorageJSON('medicine_therapies_v2', migrated);
+
+    // Copy legacy dose responses from existing days into medicine_entries_v2['med_legacy_1']
+    // strictly preserving savedPercentage and configSnapshot!
+    allDates.forEach(dk => {
+      if (!isValidDateKeyFormat(dk)) return;
+      const dayRaw = safeReadStorageJSON('day_v3_' + dk, null, d => d && typeof d === 'object' && !Array.isArray(d));
+      if (!dayRaw) return;
+      if (dayRaw.medicine_entries_v2 && dayRaw.medicine_entries_v2[LEGACY_MED_ID_V2]) return;
+
+      const daySched = (dayRaw.configSnapshot && dayRaw.configSnapshot.medicineSchedule)
+        ? dayRaw.configSnapshot.medicineSchedule
+        : legacySched;
+      const count = daySched.mode === 'multidose'
+        ? ([2, 3, 4].includes(Number(daySched.dosesPerDay)) ? Number(daySched.dosesPerDay) : 2)
+        : 1;
+      const states = getMedicineDoseStatesForDay(dayRaw, count);
+      const cleanDoses = {};
+      let anyLegacyVal = false;
+      for (let i = 0; i < count; i++) {
+        if (states[i] === 'yes' || states[i] === 'no') {
+          cleanDoses[String(i)] = states[i];
+          anyLegacyVal = true;
+        }
+      }
+      if (anyLegacyVal) {
+        const snapTimes = daySched.mode === 'multidose'
+          ? sanitizeDoseTimesV2((daySched.doseTimes || []).slice(0, count), doseTimes)
+          : sanitizeDoseTimesV2([daySched.reminderTime || '08:30'], ['08:30']);
+        if (!dayRaw.medicine_entries_v2 || typeof dayRaw.medicine_entries_v2 !== 'object') {
+          dayRaw.medicine_entries_v2 = {};
+        }
+        dayRaw.medicine_entries_v2[LEGACY_MED_ID_V2] = {
+          doses: cleanDoses,
+          doseTimes: snapTimes,
+          medName: migrated.medicines[0]?.name || 'Medicinale'
+        };
+        safeWriteStorageJSON('day_v3_' + dk, dayRaw);
+      }
+    });
+
+    safeWriteStorageJSON('medicine_migration_v2_meta', {
+      version: 2,
+      migratedAt: todayKey,
+      fromLegacy: hasLegacyMedicineToMigrate
+    });
+
+    return migrated;
+  }
+
+  /**
+   * Integrates legacy v1 medicine records from selectively imported day records (e.g. a v1 backup
+   * importing ONLY `categories.days` without `categories.profile`) into `medicine_entries_v2['med_legacy_1']`,
+   * strictly preserving existing v2 entries, percentages, and configSnapshots without duplicating data.
+   */
+  function integrateLegacyV1DayRecordsIntoV2(dateKeys) {
+    const targetDates = Array.isArray(dateKeys) ? dateKeys.filter(isValidDateKeyFormat) : [];
+    if (targetDates.length === 0) return { integratedDays: 0 };
+
+    const curV2 = getMedicineTherapiesV2();
+    const existingLegacyMed = curV2.medicines.find(m => m.id === LEGACY_MED_ID_V2) || null;
+    const fallbackSched = getMedicineSchedule();
+    const defaultLegacyName = existingLegacyMed?.name || (getLang() === 'en' ? 'Medicine' : 'Medicinale');
+    let integratedDays = 0;
+
+    targetDates.forEach(dk => {
+      const dayRaw = safeReadStorageJSON('day_v3_' + dk, null, d => d && typeof d === 'object' && !Array.isArray(d));
+      if (!dayRaw) return;
+      // Never overwrite or duplicate an existing med_legacy_1 v2 entry
+      if (dayRaw.medicine_entries_v2 && dayRaw.medicine_entries_v2[LEGACY_MED_ID_V2]) return;
+
+      const hasLegacyFields = Boolean(
+        dayRaw.medicine === 'green' || dayRaw.medicine === 'red' ||
+        (dayRaw.medicine_dose_states && Object.keys(dayRaw.medicine_dose_states).length > 0) ||
+        (Array.isArray(dayRaw.medicine_doses) && dayRaw.medicine_doses.length > 0)
+      );
+      if (!hasLegacyFields) return;
+
+      const daySched = (dayRaw.configSnapshot && dayRaw.configSnapshot.medicineSchedule)
+        ? dayRaw.configSnapshot.medicineSchedule
+        : fallbackSched;
+      const count = daySched.mode === 'multidose'
+        ? ([2, 3, 4].includes(Number(daySched.dosesPerDay)) ? Number(daySched.dosesPerDay) : 2)
+        : 1;
+      const states = getMedicineDoseStatesForDay(dayRaw, count);
+      const cleanDoses = {};
+      let anyLegacyVal = false;
+      for (let i = 0; i < count; i++) {
+        if (states[i] === 'yes' || states[i] === 'no') {
+          cleanDoses[String(i)] = states[i];
+          anyLegacyVal = true;
+        }
+      }
+      if (!anyLegacyVal) return;
+
+      const snapTimes = daySched.mode === 'multidose'
+        ? sanitizeDoseTimesV2((daySched.doseTimes || []).slice(0, count), ['08:00', '14:00'])
+        : sanitizeDoseTimesV2([daySched.reminderTime || '08:30'], ['08:30']);
+
+      const nextEntriesV2 = (dayRaw.medicine_entries_v2 && typeof dayRaw.medicine_entries_v2 === 'object' && !Array.isArray(dayRaw.medicine_entries_v2))
+        ? { ...dayRaw.medicine_entries_v2 }
+        : {};
+      nextEntriesV2[LEGACY_MED_ID_V2] = {
+        doses: cleanDoses,
+        doseTimes: snapTimes,
+        medName: defaultLegacyName
+      };
+      // Preserve configSnapshot, savedPercentage, and all non-medicine fields untouched
+      dayRaw.medicine_entries_v2 = nextEntriesV2;
+      safeWriteStorageJSON('day_v3_' + dk, dayRaw);
+      integratedDays++;
+    });
+
+    // If legacy historical days were integrated and med_legacy_1 is not yet in v2 catalog,
+    // register an archived (deleted, activeRanges: []) placeholder so history is visible without activating reminders
+    if (integratedDays > 0 && !existingLegacyMed) {
+      const todayKey = getDateKey(0);
+      const archivedLegacy = sanitizeMedicineTherapyItemV2({
+        id: LEGACY_MED_ID_V2,
+        slotIndex: -1,
+        name: defaultLegacyName,
+        status: 'deleted',
+        remindersEnabled: false,
+        recurrence: 'weekdays',
+        weekdays: ALL_WEEKDAYS_V2,
+        anchorDate: todayKey,
+        doseTimes: ['08:30'],
+        createdAt: todayKey,
+        prescribedConfirmed: false,
+        deactivatedAt: '',
+        activeRanges: []
+      }, todayKey, LEGACY_MED_ID_V2, curV2.enabled);
+      saveMedicineTherapiesV2({
+        ...curV2,
+        medicines: [...curV2.medicines, archivedLegacy]
+      });
+    }
+
+    return { integratedDays };
+  }
+
+  function getMedicineTherapiesV2() {
+    return ensureMedicineTherapiesV2Migrated();
+  }
+
+  function saveMedicineTherapiesV2(nextConfig) {
+    const clean = sanitizeMedicineTherapiesV2(nextConfig);
+    safeWriteStorageJSON('medicine_therapies_v2', clean);
+    // Keep track_medicine_v1 shadow aligned with master toggle
+    safeSetStorageItem('track_medicine_v1', String(clean.enabled));
+    return clean;
+  }
+
+  function getActiveMedicinesV2(config = null) {
+    const cfg = config || getMedicineTherapiesV2();
+    return cfg.medicines.filter(m => m.status === 'active' && m.slotIndex >= 0 && m.slotIndex < MAX_ACTIVE_MEDICINES_V2);
+  }
+
+  function getVisibleMedicinesV2(config = null) {
+    const cfg = config || getMedicineTherapiesV2();
+    return cfg.medicines.filter(m => m.status !== 'deleted');
+  }
+
+  function isMedicineScheduledWeekdayOnDateV2(dateKey, med) {
+    if (!med) return false;
+    const dt = parseDateKeyLocal(dateKey);
+    if (Number.isNaN(dt.getTime())) return false;
+    if (med.recurrence === 'alternate') {
+      const anchor = parseDateKeyLocal(med.anchorDate || getDateKey(0));
+      if (Number.isNaN(anchor.getTime())) return true;
+      const utcA = Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+      const utcB = Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      const diffDays = Math.floor((utcB - utcA) / 86400000);
+      return Math.abs(diffDays) % 2 === 0;
+    }
+    const wk = Array.isArray(med.weekdays) ? med.weekdays : ALL_WEEKDAYS_V2;
+    return wk.includes(dt.getDay());
+  }
+
+  function isMedicineDueOnDateV2(dateKey, med) {
+    if (!med || med.status !== 'active') return false;
+    return isMedicineScheduledWeekdayOnDateV2(dateKey, med);
+  }
+
+  function getMedicineActiveRangesForDateV2(dateKey, med) {
+    if (!med || !isValidDateKeyFormat(dateKey)) return [];
+    let ranges = [];
+    if (Array.isArray(med.activeRanges)) {
+      ranges = med.activeRanges;
+    } else if (med.status === 'active') {
+      ranges = [{ from: med.createdAt || dateKey, to: null }];
+    } else if (isValidDateKeyFormat(med.deactivatedAt)) {
+      ranges = [{ from: med.createdAt || med.deactivatedAt, to: med.deactivatedAt }];
+    }
+    const matching = [];
+    for (let i = 0; i < ranges.length; i++) {
+      const r = ranges[i];
+      if (!r || !r.from) continue;
+      if (dateKey >= r.from && (!r.to || dateKey <= r.to)) {
+        matching.push(r);
+      }
+    }
+    return matching;
+  }
+
+  function getMedicineActiveRangeForDateV2(dateKey, med) {
+    const matches = getMedicineActiveRangesForDateV2(dateKey, med);
+    return matches.length > 0 ? matches[matches.length - 1] : null;
+  }
+
+  function isDoseWithinActiveRangesOnDateV2(dateKey, doseMins, rangesForDate) {
+    if (!Array.isArray(rangesForDate) || rangesForDate.length === 0) return false;
+    return rangesForDate.some(r => {
+      const hasFromMin = r.from === dateKey && r.fromMinutes !== null && r.fromMinutes !== undefined && Number.isFinite(Number(r.fromMinutes));
+      const hasToMin = r.to === dateKey && r.toMinutes !== null && r.toMinutes !== undefined && Number.isFinite(Number(r.toMinutes));
+      const startMin = hasFromMin ? Number(r.fromMinutes) : 0;
+      const endMin = hasToMin ? Number(r.toMinutes) : 1439;
+      return doseMins >= startMin && doseMins <= endMin;
+    });
+  }
+
+  function closeOpenActiveRangesV2(ranges, todayKey, nowMinutes) {
+    const safeMins = Math.max(0, Math.min(1439, Math.round(Number.isFinite(Number(nowMinutes)) ? Number(nowMinutes) : getCurrentLocalMinutesV2())));
+    const next = Array.isArray(ranges) ? ranges.map(r => ({ ...r })) : [];
+    next.forEach(r => {
+      if (r && !r.to) {
+        r.to = todayKey;
+        r.toMinutes = safeMins;
+      }
+    });
+    return next;
+  }
+
+  function syncTodayEntryAfterPlanUpdateV2(medId, oldTimes, newTimes, medName, todayKey) {
+    if (!isValidDateKeyFormat(todayKey)) return;
+    const dayObj = safeReadStorageJSON('day_v3_' + todayKey, null, o => o && typeof o === 'object' && !Array.isArray(o));
+    if (!dayObj || !dayObj.medicine_entries_v2 || typeof dayObj.medicine_entries_v2 !== 'object') return;
+    const entry = dayObj.medicine_entries_v2[medId];
+    if (!entry || typeof entry !== 'object') return;
+
+    const prevTimes = (Array.isArray(entry.doseTimes) && entry.doseTimes.length > 0) ? entry.doseTimes.slice() : oldTimes.slice();
+    const oldDoses = (entry.doses && typeof entry.doses === 'object') ? entry.doses : {};
+    const newDoses = {};
+    const archivedDoses = Array.isArray(entry.archivedDoses) ? entry.archivedDoses.slice() : [];
+    const matchedOld = new Set();
+    const matchedNew = new Set();
+
+    // Pass 1: exact timeHHMM match preserves already-recorded doses even if list order shifts
+    prevTimes.forEach((t, oldIdx) => {
+      const st = oldDoses[String(oldIdx)];
+      if (st !== 'yes' && st !== 'no') return;
+      const targetIdx = newTimes.findIndex((nt, ni) => nt === t && !matchedNew.has(ni));
+      if (targetIdx >= 0) {
+        newDoses[String(targetIdx)] = st;
+        matchedOld.add(oldIdx);
+        matchedNew.add(targetIdx);
+      }
+    });
+
+    // Pass 2: if dose count is unchanged (pure time edit), map remaining recorded slots positionally
+    if (prevTimes.length === newTimes.length) {
+      const unmatchedOld = [];
+      const unmatchedNew = [];
+      for (let i = 0; i < prevTimes.length; i++) if (!matchedOld.has(i)) unmatchedOld.push(i);
+      for (let i = 0; i < newTimes.length; i++) if (!matchedNew.has(i)) unmatchedNew.push(i);
+      const pairs = Math.min(unmatchedOld.length, unmatchedNew.length);
+      for (let p = 0; p < pairs; p++) {
+        const oi = unmatchedOld[p];
+        const ni = unmatchedNew[p];
+        const st = oldDoses[String(oi)];
+        if (st === 'yes' || st === 'no') {
+          newDoses[String(ni)] = st;
+          matchedOld.add(oi);
+          matchedNew.add(ni);
+        }
+      }
+    }
+
+    // Pass 3: preserve any removed already-recorded administration in archivedDoses (never discard history)
+    prevTimes.forEach((t, oldIdx) => {
+      if (matchedOld.has(oldIdx)) return;
+      const st = oldDoses[String(oldIdx)];
+      if (st === 'yes' || st === 'no') {
+        archivedDoses.push({ timeHHMM: t, status: st });
+      }
+    });
+
+    const nextEntry = {
+      doses: newDoses,
+      doseTimes: newTimes.slice(),
+      medName: medName || entry.medName || 'Medicinale'
+    };
+    if (archivedDoses.length > 0) nextEntry.archivedDoses = archivedDoses;
+
+    dayObj.medicine_entries_v2[medId] = nextEntry;
+    safeWriteStorageJSON('day_v3_' + todayKey, dayObj);
+  }
+
+  function addMedicineTherapyV2(input) {
+    const cur = getMedicineTherapiesV2();
+    const activeCount = getActiveMedicinesV2(cur).length;
+    if (activeCount >= MAX_ACTIVE_MEDICINES_V2) {
+      return { ok: false, error: 'max_active_reached', config: cur };
+    }
+    const usedSlots = new Set(getActiveMedicinesV2(cur).map(m => m.slotIndex));
+    let freeSlot = 0;
+    while (usedSlots.has(freeSlot) && freeSlot < MAX_ACTIVE_MEDICINES_V2) freeSlot++;
+    const actualToday = getDateKey(0);
+    const todayKey = isValidDateKeyFormat(input?.createdAt) ? input.createdAt : actualToday;
+    const hasExplicitFromMins = input?.fromMinutes !== null && input?.fromMinutes !== undefined && input?.fromMinutes !== '' && Number.isFinite(Number(input?.fromMinutes));
+    const initialRange = { from: todayKey, to: null };
+    if (hasExplicitFromMins) {
+      initialRange.fromMinutes = Math.max(0, Math.min(1439, Math.round(Number(input.fromMinutes))));
+    } else if (todayKey === actualToday && input?.fromMinutes !== null) {
+      initialRange.fromMinutes = getCurrentLocalMinutesV2();
+    }
+    const id = sanitizeMedicineIdV2(
+      input?.id,
+      `med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    );
+    const newItem = sanitizeMedicineTherapyItemV2({
+      id,
+      slotIndex: freeSlot,
+      name: input?.name,
+      status: 'active',
+      remindersEnabled: input?.remindersEnabled !== false,
+      recurrence: input?.recurrence === 'alternate' ? 'alternate' : 'weekdays',
+      weekdays: input?.weekdays || ALL_WEEKDAYS_V2,
+      anchorDate: input?.anchorDate || todayKey,
+      doseTimes: input?.doseTimes || ['08:30'],
+      createdAt: todayKey,
+      prescribedConfirmed: Boolean(input?.prescribedConfirmed),
+      deactivatedAt: '',
+      activeRanges: [initialRange]
+    }, todayKey, id);
+    const saved = saveMedicineTherapiesV2({
+      ...cur,
+      enabled: true,
+      medicines: [...cur.medicines, newItem]
+    });
+    return { ok: true, item: saved.medicines.find(m => m.id === newItem.id), config: saved };
+  }
+
+  function updateMedicineTherapyV2(medId, patch, options = {}) {
+    const cur = getMedicineTherapiesV2();
+    const idx = cur.medicines.findIndex(m => m.id === medId);
+    if (idx < 0) return { ok: false, error: 'not_found', config: cur };
+    const existing = cur.medicines[idx];
+    const todayKey = isValidDateKeyFormat(options.todayKey) ? options.todayKey : getDateKey(0);
+    const updated = sanitizeMedicineTherapyItemV2({
+      ...existing,
+      name: patch.name !== undefined ? patch.name : existing.name,
+      remindersEnabled: patch.remindersEnabled !== undefined ? Boolean(patch.remindersEnabled) : existing.remindersEnabled,
+      recurrence: patch.recurrence !== undefined ? patch.recurrence : existing.recurrence,
+      weekdays: patch.weekdays !== undefined ? patch.weekdays : existing.weekdays,
+      anchorDate: patch.anchorDate !== undefined ? patch.anchorDate : existing.anchorDate,
+      doseTimes: patch.doseTimes !== undefined ? patch.doseTimes : existing.doseTimes,
+      prescribedConfirmed: patch.prescribedConfirmed !== undefined ? Boolean(patch.prescribedConfirmed) : existing.prescribedConfirmed,
+      id: existing.id,
+      slotIndex: existing.slotIndex,
+      status: existing.status,
+      createdAt: existing.createdAt,
+      deactivatedAt: existing.deactivatedAt,
+      activeRanges: existing.activeRanges
+    }, todayKey, existing.id);
+    const nextList = cur.medicines.slice();
+    nextList[idx] = updated;
+    const saved = saveMedicineTherapiesV2({ ...cur, medicines: nextList });
+    if (existing.doseTimes.join(',') !== updated.doseTimes.join(',') || existing.name !== updated.name) {
+      syncTodayEntryAfterPlanUpdateV2(medId, existing.doseTimes, updated.doseTimes, updated.name, todayKey);
+    }
+    return { ok: true, item: saved.medicines.find(m => m.id === medId), config: saved };
+  }
+
+  function pauseMedicineTherapyV2(medId, options = {}) {
+    const cur = getMedicineTherapiesV2();
+    const idx = cur.medicines.findIndex(m => m.id === medId);
+    if (idx < 0) return { ok: false, error: 'not_found', config: cur };
+    const todayKey = options.todayKey || getDateKey(0);
+    const nowMins = Number.isFinite(Number(options.nowMinutes)) ? Number(options.nowMinutes) : getCurrentLocalMinutesV2();
+    // Lock in any therapeutic badges already earned before pausing
+    if (typeof evaluateAndUnlockTherapeuticBadges === 'function') {
+      evaluateAndUnlockTherapeuticBadges({ therapies: cur, todayKey, nowMinutes: nowMins });
+    }
+    const nextList = cur.medicines.slice();
+    const target = nextList[idx];
+    nextList[idx] = {
+      ...target,
+      status: 'paused',
+      slotIndex: -1,
+      deactivatedAt: todayKey,
+      activeRanges: closeOpenActiveRangesV2(target.activeRanges, todayKey, nowMins)
+    };
+    const saved = saveMedicineTherapiesV2({ ...cur, medicines: nextList });
+    return { ok: true, item: saved.medicines.find(m => m.id === medId), config: saved };
+  }
+
+  function resumeMedicineTherapyV2(medId, options = {}) {
+    const cur = getMedicineTherapiesV2();
+    const idx = cur.medicines.findIndex(m => m.id === medId);
+    if (idx < 0) return { ok: false, error: 'not_found', config: cur };
+    if (cur.medicines[idx].status === 'active') return { ok: true, item: cur.medicines[idx], config: cur };
+    if (getActiveMedicinesV2(cur).length >= MAX_ACTIVE_MEDICINES_V2) {
+      return { ok: false, error: 'max_active_reached', config: cur };
+    }
+    const usedSlots = new Set(getActiveMedicinesV2(cur).map(m => m.slotIndex));
+    let freeSlot = 0;
+    while (usedSlots.has(freeSlot) && freeSlot < MAX_ACTIVE_MEDICINES_V2) freeSlot++;
+    const todayKey = options.todayKey || getDateKey(0);
+    const nowMins = Math.max(0, Math.min(1439, Math.round(
+      Number.isFinite(Number(options.nowMinutes)) ? Number(options.nowMinutes) : getCurrentLocalMinutesV2()
+    )));
+    const nextList = cur.medicines.slice();
+    const target = nextList[idx];
+    const nextRanges = closeOpenActiveRangesV2(target.activeRanges, todayKey, nowMins);
+    nextRanges.push({ from: todayKey, fromMinutes: nowMins, to: null });
+    nextList[idx] = {
+      ...target,
+      status: 'active',
+      slotIndex: freeSlot,
+      deactivatedAt: '',
+      prescribedConfirmed: options.prescribedConfirmed !== undefined ? Boolean(options.prescribedConfirmed) : target.prescribedConfirmed,
+      activeRanges: nextRanges
+    };
+    const saved = saveMedicineTherapiesV2({ ...cur, medicines: nextList });
+    return { ok: true, item: saved.medicines.find(m => m.id === medId), config: saved };
+  }
+
+  function softDeleteMedicineTherapyV2(medId, options = {}) {
+    const cur = getMedicineTherapiesV2();
+    const idx = cur.medicines.findIndex(m => m.id === medId);
+    if (idx < 0) return { ok: false, error: 'not_found', config: cur };
+    const todayKey = options.todayKey || getDateKey(0);
+    const nowMins = Number.isFinite(Number(options.nowMinutes)) ? Number(options.nowMinutes) : getCurrentLocalMinutesV2();
+    // Lock in any therapeutic badges already earned before soft-deleting
+    if (typeof evaluateAndUnlockTherapeuticBadges === 'function') {
+      evaluateAndUnlockTherapeuticBadges({ therapies: cur, todayKey, nowMinutes: nowMins });
+    }
+    const nextList = cur.medicines.slice();
+    const target = nextList[idx];
+    nextList[idx] = {
+      ...target,
+      status: 'deleted',
+      slotIndex: -1,
+      remindersEnabled: false,
+      deactivatedAt: todayKey,
+      activeRanges: closeOpenActiveRangesV2(target.activeRanges, todayKey, nowMins)
+    };
+    const saved = saveMedicineTherapiesV2({ ...cur, medicines: nextList });
+    return { ok: true, config: saved };
+  }
+
+  function setMedicineMasterEnabledV2(nextEnabled, options = {}) {
+    const cur = getMedicineTherapiesV2();
+    const enabled = Boolean(nextEnabled);
+    const todayKey = isValidDateKeyFormat(options.todayKey) ? options.todayKey : getDateKey(0);
+    const nowMins = Math.max(0, Math.min(1439, Math.round(
+      Number.isFinite(Number(options.nowMinutes)) ? Number(options.nowMinutes) : getCurrentLocalMinutesV2()
+    )));
+
+    if (!enabled) {
+      // Lock in any therapeutic badges already earned before disabling reminders globally
+      if (typeof evaluateAndUnlockTherapeuticBadges === 'function') {
+        evaluateAndUnlockTherapeuticBadges({ therapies: cur, todayKey, nowMinutes: nowMins });
+      }
+      const nextMedicines = cur.medicines.map(med => {
+        if (!med) return med;
+        const closedRanges = closeOpenActiveRangesV2(med.activeRanges, todayKey, nowMins);
+        return { ...med, activeRanges: closedRanges };
+      });
+      return saveMedicineTherapiesV2({ ...cur, enabled: false, medicines: nextMedicines });
+    }
+
+    // Re-enabling globally: open a fresh active range from (todayKey, nowMins) for active medicines
+    const nextMedicines = cur.medicines.map(med => {
+      if (!med || med.status !== 'active') return med;
+      const existingRanges = Array.isArray(med.activeRanges) ? med.activeRanges.map(r => ({ ...r })) : [];
+      const hasOpen = existingRanges.some(r => r && !r.to);
+      if (!hasOpen) {
+        existingRanges.push({ from: todayKey, fromMinutes: nowMins, to: null });
+      }
+      return { ...med, activeRanges: existingRanges };
+    });
+    return saveMedicineTherapiesV2({ ...cur, enabled: true, medicines: nextMedicines });
+  }
+
+  function getMedicineDoseStatesForMedOnDayV2(data, med) {
+    const count = Math.max(1, Math.min(MAX_DOSES_PER_MED_V2, (med && Array.isArray(med.doseTimes) ? med.doseTimes.length : 1)));
+    const states = {};
+    for (let i = 0; i < count; i++) states[i] = null;
+    if (!data || typeof data !== 'object' || !med) return states;
+    const entry = data.medicine_entries_v2 && typeof data.medicine_entries_v2 === 'object'
+      ? data.medicine_entries_v2[med.id]
+      : null;
+    if (entry && entry.doses && typeof entry.doses === 'object') {
+      for (let i = 0; i < count; i++) {
+        const v = entry.doses[String(i)];
+        if (v === 'yes' || v === 'no') states[i] = v;
+      }
+    }
+    return states;
+  }
+
+  function notifyNativeManualMedicineResponseV2(dateKey, medId, doseIndex, statusOrNull) {
+    const wire = (statusOrNull === 'yes' || statusOrNull === 'no') ? statusOrNull : 'none';
+    if (hasNativeMethod('recordManualMedicineResponseV2')) {
+      try {
+        window.AndroidBridge.recordManualMedicineResponseV2(String(dateKey), String(medId), Number(doseIndex), wire);
+        return;
+      } catch (e) {}
+    }
+    if (medId === LEGACY_MED_ID_V2 && hasNativeMethod('recordManualMedicineResponse')) {
+      try {
+        window.AndroidBridge.recordManualMedicineResponse(String(dateKey), Number(doseIndex), wire);
+      } catch (e) {}
+    }
+  }
+
+  /**
+   * Records a single dose state ('yes', 'no', or null = In attesa) for [medId] on [dateKey].
+   * Strictly isolated from general daily score: never alters savedPercentage, configSnapshot,
+   * streaks, or general milestones.
+   */
+  function applyMedicineDoseResponseV2ToDay(dateKey, medId, doseIndex, nextStatus, options = {}) {
+    if (!isValidDateKeyFormat(dateKey)) return { changed: false, persisted: false, data: null };
+    const cleanMedId = sanitizeMedicineIdV2(medId, '');
+    const idx = Number(doseIndex);
+    if (!cleanMedId || !Number.isInteger(idx) || idx < 0 || idx >= MAX_DOSES_PER_MED_V2) {
+      return { changed: false, persisted: false, data: null };
+    }
+
+    const therapies = getMedicineTherapiesV2();
+    const med = therapies.medicines.find(m => m.id === cleanMedId) || null;
+    const data = getDayData(dateKey);
+    if (!data.medicine_entries_v2 || typeof data.medicine_entries_v2 !== 'object' || Array.isArray(data.medicine_entries_v2)) {
+      data.medicine_entries_v2 = {};
+    }
+
+    const existingEntry = data.medicine_entries_v2[cleanMedId] && typeof data.medicine_entries_v2[cleanMedId] === 'object'
+      ? data.medicine_entries_v2[cleanMedId]
+      : { doses: {}, doseTimes: med ? med.doseTimes.slice() : [], medName: med ? med.name : 'Medicinale' };
+
+    const dosesObj = (existingEntry.doses && typeof existingEntry.doses === 'object') ? { ...existingEntry.doses } : {};
+    const snapTimes = (med && Array.isArray(med.doseTimes) && med.doseTimes.length > 0 && dateKey === getDateKey(0))
+      ? med.doseTimes.slice()
+      : (Array.isArray(existingEntry.doseTimes) && existingEntry.doseTimes.length > 0
+        ? existingEntry.doseTimes.slice()
+        : (med ? med.doseTimes.slice() : ['08:30']));
+
+    const normalizedNext = (nextStatus === 'yes' || nextStatus === 'no') ? nextStatus : null;
+    const prevStatus = (dosesObj[String(idx)] === 'yes' || dosesObj[String(idx)] === 'no') ? dosesObj[String(idx)] : null;
+    const changed = prevStatus !== normalizedNext;
+
+    if (normalizedNext === null) {
+      delete dosesObj[String(idx)];
+    } else {
+      dosesObj[String(idx)] = normalizedNext;
+    }
+
+    const existingArchived = sanitizeArchivedDosesV2(existingEntry.archivedDoses);
+    const nextMedEntry = {
+      doses: dosesObj,
+      doseTimes: snapTimes,
+      medName: med ? med.name : (existingEntry.medName || 'Medicinale')
+    };
+    if (existingArchived.length > 0) {
+      nextMedEntry.archivedDoses = existingArchived;
+    }
+    data.medicine_entries_v2[cleanMedId] = nextMedEntry;
+
+    // Persist day record strictly preserving existing configSnapshot & savedPercentage (general score invariant!)
+    const toSave = { ...data };
+    if (!normalizeConfigSnapshot(toSave.configSnapshot)) {
+      toSave.configSnapshot = buildCurrentConfigSnapshot();
+      toSave.savedPercentage = computePercentageWithConfig(toSave, toSave.configSnapshot);
+    }
+    const persisted = safeWriteStorageJSON('day_v3_' + dateKey, toSave);
+    if (persisted) {
+      const dates = safeReadStorageJSON('all_dates_v3', [], Array.isArray).filter(isValidDateKeyFormat);
+      if (!dates.includes(dateKey)) {
+        dates.push(dateKey);
+        dates.sort();
+        safeWriteStorageJSON('all_dates_v3', dates);
+      }
+    }
+
+    if (!options.fromNativeSync) {
+      notifyNativeManualMedicineResponseV2(dateKey, cleanMedId, idx, normalizedNext);
+    }
+
+    if (persisted && normalizedNext === 'yes' && typeof evaluateAndUnlockTherapeuticBadges === 'function') {
+      evaluateAndUnlockTherapeuticBadges({
+        todayKey: isValidDateKeyFormat(options.evalTodayKey) ? options.evalTodayKey : getDateKey(0),
+        nowMinutes: Number.isFinite(Number(options.evalNowMinutes)) ? Number(options.evalNowMinutes) : undefined
+      });
+    }
+
+    return { changed, persisted, data: toSave };
+  }
+
+  /**
+   * Computes Therapeutic Adherence statistics completely separate from the general daily score.
+   * Rules:
+   * - Unscheduled weekdays are strictly excluded (0 numerator, 0 denominator).
+   * - Days after deactivation (paused/deleted) and doses outside active intervals (before fromMinutes / after toMinutes) are excluded.
+   * - Future doses today (scheduledTime > now, even if pre-marked 'yes') do NOT enter numerator/denominator until their scheduled time.
+   * - Taken ('yes' with scheduledTime <= now) enters numerator & denominator.
+   * - Missed ('no') enters denominator.
+   * - Due pending ('none' with scheduledTime <= now) stays distinguishable as 'pending' (NEVER converted to 'no')
+   *   and enters the due denominator once scheduled time is reached.
+   * - Archived doses from mid-day plan edits remain consultable in history without counting in current adherence.
+   */
+  function computeTherapeuticAdherenceStats(options = {}) {
+    const therapies = options.therapies || getMedicineTherapiesV2();
+    const range = ['today', '7d', '30d'].includes(options.range) ? options.range : '7d';
+    const todayKey = options.todayKey || getDateKey(0);
+    const nowMinutes = Number.isFinite(Number(options.nowMinutes)) ? Number(options.nowMinutes) : getCurrentLocalMinutesV2();
+    const daysCount = range === 'today' ? 1 : (range === '30d' ? 30 : 7);
+
+    const todayDate = parseDateKeyLocal(todayKey);
+    const dateKeys = [];
+    for (let offset = daysCount - 1; offset >= 0; offset--) {
+      const d = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - offset);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      dateKeys.push(`${yyyy}-${mm}-${dd}`);
+    }
+
+    const dayCache = {};
+    dateKeys.forEach(dk => {
+      dayCache[dk] = safeReadStorageJSON('day_v3_' + dk, null, o => o && typeof o === 'object' && !Array.isArray(o));
+    });
+
+    const overall = {
+      taken: 0,
+      missed: 0,
+      pending: 0,
+      upcoming: 0,
+      eligible: 0,
+      percentage: null
+    };
+    const byMedicine = [];
+    const history = [];
+
+    therapies.medicines.forEach(med => {
+      const stats = {
+        medId: med.id,
+        name: med.name,
+        status: med.status,
+        prescribedConfirmed: Boolean(med.prescribedConfirmed),
+        weekdays: med.weekdays.slice(),
+        doseTimes: med.doseTimes.slice(),
+        taken: 0,
+        missed: 0,
+        pending: 0,
+        upcoming: 0,
+        eligible: 0,
+        scheduledDays: 0,
+        percentage: null
+      };
+      let hasAnyHistoryForMed = false;
+
+      dateKeys.forEach(dk => {
+        const dayObj = dayCache[dk];
+        const entry = (dayObj && dayObj.medicine_entries_v2 && typeof dayObj.medicine_entries_v2 === 'object')
+          ? dayObj.medicine_entries_v2[med.id]
+          : null;
+        const hasRecordedEntry = Boolean(
+          entry && entry.doses && typeof entry.doses === 'object' && Object.keys(entry.doses).length > 0
+        );
+        const archivedItems = entry
+          ? sanitizeArchivedDosesV2(entry.archivedDoses).map(a => ({
+            timeHHMM: a.timeHHMM,
+            status: a.status,
+            displayState: a.status === 'yes' ? 'taken' : 'missed',
+            archived: true
+          }))
+          : [];
+        const rangesForDate = getMedicineActiveRangesForDateV2(dk, med);
+        const isTodayActive = dk === todayKey && med.status === 'active' && rangesForDate.length > 0;
+
+        let doseTimesForDay = null;
+        if (isTodayActive && isMedicineScheduledWeekdayOnDateV2(dk, med)) {
+          doseTimesForDay = med.doseTimes;
+        } else if (hasRecordedEntry) {
+          doseTimesForDay = (Array.isArray(entry.doseTimes) && entry.doseTimes.length > 0)
+            ? entry.doseTimes
+            : med.doseTimes;
+        } else if (rangesForDate.length > 0 && isMedicineScheduledWeekdayOnDateV2(dk, med)) {
+          doseTimesForDay = med.doseTimes;
+        }
+
+        const doseItems = [];
+        if (doseTimesForDay && doseTimesForDay.length > 0) {
+          doseTimesForDay.forEach((timeStr, idx) => {
+            const rawVal = entry && entry.doses ? entry.doses[String(idx)] : null;
+            const status = (rawVal === 'yes' || rawVal === 'no') ? rawVal : 'none';
+            const doseMins = parseTimeToMinutesV2(timeStr);
+            const inActiveRange = rangesForDate.length > 0 && isDoseWithinActiveRangesOnDateV2(dk, doseMins, rangesForDate);
+
+            // Never count doses outside active interval (before fromMinutes / after toMinutes):
+            // - if rangesForDate exists, enforce active window strictly (preserve legacy recorded days with rangesForDate.length === 0)
+            if (rangesForDate.length > 0 && !inActiveRange) {
+              return;
+            }
+            if (rangesForDate.length === 0 && status === 'none') {
+              return;
+            }
+
+            const isFuture = (dk > todayKey) || (dk === todayKey && doseMins > nowMinutes);
+
+            let displayState = 'pending';
+            if (status === 'no') {
+              stats.missed++;
+              stats.eligible++;
+              displayState = 'missed';
+            } else if (isFuture) {
+              // Future dose (even if pre-marked 'yes') does NOT enter numerator/denominator until scheduled time
+              stats.upcoming++;
+              displayState = 'upcoming';
+            } else if (status === 'yes') {
+              stats.taken++;
+              stats.eligible++;
+              displayState = 'taken';
+            } else {
+              stats.pending++;
+              stats.eligible++;
+              displayState = 'pending';
+            }
+
+            doseItems.push({
+              doseIndex: idx,
+              timeHHMM: timeStr,
+              status,
+              displayState,
+              preRecorded: Boolean(isFuture && status === 'yes')
+            });
+          });
+        }
+
+        if (doseItems.length === 0 && archivedItems.length === 0) return;
+        if (doseItems.length > 0) stats.scheduledDays++;
+        hasAnyHistoryForMed = true;
+
+        history.push({
+          dateKey: dk,
+          medId: med.id,
+          medName: (entry && entry.medName) ? entry.medName : med.name,
+          medStatus: med.status,
+          doses: doseItems,
+          archivedDoses: archivedItems
+        });
+      });
+
+      stats.percentage = stats.eligible > 0 ? Math.round((stats.taken / stats.eligible) * 100) : null;
+
+      // Include active, paused, or deleted medicines that have historical entries in the selected range
+      if (med.status !== 'deleted' || stats.scheduledDays > 0 || hasAnyHistoryForMed) {
+        byMedicine.push(stats);
+      }
+
+      overall.taken += stats.taken;
+      overall.missed += stats.missed;
+      overall.pending += stats.pending;
+      overall.upcoming += stats.upcoming;
+      overall.eligible += stats.eligible;
+    });
+
+    overall.percentage = overall.eligible > 0 ? Math.round((overall.taken / overall.eligible) * 100) : null;
+    history.sort((a, b) => {
+      if (a.dateKey !== b.dateKey) return b.dateKey.localeCompare(a.dateKey);
+      return a.medName.localeCompare(b.medName);
+    });
+
+    return { range, todayKey, overall, byMedicine, history };
+  }
+
+  /**
+   * Evaluates therapeutic consistency UNIFIED BY CALENDAR DATE across all active therapies
+   * explicitly declared as prescribed (`prescribedConfirmed === true`).
+   *
+   * Strict clinical & anti-gaming rules:
+   * - Non-prescribed or unconfirmed medicines are completely excluded (0 credit).
+   * - For each calendar date, ALL active prescribed therapies scheduled on that date are evaluated together.
+   * - A date counts as COMPLETED only when EVERY planned dose across EVERY active prescribed therapy
+   *   on that date has reached its scheduled time and is recorded as 'yes'.
+   * - A single 'no' or overdue 'pending' dose on ANY active prescribed therapy marks the date INCOMPLETE
+   *   and breaks the consecutive streak.
+   * - Any future dose (even if pre-marked 'yes' early) keeps the date IN PROGRESS (neither completed
+   *   nor broken), preventing premature unlocking of 7/30/60-day badges.
+   * - Dates with zero planned doses across all active prescribed therapies are NEUTRAL (neither count
+   *   nor break sequences).
+   * - Activation (`fromMinutes`) and deactivation (`toMinutes`) times are respected strictly:
+   *   a dose outside the therapy's active interval NEVER enters badge calculation (even the next day).
+   * - On `todayKey`, live `med.doseTimes` is always used for active medicines (never a stale snapshot).
+   * - No arbitrary 400-day cap: scans from the earliest valid prescribed therapy date through `todayKey`.
+   */
+  function evaluateTherapeuticConsistencyProgress(options = {}) {
+    const therapies = options.therapies || getMedicineTherapiesV2();
+    const todayKey = options.todayKey || getDateKey(0);
+    const nowMinutes = Number.isFinite(Number(options.nowMinutes)) ? Number(options.nowMinutes) : getCurrentLocalMinutesV2();
+    const prescribedMeds = therapies.medicines.filter(m => m && m.prescribedConfirmed === true);
+
+    if (prescribedMeds.length === 0) {
+      return { bestStreak: 0, currentStreak: 0, totalCompletedDays: 0, byDate: {}, byMedicine: {} };
+    }
+
+    const allStoredDates = safeReadStorageJSON('all_dates_v3', [], Array.isArray).filter(isValidDateKeyFormat);
+    const dayCache = {};
+    allStoredDates.forEach(dk => {
+      dayCache[dk] = safeReadStorageJSON('day_v3_' + dk, null, o => o && typeof o === 'object' && !Array.isArray(o));
+    });
+    if (!dayCache[todayKey]) {
+      dayCache[todayKey] = safeReadStorageJSON('day_v3_' + todayKey, null, o => o && typeof o === 'object' && !Array.isArray(o));
+    }
+
+    // Determine earliest valid start date across all prescribed medicines without any 400-day cap
+    const minSanityKey = '2000-01-01';
+    let earliestStartKey = todayKey;
+    prescribedMeds.forEach(med => {
+      if (Array.isArray(med.activeRanges) && med.activeRanges.length > 0) {
+        med.activeRanges.forEach(r => {
+          if (r && isValidDateKeyFormat(r.from) && r.from >= minSanityKey && r.from < earliestStartKey) {
+            earliestStartKey = r.from;
+          }
+        });
+      } else if (isValidDateKeyFormat(med.createdAt) && med.createdAt >= minSanityKey && med.createdAt < earliestStartKey) {
+        earliestStartKey = med.createdAt;
+      }
+    });
+    if (earliestStartKey > todayKey) earliestStartKey = todayKey;
+
+    const todayDate = parseDateKeyLocal(todayKey);
+    const startDt = parseDateKeyLocal(earliestStartKey);
+    const formatLocalKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    let currentStreak = 0;
+    let bestStreak = 0;
+    let totalCompletedDays = 0;
+    const byDate = {};
+    const byMedicine = {};
+    prescribedMeds.forEach(m => {
+      byMedicine[m.id] = { scheduledDays: 0, completedDays: 0 };
+    });
+
+    for (let dt = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+         dt <= todayDate;
+         dt.setDate(dt.getDate() + 1)) {
+      const dk = formatLocalKey(dt);
+      const dayObj = dayCache[dk] || null;
+
+      let dayPlannedCount = 0;
+      let dayTakenCount = 0;
+      let dayMissedCount = 0;
+      let dayPendingCount = 0;
+      let dayFutureCount = 0;
+
+      prescribedMeds.forEach(med => {
+        const rangesForDate = getMedicineActiveRangesForDateV2(dk, med);
+        if (rangesForDate.length === 0) return;
+        if (!isMedicineScheduledWeekdayOnDateV2(dk, med)) return;
+
+        const entry = (dayObj && dayObj.medicine_entries_v2 && typeof dayObj.medicine_entries_v2 === 'object')
+          ? dayObj.medicine_entries_v2[med.id]
+          : null;
+
+        // On todayKey for an active medicine, ALWAYS use the current valid plan (never a stale entry.doseTimes)
+        const rawTimes = (dk === todayKey && med.status === 'active')
+          ? med.doseTimes
+          : ((entry && Array.isArray(entry.doseTimes) && entry.doseTimes.length > 0)
+            ? entry.doseTimes
+            : med.doseTimes);
+
+        let medPlanned = 0;
+        let medTaken = 0;
+        let medFailed = 0;
+        let medFuture = 0;
+
+        rawTimes.forEach((timeStr, idx) => {
+          const val = entry && entry.doses ? entry.doses[String(idx)] : null;
+          const doseMins = parseTimeToMinutesV2(timeStr);
+          const isFuture = (dk > todayKey) || (dk === todayKey && doseMins > nowMinutes);
+          const inActiveRange = isDoseWithinActiveRangesOnDateV2(dk, doseMins, rangesForDate);
+
+          // Strict active-interval rule: doses scheduled before activation (fromMinutes) or after
+          // suspension/deactivation (toMinutes) NEVER enter badge evaluation — even if pre-marked 'yes'
+          // before pausing and inspected on a subsequent day.
+          if (!inActiveRange) {
+            return;
+          }
+
+          medPlanned++;
+          dayPlannedCount++;
+
+          if (val === 'no') {
+            dayMissedCount++;
+            medFailed++;
+          } else if (isFuture) {
+            // Future doses CANNOT be counted early as taken for badges (even if pre-marked 'yes')
+            dayFutureCount++;
+            medFuture++;
+          } else if (val === 'yes') {
+            dayTakenCount++;
+            medTaken++;
+          } else {
+            dayPendingCount++;
+            medFailed++;
+          }
+        });
+
+        if (medPlanned > 0) {
+          byMedicine[med.id].scheduledDays++;
+          if (medFailed === 0 && medFuture === 0 && medTaken === medPlanned) {
+            byMedicine[med.id].completedDays++;
+          }
+        }
+      });
+
+      if (dayPlannedCount === 0) {
+        // Neutral day: no prescribed active therapy had scheduled doses on this date
+        byDate[dk] = 'neutral';
+        continue;
+      }
+
+      if (dayMissedCount > 0 || dayPendingCount > 0) {
+        // Incomplete day: at least one missed or overdue pending dose across active prescribed therapies
+        currentStreak = 0;
+        byDate[dk] = 'incomplete';
+      } else if (dayFutureCount > 0) {
+        // In-progress day: at least one dose has not yet reached its scheduled time (no credit, does not break streak)
+        byDate[dk] = 'in_progress';
+      } else if (dayTakenCount === dayPlannedCount) {
+        // Completed day: ALL planned due doses across ALL active prescribed therapies are taken
+        currentStreak++;
+        if (currentStreak > bestStreak) bestStreak = currentStreak;
+        totalCompletedDays++;
+        byDate[dk] = 'completed';
+      }
+    }
+
+    return {
+      bestStreak,
+      currentStreak,
+      totalCompletedDays,
+      byDate,
+      byMedicine
+    };
+  }
+
+  /**
+   * Evaluates therapeutic consistency and monotonically persists newly earned therapeutic badges
+   * directly inside the existing `unlocked_trophies_v1` store.
+   * Previously earned badges are NEVER deleted or revoked when medicines are paused or removed.
+   */
+  function evaluateAndUnlockTherapeuticBadges(options = {}) {
+    const todayKey = options.todayKey || getDateKey(0);
+    const progress = evaluateTherapeuticConsistencyProgress(options);
+    const unlocked = getUnlockedTrophies();
+    const newlyUnlocked = [];
+
+    THERAPY_TROPHY_DEFINITIONS.forEach(b => {
+      if (unlocked[b.id]) return; // Already permanently earned
+      const value = b.metric === 'total' ? progress.totalCompletedDays : progress.bestStreak;
+      if (value >= b.requiredDays) {
+        unlocked[b.id] = { unlockedAt: todayKey };
+        newlyUnlocked.push(b);
+      }
+    });
+
+    if (newlyUnlocked.length > 0) {
+      saveUnlockedTrophies(unlocked);
+    }
+
+    return {
+      ...progress,
+      unlocked,
+      newlyUnlocked
+    };
+  }
 
   // Questo contatore è cumulativo: non si azzera dopo una giornata difficile.
   // Viene mantenuto il vecchio nome della funzione per compatibilità con le capsule video.
@@ -6875,16 +9520,58 @@
   }
 
   function syncNativeMedicineReminders() {
+    const therapies = getMedicineTherapiesV2();
+    const todayKey = getDateKey(0);
+    const todayData = getDayData(todayKey);
+
+    if (hasNativeMethod('syncMedicineTherapiesV2')) {
+      try {
+        const statesByMed = {};
+        const debugParts = [];
+        therapies.medicines.forEach(med => {
+          if (med.status !== 'active') return;
+          const stMap = getMedicineDoseStatesForMedOnDayV2(todayData, med);
+          const cleanMedStates = {};
+          const doseDbg = [];
+          for (let i = 0; i < med.doseTimes.length; i++) {
+            const st = stMap[i] || 'none';
+            cleanMedStates[String(i)] = st;
+            doseDbg.push(`${i}=${st === 'none' ? 'unanswered' : 'answered'}`);
+          }
+          statesByMed[med.id] = cleanMedStates;
+          debugParts.push(`${med.id}[s=${med.slotIndex}]:{${doseDbg.join(',')}}`);
+        });
+        const todayStatesPayload = {
+          dateKey: todayKey,
+          statesByMed
+        };
+        if (isNativeDebugBuild() && hasNativeMethod('logMedicineDebugEvent')) {
+          window.AndroidBridge.logMedicineDebugEvent(
+            `JS_V2_SYNC_SEND enabled=${therapies.enabled} active=${getActiveMedicinesV2(therapies).length} today=${todayKey} states=[${debugParts.join(';')}]`
+          );
+        }
+        window.AndroidBridge.syncMedicineTherapiesV2(
+          JSON.stringify(therapies),
+          JSON.stringify(todayStatesPayload)
+        );
+        return;
+      } catch (e) {
+        const safeErrName = (e && typeof e.name === 'string' && e.name) ? e.name : 'Error';
+        if (isNativeDebugBuild() && hasNativeMethod('logMedicineDebugEvent')) {
+          try { window.AndroidBridge.logMedicineDebugEvent(`JS_V2_SYNC_ERROR type=${safeErrName}`); } catch (_) {}
+        }
+        return;
+      }
+    }
+
     if (!hasNativeMethod('syncMedicineSchedule')) {
       if (isNativeDebugBuild() && typeof console !== 'undefined' && console.warn) {
-        console.warn('[UPAV_MED_DEBUG] JS syncMedicineSchedule bridge unavailable');
+        console.warn('[UPAV_MED_DEBUG] JS medicine bridge unavailable');
       }
       return;
     }
     try {
       const sched = getMedicineSchedule();
-      const todayKey = getDateKey(0);
-      const todayData = getDayData(todayKey);
       const doses = sched.mode === 'multidose' ? sched.dosesPerDay : 1;
       const statesMap = getMedicineDoseStatesForDay(todayData, doses);
       const cleanStates = {};
@@ -6961,6 +9648,7 @@
   }
 
   window.syncNativeMedicineConfirmations = async function() {
+    ensureMedicineTherapiesV2Migrated();
     if (!hasNativeMethod('getPendingMedicineConfirmations')) return 0;
     let appliedCount = 0;
     try {
@@ -6976,15 +9664,20 @@
         const dk = String(rec.dateKey || '');
         const idx = Number(rec.doseIndex);
         const status = (rec.status === 'yes' || rec.status === 'no') ? rec.status : null;
-        if (!isValidDateKeyFormat(dk) || !Number.isInteger(idx) || idx < 0 || !status) return;
+        const medId = (typeof rec.medId === 'string' && rec.medId.trim())
+          ? sanitizeMedicineIdV2(rec.medId, LEGACY_MED_ID_V2)
+          : LEGACY_MED_ID_V2;
+        if (!isValidDateKeyFormat(dk) || !Number.isInteger(idx) || idx < 0 || idx >= MAX_DOSES_PER_MED_V2 || !status) return;
 
-        const res = applyMedicineDoseResponseToDay(dk, idx, status, { fromNativeSync: true });
+        const res = applyMedicineDoseResponseV2ToDay(dk, medId, idx, status, { fromNativeSync: true });
         if (res.changed) {
           anyDataChanged = true;
           appliedCount++;
         }
-        applyProgressMilestonesIdempotentForDate(dk, res.data);
-        if (rec.id) ackIds.push(String(rec.id));
+        // Acknowledge ONLY after localStorage write succeeded!
+        if (res.persisted && rec.id) {
+          ackIds.push(String(rec.id));
+        }
       });
 
       if (ackIds.length > 0 && hasNativeMethod('acknowledgeMedicineConfirmations')) {
@@ -7004,6 +9697,15 @@
       ...cur,
       ringtoneUri: String(uriStr || ''),
       ringtoneTitle: String(titleStr || '')
+    });
+    const curV2 = getMedicineTherapiesV2();
+    saveMedicineTherapiesV2({
+      ...curV2,
+      audio: {
+        ...curV2.audio,
+        ringtoneUri: String(uriStr || ''),
+        ringtoneTitle: String(titleStr || '')
+      }
     });
     renderMedicineScheduleSettings();
     const en = getLang() === 'en';
@@ -9229,6 +11931,7 @@
         customGoals: getCustomGoalsList(),
         trackMedicine: isTrackMedicineEnabled(),
         medicineSchedule: getMedicineSchedule(),
+        medicineTherapiesV2: getMedicineTherapiesV2(),
         moodReminderTimes: getMoodReminderTimes(),
         trackAlcol: isTrackAlcolEnabled(),
         trackSostanze: isTrackSostanzeEnabled(),
@@ -9393,6 +12096,35 @@
       });
       if (Object.keys(cleanStates).length) base.medicine_dose_states = cleanStates;
     }
+    if (rawDay.medicine_entries_v2 && typeof rawDay.medicine_entries_v2 === 'object' && !Array.isArray(rawDay.medicine_entries_v2)) {
+      const cleanEntriesV2 = {};
+      Object.entries(rawDay.medicine_entries_v2).forEach(([rawMedId, rawEntry]) => {
+        if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) return;
+        const cleanMedId = sanitizeMedicineIdV2(rawMedId, '');
+        if (!cleanMedId) return;
+        const cleanDoses = {};
+        if (rawEntry.doses && typeof rawEntry.doses === 'object' && !Array.isArray(rawEntry.doses)) {
+          Object.entries(rawEntry.doses).forEach(([dk, dv]) => {
+            if (/^[0-5]$/.test(dk) && (dv === 'yes' || dv === 'no')) {
+              cleanDoses[dk] = dv;
+            }
+          });
+        }
+        const cleanTimes = sanitizeDoseTimesV2(rawEntry.doseTimes, []);
+        const cleanName = sanitizeMedicineNameV2(rawEntry.medName, '');
+        const cleanArchived = sanitizeArchivedDosesV2(rawEntry.archivedDoses);
+        if (Object.keys(cleanDoses).length || cleanTimes.length || cleanArchived.length) {
+          const itemObj = {
+            doses: cleanDoses,
+            doseTimes: cleanTimes,
+            medName: cleanName || 'Medicinale'
+          };
+          if (cleanArchived.length) itemObj.archivedDoses = cleanArchived;
+          cleanEntriesV2[cleanMedId] = itemObj;
+        }
+      });
+      if (Object.keys(cleanEntriesV2).length) base.medicine_entries_v2 = cleanEntriesV2;
+    }
     base.colazione = sanitizeChoiceValue(rawDay.colazione);
     base.pranzo = sanitizeChoiceValue(rawDay.pranzo);
     base.cena = sanitizeChoiceValue(rawDay.cena);
@@ -9512,6 +12244,8 @@
     try {
       const cats = payload.categories;
       let restoredParts = 0;
+      let restoredV2TherapiesDirectly = false;
+      let shouldMigrateLegacyImportToV2 = false;
 
       if (cats.profile && typeof cats.profile === 'object' && !Array.isArray(cats.profile)) {
         const p = cats.profile;
@@ -9554,6 +12288,12 @@
         }
         if (typeof p.trackMedicine === 'boolean') safeSetStorageItem('track_medicine_v1', String(p.trackMedicine));
         if (p.medicineSchedule && typeof p.medicineSchedule === 'object') saveMedicineSchedule(p.medicineSchedule);
+        if (p.medicineTherapiesV2 && typeof p.medicineTherapiesV2 === 'object' && !Array.isArray(p.medicineTherapiesV2)) {
+          saveMedicineTherapiesV2(p.medicineTherapiesV2);
+          restoredV2TherapiesDirectly = true;
+        } else if (p.medicineSchedule && typeof p.medicineSchedule === 'object') {
+          shouldMigrateLegacyImportToV2 = true;
+        }
         if (p.moodReminderTimes && typeof p.moodReminderTimes === 'object') saveMoodReminderTimes(p.moodReminderTimes);
         if (typeof p.trackAlcol === 'boolean') safeSetStorageItem('track_alcol_v1', String(p.trackAlcol));
         if (typeof p.trackSostanze === 'boolean') safeSetStorageItem('track_sostanze_v1', String(p.trackSostanze));
@@ -9561,13 +12301,20 @@
         restoredParts++;
       }
 
+      const importedDayKeys = [];
       if (Array.isArray(cats.days)) {
         const existingDates = new Set(safeReadStorageJSON('all_dates_v3', [], Array.isArray).filter(isValidDateKeyFormat));
         let lastGoalDate = localStorage.getItem('last_success_date_v3') || '';
         cats.days.forEach(item => {
           if (item && isValidDateKeyFormat(item.date) && item.data && typeof item.data === 'object') {
+            const prevDay = safeReadStorageJSON('day_v3_' + item.date, null, o => o && typeof o === 'object' && !Array.isArray(o));
             const cleanDay = sanitizeDayRecordFromImport(item.data, item.percentage);
+            // If importing a legacy v1 day (no medicine_entries_v2) over an existing v2 day, preserve existing v2 entries!
+            if (!cleanDay.medicine_entries_v2 && prevDay && prevDay.medicine_entries_v2 && typeof prevDay.medicine_entries_v2 === 'object' && Object.keys(prevDay.medicine_entries_v2).length > 0) {
+              cleanDay.medicine_entries_v2 = { ...prevDay.medicine_entries_v2 };
+            }
             safeWriteStorageJSON('day_v3_' + item.date, cleanDay);
+            importedDayKeys.push(item.date);
             existingDates.add(item.date);
             const pct = calculateDayPercentage(cleanDay);
             const earned = Array.isArray(item.milestones)
@@ -9618,6 +12365,14 @@
           const rec = cats.trophies[th];
           if (rec && typeof rec === 'object' && !currentTrophies[th]) {
             currentTrophies[th] = {
+              unlockedAt: isValidDateKeyFormat(rec.unlockedAt) ? rec.unlockedAt : getDateKey(0)
+            };
+          }
+        });
+        THERAPY_TROPHY_DEFINITIONS.forEach(tb => {
+          const rec = cats.trophies[tb.id];
+          if (rec && typeof rec === 'object' && !currentTrophies[tb.id]) {
+            currentTrophies[tb.id] = {
               unlockedAt: isValidDateKeyFormat(rec.unlockedAt) ? rec.unlockedAt : getDateKey(0)
             };
           }
@@ -9714,6 +12469,14 @@
         return;
       }
 
+      if (shouldMigrateLegacyImportToV2 && !restoredV2TherapiesDirectly) {
+        ensureMedicineTherapiesV2Migrated({ forceFromLegacy: true });
+      } else {
+        ensureMedicineTherapiesV2Migrated();
+      }
+      if (importedDayKeys.length > 0) {
+        integrateLegacyV1DayRecordsIntoV2(importedDayKeys);
+      }
       migrateHistoricalTrophies();
       applyTheme(localStorage.getItem('selected_theme_id') || 'salvia');
       applyGenderTextsToDOM();
@@ -9738,7 +12501,10 @@
       const items = TROPHY_DEFINITIONS.map(t => {
         const rec = unlockedMap[t.threshold];
         return `<li><b>${escapeHtml(t.icon)} ${escapeHtml(t.name)} (${t.threshold}%):</b> ${rec ? 'Conquistato il ' + escapeHtml(formatDisplayDate(rec.unlockedAt)) : 'In attesa'}</li>`;
-      }).join('');
+      }).concat(THERAPY_TROPHY_DEFINITIONS.map(tb => {
+        const rec = unlockedMap[tb.id];
+        return `<li><b>${escapeHtml(tb.icon)} ${escapeHtml(tb.name)}:</b> ${rec ? 'Conquistato il ' + escapeHtml(formatDisplayDate(rec.unlockedAt)) : 'In attesa'}</li>`;
+      })).join('');
       sections.push(`<h2>🏅 La mia bacheca dei traguardi</h2><ul>${items}</ul>`);
     }
 
@@ -10791,77 +13557,334 @@
   }
 
   let medConfirmStep = 0;
+  let medSafetyModalState = null;
+
+  function renderMedicineSafetyModal() {
+    const ov = document.getElementById('med-confirm-overlay');
+    const title = document.getElementById('med-confirm-title');
+    const text = document.getElementById('med-confirm-text');
+    const warn = document.getElementById('med-confirm-warning');
+    const yesBtn = document.getElementById('med-confirm-yes');
+    const altBtn = document.getElementById('med-confirm-alt');
+    const noBtn = document.getElementById('med-confirm-no');
+    if (!ov || !title || !text || !yesBtn || !noBtn) return;
+
+    const st = medSafetyModalState;
+    if (!st) {
+      ov.classList.remove('show');
+      return;
+    }
+
+    const en = getLang() === 'en';
+    if (warn) {
+      warn.style.display = 'none';
+      warn.textContent = '';
+    }
+    if (altBtn) {
+      altBtn.style.display = 'none';
+    }
+    yesBtn.style.display = 'block';
+    noBtn.style.display = 'block';
+
+    if (st.mode === 'activate_medicine') {
+      if (st.step === 1) {
+        title.textContent = en ? '🩺 Prescription check (1/2)' : '🩺 Verifica prescrizione (1/2)';
+        text.textContent = en
+          ? 'Was this medicine prescribed to you by a doctor?'
+          : 'Questa medicina ti è stata prescritta da un medico?';
+        yesBtn.textContent = en ? 'Yes, prescribed by a doctor' : 'Sì, è prescritta da un medico';
+        yesBtn.style.background = 'var(--accent)';
+        if (altBtn) {
+          altBtn.style.display = 'block';
+          altBtn.textContent = en ? 'No, not prescribed' : 'No, non è prescritta';
+          altBtn.style.background = '#B3261E';
+        }
+        noBtn.textContent = en ? 'Cancel' : 'Annulla';
+      } else if (st.step === 2) {
+        title.textContent = en ? '🩺 Prescription check (2/2)' : '🩺 Verifica prescrizione (2/2)';
+        text.textContent = en
+          ? 'Have you verified that the name, dosage, and times entered match your prescription?'
+          : 'Hai verificato che nome, dosaggio e orari inseriti corrispondano alla prescrizione?';
+        yesBtn.textContent = en ? 'Yes, I verified everything' : 'Sì, ho verificato tutto';
+        yesBtn.style.background = 'var(--accent)';
+        if (altBtn) {
+          altBtn.style.display = 'block';
+          altBtn.textContent = en ? 'No, let me double-check' : 'No, voglio verificare prima';
+          altBtn.style.background = '#B3261E';
+        }
+        noBtn.textContent = en ? 'Cancel' : 'Annulla';
+      } else {
+        // Blocked step when user did not confirm medical prescription / verification
+        title.textContent = en ? '🩺 Verification required' : '🩺 Verifica necessaria';
+        text.textContent = st.blockedReason === 'not_prescribed'
+          ? (en
+            ? 'This therapy was not activated. Medicine reminders and adherence badges are reserved for therapies prescribed by a doctor.'
+            : 'La terapia non è stata attivata. I promemoria e i riconoscimenti sono riservati alle medicine prescritte da un medico.')
+          : (en
+            ? 'This therapy was not activated yet. Please verify name, dosage, and times against your prescription before enabling reminders.'
+            : 'La terapia non è stata ancora attivata. Controlla nome, dosaggio e orari rispetto alla prescrizione prima di attivarla.');
+        if (warn) {
+          warn.style.display = 'block';
+          warn.textContent = en
+            ? 'Please check with your doctor or pharmacist before starting or scheduling any medication.'
+            : 'Ti invitiamo a verificare con il tuo medico o il farmacista prima di iniziare o programmare questo medicinale.';
+        }
+        yesBtn.style.display = 'none';
+        noBtn.textContent = en ? 'Understood, close' : 'Ho capito, chiudi';
+      }
+    } else if (st.mode === 'deactivate_medicine') {
+      if (st.step === 1) {
+        title.textContent = en ? '🩺 Deactivation check (1/2)' : '🩺 Verifica disattivazione (1/2)';
+        text.textContent = en
+          ? 'Was stopping this medicine indicated by your doctor?'
+          : 'La sospensione di questa medicina è stata indicata dal medico?';
+        yesBtn.textContent = en ? 'Yes, indicated by my doctor' : 'Sì, indicata dal medico';
+        yesBtn.style.background = 'var(--accent)';
+        if (altBtn) {
+          altBtn.style.display = 'block';
+          altBtn.textContent = en ? 'No, not indicated by a doctor' : 'No, non indicata dal medico';
+          altBtn.style.background = '#B3261E';
+        }
+        noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
+      } else if (st.step === 2) {
+        title.textContent = en ? '🩺 Deactivation check (2/2)' : '🩺 Verifica disattivazione (2/2)';
+        text.textContent = en
+          ? 'Have you checked with your doctor or pharmacist on how to manage the interruption?'
+          : 'Hai verificato con il medico o il farmacista come gestire l\'interruzione?';
+        yesBtn.textContent = en ? 'Yes, I checked' : 'Sì, ho verificato';
+        yesBtn.style.background = 'var(--accent)';
+        if (altBtn) {
+          altBtn.style.display = 'block';
+          altBtn.textContent = en ? 'No, not yet' : 'No, non ancora';
+          altBtn.style.background = '#B3261E';
+        }
+        noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
+      } else {
+        // Non-blocking warning step when deactivation was not agreed with doctor/pharmacist
+        title.textContent = en ? '⚠️ Important medical notice' : '⚠️ Avviso importante';
+        text.textContent = en
+          ? 'Stopping a prescribed therapy without consulting a healthcare professional can carry risks. We strongly encourage you to speak with your doctor or pharmacist as soon as possible.'
+          : 'Interrompere una terapia senza il parere di un professionista sanitario può comportare rischi. Ti invitiamo a consultare il tuo medico o il farmacista al più presto.';
+        if (warn) {
+          warn.style.display = 'block';
+          warn.textContent = en
+            ? 'This app never forces you to continue a therapy. If you still want to stop reminders, you can proceed below (your history and earned badges will be preserved).'
+            : 'L\'app non obbliga nessuno a continuare una terapia: se desideri comunque interrompere i promemoria puoi procedere qui sotto. Lo storico e i badge già conquistati resteranno conservati.';
+        }
+        yesBtn.textContent = en ? 'Stop reminders anyway' : 'Disattiva comunque i promemoria';
+        yesBtn.style.background = '#B3261E';
+        noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
+      }
+    } else {
+      // Legacy master section toggle disable (2 steps)
+      const g = getUserGender();
+      const cert = g === 'm' ? 'certo' : (g === 'f' ? 'certa' : 'certo/a');
+      if (st.step === 1) {
+        title.textContent = en ? '💊 Disable medicines?' : '💊 Disattivare le medicine?';
+        text.textContent = en
+          ? 'Do you really want to turn off the medicines section?'
+          : 'Vuoi davvero disattivare la sezione medicine?';
+        yesBtn.textContent = en ? 'Continue' : 'Continua';
+        yesBtn.style.background = 'var(--accent)';
+        noBtn.textContent = en ? 'Cancel' : 'Annulla';
+      } else {
+        title.textContent = en ? '🩺 Medical check' : '🩺 Verifica importante';
+        text.textContent = en
+          ? 'Are you sure that no doctor has prescribed you medication to take regularly?'
+          : `Sei ${cert} che nessun medico ti abbia prescritto farmaci da assumere regolarmente?`;
+        yesBtn.textContent = en ? 'Yes, confirm and disable' : 'Sì, confermo e disattiva';
+        yesBtn.style.background = '#B3261E';
+        noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
+      }
+    }
+
+    ov.classList.add('show');
+  }
+
+  function startMedicineActivationSafetyFlow(config) {
+    medConfirmStep = 1;
+    medSafetyModalState = {
+      mode: 'activate_medicine',
+      step: 1,
+      medName: config?.medName || '',
+      blockedReason: '',
+      onApproved: config?.onApproved || null
+    };
+    renderMedicineSafetyModal();
+  }
+
+  function startMedicineDeactivationSafetyFlow(config) {
+    medConfirmStep = 1;
+    medSafetyModalState = {
+      mode: 'deactivate_medicine',
+      step: 1,
+      medName: config?.medName || '',
+      actionType: config?.actionType || 'pause',
+      doctorIndicated: false,
+      verifiedHandling: false,
+      onProceed: config?.onProceed || null,
+      onCancel: config?.onCancel || null
+    };
+    renderMedicineSafetyModal();
+  }
 
   function openMedicineConfirmStep(step) {
     medConfirmStep = step;
-    const en = getLang() === 'en';
-    const g = getUserGender();
-    const cert = g === 'm' ? 'certo' : (g === 'f' ? 'certa' : 'certo/a');
-    const title = document.getElementById('med-confirm-title');
-    const text = document.getElementById('med-confirm-text');
-    const yesBtn = document.getElementById('med-confirm-yes');
-    const noBtn = document.getElementById('med-confirm-no');
-
-    if (step === 1) {
-      title.textContent = en ? '💊 Disable medicines?' : '💊 Disattivare le medicine?';
-      text.textContent = en
-        ? 'Do you really want to turn off the medicines section?'
-        : 'Vuoi davvero disattivare la sezione medicine?';
-      yesBtn.textContent = en ? 'Continue' : 'Continua';
-      yesBtn.style.background = 'var(--accent)';
-      noBtn.textContent = en ? 'Cancel' : 'Annulla';
-    } else {
-      title.textContent = en ? '🩺 Medical check' : '🩺 Verifica importante';
-      text.textContent = en
-        ? 'Are you sure that no doctor has prescribed you medication to take regularly?'
-        : `Sei ${cert} che nessun medico ti abbia prescritto farmaci da assumere regolarmente?`;
-      yesBtn.textContent = en ? 'Yes, confirm and disable' : 'Sì, confermo e disattiva';
-      yesBtn.style.background = '#B3261E';
-      noBtn.textContent = en ? 'Cancel, keep active' : 'Annulla, mantieni attiva';
-    }
-    document.getElementById('med-confirm-overlay').classList.add('show');
+    medSafetyModalState = {
+      mode: 'master_disable',
+      step
+    };
+    renderMedicineSafetyModal();
   }
 
   async function advanceMedicineConfirm() {
-    if (medConfirmStep === 1) {
+    const st = medSafetyModalState;
+    if (!st) {
+      cancelMedicineConfirm();
+      return;
+    }
+
+    if (st.mode === 'activate_medicine') {
+      if (st.step === 1) {
+        st.step = 2;
+        medConfirmStep = 2;
+        renderMedicineSafetyModal();
+        return;
+      }
+      if (st.step === 2) {
+        const cb = st.onApproved;
+        medSafetyModalState = null;
+        medConfirmStep = 0;
+        document.getElementById('med-confirm-overlay')?.classList.remove('show');
+        if (typeof cb === 'function') {
+          await cb();
+        }
+        return;
+      }
+      cancelMedicineConfirm();
+      return;
+    }
+
+    if (st.mode === 'deactivate_medicine') {
+      if (st.step === 1) {
+        st.doctorIndicated = true;
+        st.step = 2;
+        medConfirmStep = 2;
+        renderMedicineSafetyModal();
+        return;
+      }
+      if (st.step === 2) {
+        st.verifiedHandling = true;
+        if (st.doctorIndicated && st.verifiedHandling) {
+          const cb = st.onProceed;
+          medSafetyModalState = null;
+          medConfirmStep = 0;
+          document.getElementById('med-confirm-overlay')?.classList.remove('show');
+          if (typeof cb === 'function') await cb();
+          return;
+        }
+        // Doctor did not indicate suspension -> show clear non-blocking warning
+        st.step = 3;
+        medConfirmStep = 3;
+        renderMedicineSafetyModal();
+        return;
+      }
+      if (st.step === 3) {
+        // User chose to stop reminders anyway after reading medical warning (never blocked!)
+        const cb = st.onProceed;
+        medSafetyModalState = null;
+        medConfirmStep = 0;
+        document.getElementById('med-confirm-overlay')?.classList.remove('show');
+        if (typeof cb === 'function') await cb();
+        return;
+      }
+      return;
+    }
+
+    // Legacy master_disable mode
+    if (st.step === 1) {
       openMedicineConfirmStep(2);
       return;
     }
+    medSafetyModalState = null;
     medConfirmStep = 0;
-    document.getElementById('med-confirm-overlay').classList.remove('show');
-    freezeHistoricalDayConfigs(false);
-    safeSetStorageItem('track_medicine_v1', 'false');
-    const today = getDateKey(0);
-    const todayData = getDayData(today);
-    todayData.configSnapshot = buildCurrentConfigSnapshot();
-    todayData.savedPercentage = computePercentageWithConfig(todayData, todayData.configSnapshot);
-    saveDayData(today, todayData, true);
+    document.getElementById('med-confirm-overlay')?.classList.remove('show');
+    setMedicineMasterEnabledV2(false);
     renderMedicineScheduleSettings();
     syncNativeMedicineReminders();
     await renderHome();
-    showToast(getLang() === 'en' ? 'Medicines hidden (not counted)' : 'Medicine nascoste (non influiscono sulle percentuali)');
+    showToast(getLang() === 'en' ? 'Therapies section hidden' : 'Sezione terapie nascosta');
+  }
+
+  function handleMedicineConfirmAlt() {
+    const st = medSafetyModalState;
+    if (!st) return;
+
+    if (st.mode === 'activate_medicine') {
+      st.blockedReason = st.step === 1 ? 'not_prescribed' : 'not_verified';
+      st.step = 3;
+      medConfirmStep = 3;
+      renderMedicineSafetyModal();
+      return;
+    }
+
+    if (st.mode === 'deactivate_medicine') {
+      if (st.step === 1) {
+        st.doctorIndicated = false;
+        st.step = 2;
+        medConfirmStep = 2;
+        renderMedicineSafetyModal();
+        return;
+      }
+      if (st.step === 2) {
+        st.verifiedHandling = false;
+        st.step = 3;
+        medConfirmStep = 3;
+        renderMedicineSafetyModal();
+        return;
+      }
+    }
   }
 
   function cancelMedicineConfirm() {
+    const st = medSafetyModalState;
+    medSafetyModalState = null;
     medConfirmStep = 0;
-    document.getElementById('med-confirm-overlay').classList.remove('show');
-    const chk = document.getElementById('toggle-track-medicine');
-    if (chk) chk.checked = true;
+    document.getElementById('med-confirm-overlay')?.classList.remove('show');
+    if (st && st.mode === 'master_disable') {
+      const chk = document.getElementById('toggle-track-medicine');
+      if (chk) chk.checked = true;
+    } else if (st && typeof st.onCancel === 'function') {
+      st.onCancel();
+    }
   }
 
   async function onToggleMedicine(chk) {
     if (chk.checked) {
-      freezeHistoricalDayConfigs(false);
-      safeSetStorageItem('track_medicine_v1', 'true');
-      const today = getDateKey(0);
-      const todayData = getDayData(today);
-      todayData.configSnapshot = buildCurrentConfigSnapshot();
-      todayData.savedPercentage = computePercentageWithConfig(todayData, todayData.configSnapshot);
-      saveDayData(today, todayData, true);
+      setMedicineMasterEnabledV2(true);
       renderMedicineScheduleSettings();
       syncNativeMedicineReminders();
       await renderHome();
-      showToast(getLang() === 'en' ? 'Medicines: shown and counted' : 'Medicine: attivate nel calcolo obiettivi');
+      showToast(getLang() === 'en' ? 'Therapies section enabled (separate from daily score)' : 'Gestione terapie attivata (separata dal punteggio giornaliero)');
+      return;
+    }
+    const cur = getMedicineTherapiesV2();
+    if (getActiveMedicinesV2(cur).length > 0) {
+      startMedicineDeactivationSafetyFlow({
+        medName: '',
+        actionType: 'master_disable',
+        onCancel: () => {
+          const el = document.getElementById('toggle-track-medicine');
+          if (el) el.checked = true;
+        },
+        onProceed: async () => {
+          setMedicineMasterEnabledV2(false);
+          renderMedicineScheduleSettings();
+          syncNativeMedicineReminders();
+          await renderHome();
+          showToast(getLang() === 'en' ? 'Therapies section hidden (history & badges preserved)' : 'Sezione terapie nascosta (storico e badge conservati)');
+        }
+      });
       return;
     }
     openMedicineConfirmStep(1);
@@ -11421,6 +14444,7 @@
     return 'exit';
   };
 
+  ensureMedicineTherapiesV2Migrated();
   syncNativeMorningPhrasesMeta();
   syncNativeAlarmIfEnabled();
   syncNativeMoodNotifications();

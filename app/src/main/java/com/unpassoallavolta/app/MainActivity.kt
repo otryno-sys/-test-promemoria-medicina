@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var pageLoaded = false
     private var pendingOpenMorningAlarm = false
     private var pendingOpenMedicineTab = false
+    private var lastKnownExactAlarmsGranted: Boolean? = null
 
     private var billingClient: BillingClient? = null
     private var isBillingConnected = false
@@ -274,6 +275,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     override fun onResume() {
         super.onResume()
+        val exactNow = isExactAlarmPermissionGranted()
+        if (lastKnownExactAlarmsGranted == false && exactNow) {
+            MedDebugLog.d(this, "ON_RESUME_EXACT_PERM_GAINED rescheduling")
+            MedicineReminderManager.rescheduleAllFuture(this)
+        }
+        lastKnownExactAlarmsGranted = exactNow
+
         if (isBillingConnected) {
             queryExistingPurchasesAndConsume()
         } else {
@@ -287,6 +295,15 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             pushMedicinePermissionStatusToJs()
             pushAlarmPermissionStatusToJs()
             pushSystemNightModeToJs()
+        }
+    }
+
+    private fun isExactAlarmPermissionGranted(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.canScheduleExactAlarms()
+        } else {
+            true
         }
     }
 
@@ -816,6 +833,29 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
 
         @JavascriptInterface
+        fun syncMedicineTherapiesV2(therapiesJson: String, todayStatesJson: String) {
+            MedDebugLog.d(
+                this@MainActivity,
+                "BRIDGE_RX syncMedicineTherapiesV2 therapiesLen=${therapiesJson.length} statesLen=${todayStatesJson.length}"
+            )
+            runOnUiThread {
+                try {
+                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncTherapiesAndRescheduleV2 start")
+                    MedicineReminderManager.syncTherapiesAndRescheduleV2(
+                        this@MainActivity,
+                        therapiesJson,
+                        todayStatesJson
+                    )
+                    pushMedicinePermissionStatusToJs()
+                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncTherapiesAndRescheduleV2 done")
+                } catch (t: Throwable) {
+                    MedDebugLog.e(this@MainActivity, "BRIDGE_UI_ERROR syncMedicineTherapiesV2", t)
+                    throw t
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun isDebugBuild(): Boolean {
             return MedDebugLog.isDebugBuild(this@MainActivity)
         }
@@ -866,9 +906,22 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
 
         @JavascriptInterface
+        fun recordManualMedicineResponseV2(dateKey: String, medId: String, doseIndex: Int, status: String) {
+            runOnUiThread {
+                MedicineReminderManager.handleManualResponseFromAppV2(
+                    this@MainActivity,
+                    dateKey,
+                    medId,
+                    doseIndex,
+                    status
+                )
+            }
+        }
+
+        @JavascriptInterface
         fun getPendingMedicineConfirmations(): String {
-            val pending = MedicineReminderStore.getPendingSyncRecords(this@MainActivity)
-            return MedicineReminderStore.pendingRecordsToJsonArray(pending).toString()
+            val pending = MedicineReminderStore.getPendingSyncRecordsV2(this@MainActivity)
+            return MedicineReminderStore.pendingRecordsToJsonArrayV2(pending).toString()
         }
 
         @JavascriptInterface
@@ -880,7 +933,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     val id = arr.optString(i, "")
                     if (id.isNotBlank()) ids.add(id)
                 }
-                MedicineReminderStore.markSynced(this@MainActivity, ids)
+                MedicineReminderStore.markSyncedV2(this@MainActivity, ids)
             } catch (_: Exception) {
             }
         }

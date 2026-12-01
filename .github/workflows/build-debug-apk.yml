@@ -22,6 +22,10 @@ on:
         description: 'Optional exact commit SHA to build and tag'
         required: false
         default: ''
+      publish_release:
+        description: 'Whether to create or update a GitHub Pre-Release (must be true to publish)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
@@ -120,6 +124,7 @@ jobs:
           retention-days: 30
 
       - name: Publish Experimental Pre-Release with Debug APK
+        if: ${{ inputs.publish_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || 'experimental-debug-latest' }}

@@ -471,4 +471,412 @@ class MedicineReminderEngineTest {
         assertFalse(statesSummary.contains("yes"))
         assertFalse(statesSummary.contains("no"))
     }
+
+    @Test
+    fun v2_idUniquenessAcrossAllSlotsSevenConsecutiveDaysAndYearTransitions() {
+        val allIds = mutableSetOf<Int>()
+
+        // Trigger & expiry requestCodes for all 6x6 = 36 slots
+        for (m in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
+            for (k in 0 until MedicineReminderEngine.MAX_DOSES_PER_MEDICINE) {
+                val trig = MedicineReminderEngine.computeTriggerRequestCodeV2(m, k)
+                val exp = MedicineReminderEngine.computeExpiryRequestCodeV2(m, k)
+                assertTrue(trig in 10000..10055)
+                assertTrue(exp in 11000..11055)
+                assertTrue("Duplicate trigger reqCode $trig", allIds.add(trig))
+                assertTrue("Duplicate expiry reqCode $exp", allIds.add(exp))
+            }
+        }
+
+        // Across 7 consecutive days crossing non-leap year boundary (2026-12-29 .. 2027-01-04)
+        val nonLeapWeek = (0L..6L).map { LocalDate.parse("2026-12-29").plusDays(it) }
+        val nonLeapBuckets = nonLeapWeek.map { MedicineReminderEngine.computeDayBucket(it) }.toSet()
+        assertEquals(7, nonLeapBuckets.size)
+        assertNotEquals(
+            MedicineReminderEngine.computeDayBucket(LocalDate.parse("2026-12-31")),
+            MedicineReminderEngine.computeDayBucket(LocalDate.parse("2027-01-01"))
+        )
+
+        // Across 7 consecutive days crossing leap year boundary (2024-12-29 .. 2025-01-04)
+        val leapWeek = (0L..6L).map { LocalDate.parse("2024-12-29").plusDays(it) }
+        val leapBuckets = leapWeek.map { MedicineReminderEngine.computeDayBucket(it) }.toSet()
+        assertEquals(7, leapBuckets.size)
+        assertNotEquals(
+            MedicineReminderEngine.computeDayBucket(LocalDate.parse("2024-12-31")),
+            MedicineReminderEngine.computeDayBucket(LocalDate.parse("2025-01-01"))
+        )
+
+        // Verify zero collisions among notifId, open, yes, no across all 7 days x 6 meds x 6 doses
+        for (date in nonLeapWeek) {
+            val dk = MedicineReminderEngine.formatDate(date)
+            for (m in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
+                for (k in 0 until MedicineReminderEngine.MAX_DOSES_PER_MEDICINE) {
+                    val notifId = MedicineReminderEngine.computeDeterministicNotificationIdV2(dk, m, k)
+                    val openReq = MedicineReminderEngine.computeOpenRequestCodeV2(dk, m, k)
+                    val yesReq = MedicineReminderEngine.computeYesRequestCodeV2(dk, m, k)
+                    val noReq = MedicineReminderEngine.computeNoRequestCodeV2(dk, m, k)
+                    assertTrue(notifId in 20000..20655)
+                    assertTrue(openReq in 30000..30655)
+                    assertTrue(yesReq in 40000..40655)
+                    assertTrue(noReq in 50000..50655)
+                    assertTrue("Collision notifId=$notifId", allIds.add(notifId))
+                    assertTrue("Collision openReq=$openReq", allIds.add(openReq))
+                    assertTrue("Collision yesReq=$yesReq", allIds.add(yesReq))
+                    assertTrue("Collision noReq=$noReq", allIds.add(noReq))
+                }
+            }
+        }
+        // 36*2 alarms + 7*36*4 notification/action IDs = 72 + 1008 = 1080 unique IDs, all >= 10000
+        assertEquals(1080, allIds.size)
+        assertTrue(allIds.all { it >= 10000 })
+    }
+
+    @Test
+    fun v2_sixActiveMedicinesMaxLimitIndependentWeekdaysAndSixDoses() {
+        val meds = (0..6).map { i ->
+            MedicineTherapyItem(
+                id = "med_${i + 1}",
+                slotIndex = i,
+                name = "Farmaco ${i + 1}",
+                status = MedicineStatus.ACTIVE,
+                remindersEnabled = true,
+                weekdays = if (i % 2 == 0) listOf(1, 3, 5) else listOf(0, 2, 4, 6),
+                doseTimes = MedicineReminderEngine.DEFAULT_DOSE_TIMES_V2.take((i % 6) + 1)
+            )
+        }
+        val sanitized = MedicineTherapiesConfig(
+            enabled = true,
+            medicines = meds
+        ).sanitized("2026-11-30")
+
+        // Strictly max 6 active medicines; 7th coerced to PAUSED with slotIndex = -1
+        assertEquals(6, sanitized.activeMedicines().size)
+        assertEquals(listOf(0, 1, 2, 3, 4, 5), sanitized.activeMedicines().map { it.slotIndex }.sorted())
+        val seventh = sanitized.medicines.first { it.id == "med_7" }
+        assertEquals(MedicineStatus.PAUSED, seventh.status)
+        assertEquals(-1, seventh.slotIndex)
+        assertEquals(listOf(1, 3, 5), seventh.weekdays) // weekdays preserved on pause!
+
+        // 2026-11-30 is Monday (JS weekday = 1): even-indexed active meds (med_1, med_3, med_5) are due; odd-indexed (med_2, med_4, med_6) are NOT due
+        val monday = LocalDate.parse("2026-11-30")
+        assertTrue(MedicineReminderEngine.isMedicineDueOnDateV2(monday, sanitized.medicines[0]))
+        assertFalse(MedicineReminderEngine.isMedicineDueOnDateV2(monday, sanitized.medicines[1]))
+        assertEquals(1, MedicineReminderEngine.getScheduledDosesForMedicineOnDate(monday, sanitized.medicines[0], zone).size)
+        assertEquals(0, MedicineReminderEngine.getScheduledDosesForMedicineOnDate(monday, sanitized.medicines[1], zone).size)
+
+        // med_6 has 6 doses on Tuesday (2026-12-01, JS weekday = 2)
+        val tuesday = LocalDate.parse("2026-12-01")
+        val med6Doses = MedicineReminderEngine.getScheduledDosesForMedicineOnDate(tuesday, sanitized.medicines[5], zone)
+        assertEquals(6, med6Doses.size)
+        assertEquals(listOf("08:00", "12:00", "16:00", "20:00", "22:00", "23:00"), med6Doses.map { it.timeHHMM })
+    }
+
+    @Test
+    fun v2_coalescingSimultaneousDosesAndRebootWindowEnforcement() {
+        val cfg = MedicineTherapiesConfig(
+            enabled = true,
+            medicines = listOf(
+                MedicineTherapyItem(
+                    id = "med_a",
+                    slotIndex = 0,
+                    name = "Alfa",
+                    weekdays = MedicineReminderEngine.ALL_WEEKDAYS,
+                    doseTimes = listOf("08:00", "20:00")
+                ),
+                MedicineTherapyItem(
+                    id = "med_b",
+                    slotIndex = 1,
+                    name = "Beta",
+                    weekdays = MedicineReminderEngine.ALL_WEEKDAYS,
+                    doseTimes = listOf("08:00", "14:00")
+                ),
+                MedicineTherapyItem(
+                    id = "med_paused",
+                    slotIndex = -1,
+                    name = "Pausa",
+                    status = MedicineStatus.PAUSED,
+                    weekdays = MedicineReminderEngine.ALL_WEEKDAYS,
+                    doseTimes = listOf("08:00")
+                )
+            )
+        ).sanitized("2026-11-30")
+
+        // At 08:02 both med_a#0 and med_b#0 are due and coalesced; paused medicine is excluded
+        val coalesced = MedicineReminderEngine.computeCoalescedDueDosesV2(
+            config = cfg,
+            nowMillis = millisAt("2026-11-30", 8, 2),
+            answeredDoseKeys = emptySet(),
+            deliveredOccurrenceKeys = emptySet(),
+            zoneId = zone
+        )
+        assertEquals(2, coalesced.size)
+        assertEquals(listOf("med_a", "med_b"), coalesced.map { it.medId })
+
+        // Once med_a#0 is delivered and med_b#0 is answered, coalescing returns empty
+        val coalescedAfter = MedicineReminderEngine.computeCoalescedDueDosesV2(
+            config = cfg,
+            nowMillis = millisAt("2026-11-30", 8, 5),
+            answeredDoseKeys = setOf(coalesced[1].doseKey),
+            deliveredOccurrenceKeys = setOf(coalesced[0].occurrenceKey),
+            zoneId = zone
+        )
+        assertTrue(coalescedAfter.isEmpty())
+
+        // Reboot at 14:15: 08:00 doses expired (never recovered), med_b 14:00 is in window -> delivered once, future doses scheduled
+        val reboot = MedicineReminderEngine.computeRebootPlanV2(
+            config = cfg,
+            nowMillis = millisAt("2026-11-30", 14, 15),
+            answeredDoseKeys = emptySet(),
+            deliveredOccurrenceKeys = emptySet(),
+            zoneId = zone
+        )
+        assertEquals(1, reboot.deliverNow.size)
+        assertEquals("med_b", reboot.deliverNow[0].medId)
+        assertEquals(1, reboot.deliverNow[0].doseIndex)
+        assertTrue(reboot.expiredSkipped.any { it.medId == "med_a" && it.doseIndex == 0 })
+        assertTrue(reboot.expiredSkipped.any { it.medId == "med_b" && it.doseIndex == 0 })
+        assertEquals(4, reboot.scheduleFuture.size) // 2 doses for med_a + 2 doses for med_b
+    }
+
+    @Test
+    fun v2_legacyMigrationPreservesPendingUnsyncedConfirmationsWithoutLossOrDuplication() {
+        val legacyCfg = MedicineScheduleConfig(
+            enabled = true,
+            remindersEnabled = true,
+            mode = MedicineMode.MULTIDOSE,
+            dosesPerDay = 3,
+            doseTimes = listOf("08:00", "14:00", "20:00", "22:00"),
+            soundEnabled = true,
+            vibrationEnabled = false,
+            ringtoneUri = "content://tone/1",
+            ringtoneTitle = "Soft"
+        )
+        val migratedCfg = MedicineReminderEngine.migrateLegacyConfigToV2(legacyCfg, "2026-11-30")
+        assertEquals(1, migratedCfg.medicines.size)
+        val med = migratedCfg.medicines[0]
+        assertEquals(MedicineReminderEngine.LEGACY_MED_ID, med.id)
+        assertEquals(0, med.slotIndex)
+        assertEquals(listOf("08:00", "14:00", "20:00"), med.doseTimes)
+        assertEquals(MedicineReminderEngine.ALL_WEEKDAYS, med.weekdays)
+        assertFalse(migratedCfg.audio.vibrationEnabled)
+
+        val unsyncedYes = DoseResponseRecord(
+            id = "2026-11-30#0#yes",
+            dateKey = "2026-11-30",
+            doseIndex = 0,
+            status = MedicineDoseStatus.YES,
+            source = "notification",
+            respondedAtMillis = millisAt("2026-11-30", 8, 5),
+            scheduledAtMillis = millisAt("2026-11-30", 8, 0),
+            syncedToJs = false
+        )
+        val syncedNo = DoseResponseRecord(
+            id = "2026-11-30#1#no",
+            dateKey = "2026-11-30",
+            doseIndex = 1,
+            status = MedicineDoseStatus.NO,
+            source = "manual",
+            respondedAtMillis = millisAt("2026-11-30", 14, 5),
+            scheduledAtMillis = millisAt("2026-11-30", 14, 0),
+            syncedToJs = true
+        )
+        val legacyMap = mapOf(unsyncedYes.doseKey to unsyncedYes, syncedNo.doseKey to syncedNo)
+        val v2First = MedicineReminderEngine.migrateLegacyResponsesToV2(legacyMap)
+        assertEquals(2, v2First.size)
+
+        val key0 = MedicineReminderEngine.buildDoseKeyV2("2026-11-30", MedicineReminderEngine.LEGACY_MED_ID, 0)
+        val key1 = MedicineReminderEngine.buildDoseKeyV2("2026-11-30", MedicineReminderEngine.LEGACY_MED_ID, 1)
+        assertEquals(MedicineDoseStatus.YES, v2First[key0]?.status)
+        assertFalse("Unsynced v1 confirmation MUST stay syncedToJs=false", v2First[key0]!!.syncedToJs)
+        assertEquals(MedicineDoseStatus.NO, v2First[key1]?.status)
+        assertTrue(v2First[key1]!!.syncedToJs)
+
+        // Pending sync returns strictly the unsynced record
+        val pending = MedicineReminderEngine.getPendingSyncRecordsV2(v2First)
+        assertEquals(1, pending.size)
+        assertEquals(MedicineReminderEngine.LEGACY_MED_ID, pending[0].medId)
+        assertEquals(0, pending[0].doseIndex)
+        assertEquals(MedicineDoseStatus.YES, pending[0].status)
+
+        // Re-running migration is strictly idempotent and does not duplicate or overwrite newer v2 state
+        val v2Updated = v2First.toMutableMap().apply {
+            this[key0] = this[key0]!!.copy(syncedToJs = true)
+        }
+        val v2Second = MedicineReminderEngine.migrateLegacyResponsesToV2(legacyMap, v2Updated)
+        assertEquals(2, v2Second.size)
+        assertTrue("Re-migration must not reset already-synced v2 record", v2Second[key0]!!.syncedToJs)
+    }
+
+    @Test
+    fun v2_storeJsonRoundTripAndMergeManualStatesProtectsUnsyncedConfirmations() {
+        val cfg = MedicineTherapiesConfig(
+            version = 2,
+            enabled = true,
+            audio = MedicineAudioConfig(
+                soundEnabled = true,
+                vibrationEnabled = false,
+                ringtoneUri = "content://media/tone/7",
+                ringtoneTitle = "Calm"
+            ),
+            medicines = listOf(
+                MedicineTherapyItem(
+                    id = "med_1",
+                    slotIndex = 0,
+                    name = "Vitamina D",
+                    status = MedicineStatus.ACTIVE,
+                    remindersEnabled = true,
+                    weekdays = listOf(1, 3, 5),
+                    anchorDate = "2026-11-30",
+                    doseTimes = listOf("08:00", "20:00"),
+                    createdAt = "2026-11-01"
+                ),
+                MedicineTherapyItem(
+                    id = "med_2",
+                    slotIndex = -1,
+                    name = "Integratore",
+                    status = MedicineStatus.PAUSED,
+                    remindersEnabled = true,
+                    weekdays = listOf(0, 6),
+                    anchorDate = "2026-11-30",
+                    doseTimes = listOf("09:30"),
+                    createdAt = "2026-11-10"
+                )
+            )
+        ).sanitized("2026-11-30")
+
+        val json = MedicineReminderStore.therapiesToJsonV2(cfg).toString()
+        val parsedCfg = MedicineReminderStore.therapiesFromJsonStringV2(json, "2026-11-30")
+        assertEquals(cfg, parsedCfg)
+        assertEquals(listOf(0, 6), parsedCfg.medicines[1].weekdays) // weekdays preserved while paused
+
+        // Unsynced notification confirmation MUST NOT be overwritten by JS pushing "none" or stale state
+        val unsyncedKey = MedicineReminderEngine.buildDoseKeyV2("2026-11-30", "med_1", 0)
+        val syncedKey = MedicineReminderEngine.buildDoseKeyV2("2026-11-30", "med_1", 1)
+        val existing = mapOf(
+            unsyncedKey to DoseResponseRecordV2(
+                id = "2026-11-30|med_1|0|yes",
+                dateKey = "2026-11-30",
+                medId = "med_1",
+                doseIndex = 0,
+                status = MedicineDoseStatus.YES,
+                source = "notification",
+                respondedAtMillis = millisAt("2026-11-30", 8, 2),
+                scheduledAtMillis = millisAt("2026-11-30", 8, 0),
+                syncedToJs = false
+            ),
+            syncedKey to DoseResponseRecordV2(
+                id = "2026-11-30|med_1|1|yes",
+                dateKey = "2026-11-30",
+                medId = "med_1",
+                doseIndex = 1,
+                status = MedicineDoseStatus.YES,
+                source = "manual",
+                respondedAtMillis = millisAt("2026-11-30", 20, 1),
+                scheduledAtMillis = millisAt("2026-11-30", 20, 0),
+                syncedToJs = true
+            )
+        )
+
+        val statesJson = """{"dateKey":"2026-11-30","statesByMed":{"med_1":{"0":"none","1":"no"}}}"""
+        val parsedStates = MedicineReminderStore.parseManualStatesJsonV2(statesJson)
+        assertNotNull(parsedStates)
+        val merged = MedicineReminderStore.mergeManualStatesPureV2(
+            existingMap = existing,
+            dateKey = parsedStates!!.first,
+            statesByMedId = parsedStates.second,
+            nowMillis = millisAt("2026-11-30", 20, 10)
+        )
+
+        // Dose 0 (unsynced notification YES) MUST stay YES & syncedToJs=false
+        assertEquals(MedicineDoseStatus.YES, merged[unsyncedKey]?.status)
+        assertFalse(merged[unsyncedKey]!!.syncedToJs)
+        assertEquals("notification", merged[unsyncedKey]?.source)
+        // Dose 1 (previously synced manual YES) updates cleanly to manual NO
+        assertEquals(MedicineDoseStatus.NO, merged[syncedKey]?.status)
+        assertTrue(merged[syncedKey]!!.syncedToJs)
+
+        // Round-trip v2 responses JSON
+        val respJson = MedicineReminderStore.responsesToJsonV2(merged).toString()
+        val parsedResp = MedicineReminderStore.responsesFromJsonStringV2(respJson)
+        assertEquals(merged, parsedResp)
+    }
+
+    @Test
+    fun v2_debugLogSanitizersNeverLeakMedicineNamesOrAdherenceOutcomes() {
+        val secretCfg = MedicineTherapiesConfig(
+            enabled = true,
+            audio = MedicineAudioConfig(
+                soundEnabled = true,
+                vibrationEnabled = true,
+                ringtoneUri = "content://private-ringtone/secret",
+                ringtoneTitle = "My Private Tone"
+            ),
+            medicines = listOf(
+                MedicineTherapyItem(
+                    id = "med_1",
+                    slotIndex = 0,
+                    name = "Cardioaspirina Segreta 100mg",
+                    weekdays = listOf(1, 2, 3, 4, 5),
+                    doseTimes = listOf("08:00", "20:00")
+                )
+            )
+        ).sanitized("2026-11-30")
+
+        val summary = MedDebugLog.sanitizeTherapiesSummaryV2(secretCfg)
+        assertTrue(summary.contains("med_1"))
+        assertTrue(summary.contains("08:00"))
+        assertTrue(summary.contains("hasCustomRingtone=true"))
+        assertFalse("Medicine name MUST NEVER appear in MedDebugLog", summary.contains("Cardioaspirina"))
+        assertFalse(summary.contains("Segreta"))
+        assertFalse(summary.contains("private-ringtone"))
+        assertFalse(summary.contains("My Private Tone"))
+
+        val statesSummary = MedDebugLog.sanitizeStatesSummaryV2(
+            "2026-12-01" to mapOf(
+                "med_1" to mapOf(
+                    0 to MedicineDoseStatus.YES,
+                    1 to MedicineDoseStatus.NO,
+                    2 to MedicineDoseStatus.NONE
+                )
+            )
+        )
+        assertTrue(statesSummary.contains("0=answered,1=answered,2=unanswered"))
+        assertFalse(statesSummary.contains("yes"))
+        assertFalse(statesSummary.contains("no"))
+        assertFalse(statesSummary.contains("Cardioaspirina"))
+    }
+
+    @Test
+    fun v2_prescribedConfirmedJsonRoundTripAndSafeDefaultFalse() {
+        val cfg = MedicineTherapiesConfig(
+            enabled = true,
+            medicines = listOf(
+                MedicineTherapyItem(
+                    id = "med_presc",
+                    slotIndex = 0,
+                    name = "Terapia Prescritta",
+                    prescribedConfirmed = true
+                ),
+                MedicineTherapyItem(
+                    id = "med_unverified",
+                    slotIndex = 1,
+                    name = "Terapia Non Verificata",
+                    prescribedConfirmed = false
+                )
+            )
+        ).sanitized("2026-12-01")
+
+        val json = MedicineReminderStore.therapiesToJsonV2(cfg).toString()
+        val parsed = MedicineReminderStore.therapiesFromJsonStringV2(json, "2026-12-01")
+        assertTrue(parsed.medicines.first { it.id == "med_presc" }.prescribedConfirmed)
+        assertFalse(parsed.medicines.first { it.id == "med_unverified" }.prescribedConfirmed)
+
+        // Missing field in legacy JSON must safely default to false
+        val legacyWithoutFlag = """{"version":2,"enabled":true,"medicines":[{"id":"med_x","slotIndex":0,"name":"X","status":"active","doseTimes":["08:00"],"weekdays":[1,2,3]}]}"""
+        val parsedLegacy = MedicineReminderStore.therapiesFromJsonStringV2(legacyWithoutFlag, "2026-12-01")
+        assertFalse(parsedLegacy.medicines.first().prescribedConfirmed)
+    }
 }
+
+
+

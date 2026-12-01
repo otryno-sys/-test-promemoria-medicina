@@ -419,4 +419,592 @@ object MedicineReminderEngine {
         val dayHash = parseDateOrNull(dateKey)?.dayOfYear ?: abs(dateKey.hashCode())
         return 3000 + (dayHash % 7) * 10 + doseIndex.coerceIn(0, 9)
     }
+
+    // ---- Multi-Medicine v2 Engine ----
+
+    const val MAX_ACTIVE_MEDICINES: Int = 6
+    const val MAX_DOSES_PER_MEDICINE: Int = 6
+    const val MAX_MEDICINE_NAME_LENGTH: Int = 40
+    const val LEGACY_MED_ID: String = "med_legacy_1"
+
+    const val REQ_TRIGGER_BASE_V2: Int = 10000 // 10000..10055
+    const val REQ_EXPIRE_BASE_V2: Int = 11000  // 11000..11055
+    const val NOTIF_ID_BASE_V2: Int = 20000    // 20000..20655
+    const val REQ_OPEN_BASE_V2: Int = 30000    // 30000..30655
+    const val REQ_YES_BASE_V2: Int = 40000     // 40000..40655
+    const val REQ_NO_BASE_V2: Int = 50000      // 50000..50655
+
+    val ALL_WEEKDAYS: List<Int> = listOf(0, 1, 2, 3, 4, 5, 6)
+    val DEFAULT_DOSE_TIMES_V2: List<String> = listOf("08:00", "12:00", "16:00", "20:00", "22:00", "23:00")
+
+    fun buildDoseKeyV2(dateKey: String, medId: String, doseIndex: Int): String =
+        "$dateKey|$medId|$doseIndex"
+
+    fun buildOccurrenceKeyV2(
+        dateKey: String,
+        medId: String,
+        doseIndex: Int,
+        scheduledAtMillis: Long
+    ): String = "$dateKey|$medId|$doseIndex|$scheduledAtMillis"
+
+    fun sanitizeMedicineName(raw: String?, fallback: String = "Medicinale"): String {
+        val collapsed = raw.orEmpty()
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+            .take(MAX_MEDICINE_NAME_LENGTH)
+        return collapsed.ifBlank { fallback }
+    }
+
+    fun sanitizeMedicineId(raw: String?, fallback: String): String {
+        val cleaned = raw.orEmpty().trim().replace(Regex("[^a-zA-Z0-9_-]"), "")
+        return if (cleaned.isNotBlank()) cleaned.take(48) else fallback
+    }
+
+    fun computeSlotCode(medSlot: Int, doseIndex: Int): Int {
+        require(medSlot in 0 until MAX_ACTIVE_MEDICINES) { "medSlot out of range: $medSlot" }
+        require(doseIndex in 0 until MAX_DOSES_PER_MEDICINE) { "doseIndex out of range: $doseIndex" }
+        return medSlot * 10 + doseIndex
+    }
+
+    /**
+     * Progressive calendar day bucket modulo 7 using [LocalDate.toEpochDay] and [Math.floorMod].
+     * Strictly guarantees distinct buckets for any two dates within 1..6 days of each other,
+     * including across Dec 31 -> Jan 1 transitions on both non-leap and leap years.
+     */
+    fun computeDayBucket(date: LocalDate): Int =
+        Math.floorMod(date.toEpochDay(), 7L).toInt()
+
+    fun computeDayBucket(dateKey: String): Int {
+        val parsed = parseDateOrNull(dateKey)
+        return if (parsed != null) {
+            computeDayBucket(parsed)
+        } else {
+            Math.floorMod(dateKey.hashCode().toLong(), 7L).toInt()
+        }
+    }
+
+    fun computeNotificationOffsetV2(dateKey: String, medSlot: Int, doseIndex: Int): Int {
+        return computeDayBucket(dateKey) * 100 + computeSlotCode(medSlot, doseIndex)
+    }
+
+    fun computeTriggerRequestCodeV2(medSlot: Int, doseIndex: Int): Int =
+        REQ_TRIGGER_BASE_V2 + computeSlotCode(medSlot, doseIndex)
+
+    fun computeExpiryRequestCodeV2(medSlot: Int, doseIndex: Int): Int =
+        REQ_EXPIRE_BASE_V2 + computeSlotCode(medSlot, doseIndex)
+
+    fun computeDeterministicNotificationIdV2(dateKey: String, medSlot: Int, doseIndex: Int): Int =
+        NOTIF_ID_BASE_V2 + computeNotificationOffsetV2(dateKey, medSlot, doseIndex)
+
+    fun computeOpenRequestCodeV2(dateKey: String, medSlot: Int, doseIndex: Int): Int =
+        REQ_OPEN_BASE_V2 + computeNotificationOffsetV2(dateKey, medSlot, doseIndex)
+
+    fun computeYesRequestCodeV2(dateKey: String, medSlot: Int, doseIndex: Int): Int =
+        REQ_YES_BASE_V2 + computeNotificationOffsetV2(dateKey, medSlot, doseIndex)
+
+    fun computeNoRequestCodeV2(dateKey: String, medSlot: Int, doseIndex: Int): Int =
+        REQ_NO_BASE_V2 + computeNotificationOffsetV2(dateKey, medSlot, doseIndex)
+
+    /**
+     * Determines whether [med] is scheduled on [date].
+     * Intentionally completely independent of rest days (`riposo: true`).
+     */
+    fun isMedicineDueOnDateV2(date: LocalDate, med: MedicineTherapyItem): Boolean {
+        if (med.status != MedicineStatus.ACTIVE) return false
+        return when (med.recurrence) {
+            MedicineRecurrence.WEEKDAYS -> med.weekdays.contains(toJsWeekday(date.dayOfWeek))
+            MedicineRecurrence.ALTERNATE -> {
+                val anchor = parseDateOrNull(med.anchorDate) ?: date
+                val diffDays = ChronoUnit.DAYS.between(anchor, date)
+                abs(diffDays) % 2L == 0L
+            }
+        }
+    }
+
+    fun getScheduledDosesForMedicineOnDate(
+        date: LocalDate,
+        med: MedicineTherapyItem,
+        zoneId: ZoneId
+    ): List<ScheduledDoseV2> {
+        if (med.slotIndex !in 0 until MAX_ACTIVE_MEDICINES) return emptyList()
+        if (!isMedicineDueOnDateV2(date, med)) return emptyList()
+        val times = med.doseTimes.take(MAX_DOSES_PER_MEDICINE)
+        val dateKey = formatDate(date)
+        return times.mapIndexed { idx, timeStr ->
+            val lt = parseTimeOrDefault(timeStr)
+            val zdt = ZonedDateTime.of(date, lt, zoneId)
+            val scheduledMs = zdt.toInstant().toEpochMilli()
+            ScheduledDoseV2(
+                medId = med.id,
+                medSlot = med.slotIndex,
+                medName = med.name,
+                dateKey = dateKey,
+                doseIndex = idx,
+                timeHHMM = timeStr,
+                scheduledAtMillis = scheduledMs,
+                expiresAtMillis = scheduledMs + VALIDITY_WINDOW_MILLIS,
+                totalDosesForMed = times.size
+            )
+        }
+    }
+
+    fun getScheduledDoseV2(
+        dateKey: String,
+        medId: String,
+        doseIndex: Int,
+        config: MedicineTherapiesConfig,
+        zoneId: ZoneId
+    ): ScheduledDoseV2? {
+        val date = parseDateOrNull(dateKey) ?: return null
+        val med = config.medicines.firstOrNull { it.id == medId } ?: return null
+        return getScheduledDosesForMedicineOnDate(date, med, zoneId)
+            .firstOrNull { it.doseIndex == doseIndex }
+    }
+
+    fun evaluateTriggerV2(
+        config: MedicineTherapiesConfig,
+        dose: ScheduledDoseV2,
+        nowMillis: Long,
+        answeredDoseKeys: Set<String>,
+        deliveredOccurrenceKeys: Set<String>
+    ): TriggerEvaluation {
+        if (!config.enabled) return TriggerEvaluation.SKIP_DISABLED
+        val med = config.medicines.firstOrNull { it.id == dose.medId } ?: return TriggerEvaluation.SKIP_DISABLED
+        if (!med.isActiveForNotifications()) return TriggerEvaluation.SKIP_DISABLED
+        if (med.slotIndex != dose.medSlot) return TriggerEvaluation.SKIP_NOT_DUE
+        if (dose.doseIndex !in med.doseTimes.indices) return TriggerEvaluation.SKIP_NOT_DUE
+        val date = parseDateOrNull(dose.dateKey) ?: return TriggerEvaluation.SKIP_NOT_DUE
+        if (!isMedicineDueOnDateV2(date, med)) return TriggerEvaluation.SKIP_NOT_DUE
+        if (answeredDoseKeys.contains(dose.doseKey)) return TriggerEvaluation.SKIP_ALREADY_ANSWERED
+        if (deliveredOccurrenceKeys.contains(dose.occurrenceKey)) return TriggerEvaluation.SKIP_ALREADY_DELIVERED
+        if (isExpired(nowMillis, dose.scheduledAtMillis)) return TriggerEvaluation.SKIP_EXPIRED
+        if (nowMillis < dose.scheduledAtMillis - EARLY_TOLERANCE_MILLIS) return TriggerEvaluation.SKIP_TOO_EARLY
+        return TriggerEvaluation.SHOULD_SHOW
+    }
+
+    fun computeNextUpcomingDoseV2(
+        config: MedicineTherapiesConfig,
+        medId: String,
+        doseIndex: Int,
+        afterMillis: Long,
+        answeredDoseKeys: Set<String>,
+        zoneId: ZoneId
+    ): ScheduledDoseV2? {
+        if (!config.enabled) return null
+        val med = config.medicines.firstOrNull { it.id == medId } ?: return null
+        if (!med.isActiveForNotifications()) return null
+        if (doseIndex !in med.doseTimes.indices) return null
+
+        val startDate = Instant.ofEpochMilli(afterMillis).atZone(zoneId).toLocalDate()
+        for (offset in 0..MAX_LOOKAHEAD_DAYS) {
+            val candidateDate = startDate.plusDays(offset.toLong())
+            val doses = getScheduledDosesForMedicineOnDate(candidateDate, med, zoneId)
+            val match = doses.firstOrNull { it.doseIndex == doseIndex } ?: continue
+            if (match.scheduledAtMillis <= afterMillis) continue
+            if (answeredDoseKeys.contains(match.doseKey)) continue
+            return match
+        }
+        return null
+    }
+
+    fun computeAllUpcomingDosesV2(
+        config: MedicineTherapiesConfig,
+        nowMillis: Long,
+        answeredDoseKeys: Set<String>,
+        zoneId: ZoneId
+    ): List<ScheduledDoseV2> {
+        if (!config.enabled) return emptyList()
+        val out = mutableListOf<ScheduledDoseV2>()
+        config.activeMedicinesForNotifications().forEach { med ->
+            med.doseTimes.indices.forEach { doseIdx ->
+                computeNextUpcomingDoseV2(config, med.id, doseIdx, nowMillis, answeredDoseKeys, zoneId)?.let {
+                    out.add(it)
+                }
+            }
+        }
+        return out
+    }
+
+    /**
+     * Finds all currently due, unanswered, undelivered doses across all active medicines
+     * that pass [evaluateTriggerV2] == [TriggerEvaluation.SHOULD_SHOW] at [nowMillis].
+     * Used for idempotent coalescing when multiple medicines share the same or nearby trigger time.
+     */
+    fun computeCoalescedDueDosesV2(
+        config: MedicineTherapiesConfig,
+        nowMillis: Long,
+        answeredDoseKeys: Set<String>,
+        deliveredOccurrenceKeys: Set<String>,
+        zoneId: ZoneId
+    ): List<ScheduledDoseV2> {
+        if (!config.enabled) return emptyList()
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        val dates = listOf(today.minusDays(1), today, today.plusDays(1))
+        val due = mutableListOf<ScheduledDoseV2>()
+        config.activeMedicinesForNotifications().forEach { med ->
+            dates.forEach { date ->
+                getScheduledDosesForMedicineOnDate(date, med, zoneId).forEach { candidate ->
+                    if (evaluateTriggerV2(config, candidate, nowMillis, answeredDoseKeys, deliveredOccurrenceKeys) == TriggerEvaluation.SHOULD_SHOW) {
+                        due.add(candidate)
+                    }
+                }
+            }
+        }
+        return due.sortedWith(
+            compareBy<ScheduledDoseV2> { it.scheduledAtMillis }
+                .thenBy { it.medSlot }
+                .thenBy { it.doseIndex }
+        )
+    }
+
+    fun computeRebootPlanV2(
+        config: MedicineTherapiesConfig,
+        nowMillis: Long,
+        answeredDoseKeys: Set<String>,
+        deliveredOccurrenceKeys: Set<String>,
+        zoneId: ZoneId
+    ): RebootPlanV2 {
+        if (!config.hasAnyActiveNotifications()) {
+            return RebootPlanV2(emptyList(), emptyList(), emptyList())
+        }
+
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+        val yesterday = today.minusDays(1)
+        val deliverNow = mutableListOf<ScheduledDoseV2>()
+        val expiredSkipped = mutableListOf<ScheduledDoseV2>()
+
+        config.activeMedicinesForNotifications().forEach { med ->
+            listOf(yesterday, today).forEach { date ->
+                getScheduledDosesForMedicineOnDate(date, med, zoneId).forEach { dose ->
+                    if (dose.scheduledAtMillis <= nowMillis) {
+                        if (isExpired(nowMillis, dose.scheduledAtMillis)) {
+                            expiredSkipped.add(dose)
+                        } else if (
+                            !answeredDoseKeys.contains(dose.doseKey) &&
+                            !deliveredOccurrenceKeys.contains(dose.occurrenceKey)
+                        ) {
+                            deliverNow.add(dose)
+                        }
+                    }
+                }
+            }
+        }
+
+        val scheduleFuture = computeAllUpcomingDosesV2(config, nowMillis, answeredDoseKeys, zoneId)
+        return RebootPlanV2(
+            deliverNow = deliverNow.sortedWith(compareBy<ScheduledDoseV2> { it.scheduledAtMillis }.thenBy { it.medSlot }.thenBy { it.doseIndex }),
+            scheduleFuture = scheduleFuture,
+            expiredSkipped = expiredSkipped
+        )
+    }
+
+    fun applyResponseIdempotentV2(
+        existing: Map<String, DoseResponseRecordV2>,
+        incoming: DoseResponseRecordV2
+    ): Map<String, DoseResponseRecordV2> {
+        val next = existing.toMutableMap()
+        val key = incoming.doseKey
+        val prev = existing[key]
+        if (prev != null && prev.status == incoming.status) {
+            val mergedSynced = prev.syncedToJs || incoming.syncedToJs
+            next[key] = prev.copy(syncedToJs = mergedSynced)
+            return next
+        }
+        next[key] = incoming
+        return next
+    }
+
+    fun getPendingSyncRecordsV2(
+        existing: Map<String, DoseResponseRecordV2>
+    ): List<DoseResponseRecordV2> {
+        return existing.values
+            .filter { !it.syncedToJs && (it.status == MedicineDoseStatus.YES || it.status == MedicineDoseStatus.NO) }
+            .sortedWith(
+                compareBy<DoseResponseRecordV2> { it.dateKey }
+                    .thenBy { it.medId }
+                    .thenBy { it.doseIndex }
+            )
+    }
+
+    /**
+     * Converts a legacy v1 [MedicineScheduleConfig] into a v2 [MedicineTherapiesConfig]
+     * with deterministic ID [LEGACY_MED_ID] and slot 0, without losing schedule semantics.
+     */
+    fun migrateLegacyConfigToV2(
+        legacy: MedicineScheduleConfig,
+        fallbackAnchorDate: String
+    ): MedicineTherapiesConfig {
+        val cleanLegacy = legacy.sanitized(fallbackAnchorDate)
+        val audio = MedicineAudioConfig(
+            soundEnabled = cleanLegacy.soundEnabled,
+            vibrationEnabled = cleanLegacy.vibrationEnabled,
+            ringtoneUri = cleanLegacy.ringtoneUri,
+            ringtoneTitle = cleanLegacy.ringtoneTitle
+        )
+        val recurrence = if (cleanLegacy.mode == MedicineMode.ALTERNATE) {
+            MedicineRecurrence.ALTERNATE
+        } else {
+            MedicineRecurrence.WEEKDAYS
+        }
+        val weekdays = if (cleanLegacy.mode == MedicineMode.WEEKDAYS) {
+            cleanLegacy.weekdays
+        } else {
+            ALL_WEEKDAYS
+        }
+        val doseTimes = getDoseTimesForConfig(cleanLegacy)
+        val legacyItem = MedicineTherapyItem(
+            id = LEGACY_MED_ID,
+            slotIndex = 0,
+            name = "Medicinale",
+            status = MedicineStatus.ACTIVE,
+            remindersEnabled = cleanLegacy.remindersEnabled,
+            recurrence = recurrence,
+            weekdays = weekdays,
+            anchorDate = cleanLegacy.anchorDate,
+            doseTimes = doseTimes,
+            createdAt = cleanLegacy.anchorDate
+        )
+        return MedicineTherapiesConfig(
+            version = 2,
+            enabled = cleanLegacy.enabled,
+            audio = audio,
+            medicines = listOf(legacyItem)
+        ).sanitized(fallbackAnchorDate)
+    }
+
+    /**
+     * Idempotently merges legacy v1 [DoseResponseRecord] entries into v2 format under [LEGACY_MED_ID].
+     * Strictly preserves [DoseResponseRecord.syncedToJs] (unsynced confirmations remain unsynced!)
+     * and never overwrites an existing v2 record with the same composite key.
+     */
+    fun migrateLegacyResponsesToV2(
+        legacyResponses: Map<String, DoseResponseRecord>,
+        existingV2: Map<String, DoseResponseRecordV2> = emptyMap()
+    ): Map<String, DoseResponseRecordV2> {
+        val merged = existingV2.toMutableMap()
+        legacyResponses.values.forEach { oldRec ->
+            if (oldRec.status != MedicineDoseStatus.YES && oldRec.status != MedicineDoseStatus.NO) return@forEach
+            val keyV2 = buildDoseKeyV2(oldRec.dateKey, LEGACY_MED_ID, oldRec.doseIndex)
+            val existing = merged[keyV2]
+            if (existing != null) {
+                // Do not duplicate or downgrade an already-present v2 record
+                return@forEach
+            }
+            merged[keyV2] = DoseResponseRecordV2(
+                id = "${oldRec.dateKey}|${LEGACY_MED_ID}|${oldRec.doseIndex}|${oldRec.status.wireValue}",
+                dateKey = oldRec.dateKey,
+                medId = LEGACY_MED_ID,
+                doseIndex = oldRec.doseIndex,
+                status = oldRec.status,
+                source = oldRec.source,
+                respondedAtMillis = oldRec.respondedAtMillis,
+                scheduledAtMillis = oldRec.scheduledAtMillis,
+                syncedToJs = oldRec.syncedToJs
+            )
+        }
+        return merged
+    }
 }
+
+enum class MedicineStatus(val wireValue: String) {
+    ACTIVE("active"),
+    PAUSED("paused"),
+    DELETED("deleted");
+
+    companion object {
+        fun fromWire(value: String?): MedicineStatus {
+            return entries.firstOrNull { it.wireValue == value?.lowercase() } ?: ACTIVE
+        }
+    }
+}
+
+enum class MedicineRecurrence(val wireValue: String) {
+    WEEKDAYS("weekdays"),
+    ALTERNATE("alternate");
+
+    companion object {
+        fun fromWire(value: String?): MedicineRecurrence {
+            return entries.firstOrNull { it.wireValue == value?.lowercase() } ?: WEEKDAYS
+        }
+    }
+}
+
+data class MedicineAudioConfig(
+    val soundEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
+    val ringtoneUri: String = "",
+    val ringtoneTitle: String = ""
+)
+
+data class MedicineTherapyItem(
+    val id: String,
+    val slotIndex: Int = 0,
+    val name: String = "Medicinale",
+    val status: MedicineStatus = MedicineStatus.ACTIVE,
+    val remindersEnabled: Boolean = true,
+    val recurrence: MedicineRecurrence = MedicineRecurrence.WEEKDAYS,
+    val weekdays: List<Int> = MedicineReminderEngine.ALL_WEEKDAYS,
+    val anchorDate: String = "",
+    val doseTimes: List<String> = listOf("08:30"),
+    val createdAt: String = "",
+    val prescribedConfirmed: Boolean = false
+) {
+    fun sanitized(fallbackAnchorDate: String, fallbackId: String = MedicineReminderEngine.LEGACY_MED_ID): MedicineTherapyItem {
+        val cleanId = MedicineReminderEngine.sanitizeMedicineId(id, fallbackId)
+        val cleanName = MedicineReminderEngine.sanitizeMedicineName(name)
+        val cleanWeekdays = weekdays.filter { it in 0..6 }.distinct().sorted()
+            .ifEmpty { MedicineReminderEngine.ALL_WEEKDAYS }
+        val cleanAnchor = if (MedicineReminderEngine.parseDateOrNull(anchorDate) != null) {
+            anchorDate
+        } else {
+            fallbackAnchorDate
+        }
+        val cleanCreated = if (MedicineReminderEngine.parseDateOrNull(createdAt) != null) {
+            createdAt
+        } else {
+            fallbackAnchorDate
+        }
+        val rawValidTimes = doseTimes
+            .mapNotNull { raw ->
+                val trimmed = raw.trim()
+                val valid = MedicineReminderEngine.sanitizeTimeHHMM(trimmed, "")
+                valid.ifBlank { null }
+            }
+            .distinct()
+            .sorted()
+            .take(MedicineReminderEngine.MAX_DOSES_PER_MEDICINE)
+        val cleanTimes = rawValidTimes.ifEmpty { listOf("08:30") }
+        val cleanSlot = if (status == MedicineStatus.ACTIVE && slotIndex in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
+            slotIndex
+        } else {
+            -1
+        }
+        return copy(
+            id = cleanId,
+            slotIndex = cleanSlot,
+            name = cleanName,
+            weekdays = cleanWeekdays,
+            anchorDate = cleanAnchor,
+            doseTimes = cleanTimes,
+            createdAt = cleanCreated
+        )
+    }
+
+    fun isActiveForNotifications(): Boolean =
+        status == MedicineStatus.ACTIVE &&
+            remindersEnabled &&
+            slotIndex in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES
+}
+
+data class MedicineTherapiesConfig(
+    val version: Int = 2,
+    val enabled: Boolean = true,
+    val audio: MedicineAudioConfig = MedicineAudioConfig(),
+    val medicines: List<MedicineTherapyItem> = emptyList()
+) {
+    fun sanitized(fallbackAnchorDate: String): MedicineTherapiesConfig {
+        val seenIds = mutableSetOf<String>()
+        val normalized = mutableListOf<MedicineTherapyItem>()
+        medicines.forEachIndexed { idx, raw ->
+            val item = raw.sanitized(fallbackAnchorDate, "med_${idx + 1}")
+            if (seenIds.add(item.id)) {
+                normalized.add(item)
+            }
+        }
+
+        // Enforce at most MAX_ACTIVE_MEDICINES active items and assign unique slots 0..5
+        val usedSlots = mutableSetOf<Int>()
+        val activeIndices = mutableListOf<Int>()
+        val result = normalized.toMutableList()
+
+        // First pass: preserve valid unique slots for up to MAX_ACTIVE_MEDICINES active items
+        for (i in result.indices) {
+            val item = result[i]
+            if (item.status == MedicineStatus.ACTIVE) {
+                if (activeIndices.size >= MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
+                    result[i] = item.copy(status = MedicineStatus.PAUSED, slotIndex = -1)
+                } else {
+                    activeIndices.add(i)
+                    if (item.slotIndex in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES && usedSlots.add(item.slotIndex)) {
+                        // keep existing slot
+                    } else {
+                        result[i] = item.copy(slotIndex = -1)
+                    }
+                }
+            } else {
+                result[i] = item.copy(slotIndex = -1)
+            }
+        }
+
+        // Second pass: assign lowest free slot 0..5 to active items without a slot
+        for (idx in activeIndices) {
+            val item = result[idx]
+            if (item.slotIndex !in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
+                val freeSlot = (0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES).first { !usedSlots.contains(it) }
+                usedSlots.add(freeSlot)
+                result[idx] = item.copy(slotIndex = freeSlot)
+            }
+        }
+
+        return copy(
+            version = 2,
+            medicines = result
+        )
+    }
+
+    fun activeMedicines(): List<MedicineTherapyItem> =
+        medicines.filter { it.status == MedicineStatus.ACTIVE && it.slotIndex in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES }
+
+    fun activeMedicinesForNotifications(): List<MedicineTherapyItem> =
+        if (!enabled) emptyList() else medicines.filter { it.isActiveForNotifications() }
+
+    fun hasAnyActiveNotifications(): Boolean =
+        enabled && medicines.any { it.isActiveForNotifications() }
+
+    fun toLegacyAudioShadow(): MedicineScheduleConfig = MedicineScheduleConfig(
+        enabled = enabled,
+        remindersEnabled = hasAnyActiveNotifications(),
+        soundEnabled = audio.soundEnabled,
+        vibrationEnabled = audio.vibrationEnabled,
+        ringtoneUri = audio.ringtoneUri,
+        ringtoneTitle = audio.ringtoneTitle
+    )
+}
+
+data class ScheduledDoseV2(
+    val medId: String,
+    val medSlot: Int,
+    val medName: String,
+    val dateKey: String,
+    val doseIndex: Int,
+    val timeHHMM: String,
+    val scheduledAtMillis: Long,
+    val expiresAtMillis: Long,
+    val totalDosesForMed: Int
+) {
+    val doseKey: String get() = MedicineReminderEngine.buildDoseKeyV2(dateKey, medId, doseIndex)
+    val occurrenceKey: String get() = MedicineReminderEngine.buildOccurrenceKeyV2(dateKey, medId, doseIndex, scheduledAtMillis)
+    val slotCode: Int get() = MedicineReminderEngine.computeSlotCode(medSlot, doseIndex)
+}
+
+data class DoseResponseRecordV2(
+    val id: String,
+    val dateKey: String,
+    val medId: String,
+    val doseIndex: Int,
+    val status: MedicineDoseStatus,
+    val source: String,
+    val respondedAtMillis: Long,
+    val scheduledAtMillis: Long,
+    val syncedToJs: Boolean
+) {
+    val doseKey: String get() = MedicineReminderEngine.buildDoseKeyV2(dateKey, medId, doseIndex)
+}
+
+data class RebootPlanV2(
+    val deliverNow: List<ScheduledDoseV2>,
+    val scheduleFuture: List<ScheduledDoseV2>,
+    val expiredSkipped: List<ScheduledDoseV2>
+)
+

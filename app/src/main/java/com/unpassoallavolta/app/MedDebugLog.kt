@@ -144,6 +144,39 @@ object MedDebugLog {
         return "dateKey=$dateKey states={$formatted}"
     }
 
+    /**
+     * Produces a strictly privacy-safe summary of [MedicineTherapiesConfig] (v2).
+     * NEVER logs medicine names, notes, ringtone URIs/titles, or personal health data.
+     */
+    fun sanitizeTherapiesSummaryV2(config: MedicineTherapiesConfig): String {
+        val medsPart = config.medicines.joinToString(";") { med ->
+            "${med.id}[slot=${med.slotIndex},st=${med.status.wireValue},rem=${med.remindersEnabled}," +
+                "rec=${med.recurrence.wireValue},wk=${med.weekdays},times=${med.doseTimes}]"
+        }
+        return "v2 enabled=${config.enabled} active=${config.activeMedicines().size}/${config.medicines.size} " +
+            "sound=${config.audio.soundEnabled} vib=${config.audio.vibrationEnabled} " +
+            "hasCustomRingtone=${config.audio.ringtoneUri.isNotBlank()} meds=[$medsPart]"
+    }
+
+    /**
+     * Produces a strictly privacy-safe summary of v2 today's dose states using only
+     * medId, doseIndex, and answered/unanswered (never medicine names or yes/no values).
+     */
+    fun sanitizeStatesSummaryV2(
+        parsed: Pair<String, Map<String, Map<Int, MedicineDoseStatus>>>?
+    ): String {
+        if (parsed == null) return "null"
+        val (dateKey, byMed) = parsed
+        val formatted = byMed.entries.sortedBy { it.key }.joinToString(";") { (medId, doses) ->
+            val dStr = doses.entries.sortedBy { it.key }.joinToString(",") { (idx, status) ->
+                val stateLabel = if (status == MedicineDoseStatus.NONE) "unanswered" else "answered"
+                "$idx=$stateLabel"
+            }
+            "$medId={$dStr}"
+        }
+        return "dateKey=$dateKey statesV2=[$formatted]"
+    }
+
     private fun writeLogcat(priority: Int, safeMessage: String) {
         try {
             when (priority) {
