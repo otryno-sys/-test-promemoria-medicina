@@ -745,6 +745,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
 
         @JavascriptInterface
+        fun setMoodNotificationsWithTimes(enabled: Boolean, timesJson: String) {
+            runOnUiThread {
+                if (enabled) {
+                    requestNotificationPermissionInternal()
+                }
+                AlarmScheduler.saveAndScheduleMoodReminders(this@MainActivity, enabled, timesJson)
+            }
+        }
+
+        @JavascriptInterface
         fun shareText(text: String) {
             runOnUiThread {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {

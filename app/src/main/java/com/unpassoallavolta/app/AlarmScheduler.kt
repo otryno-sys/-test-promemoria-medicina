@@ -6,7 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Calendar
+
+data class MoodReminderTimes(
+    val mattino: String = AlarmScheduler.DEFAULT_MOOD_MATTINO,
+    val pomeriggio: String = AlarmScheduler.DEFAULT_MOOD_POMERIGGIO,
+    val sera: String = AlarmScheduler.DEFAULT_MOOD_SERA
+)
 
 object AlarmScheduler {
     private const val PREFS_NAME = "un_passo_native_prefs"
@@ -15,11 +22,19 @@ object AlarmScheduler {
     private const val KEY_ALARM_MINUTE = "alarm_minute"
     private const val KEY_USER_NAME = "user_name"
     private const val KEY_MOOD_ENABLED = "mood_enabled"
+    private const val KEY_MOOD_TIME_MATTINO = "mood_time_mattino"
+    private const val KEY_MOOD_TIME_POMERIGGIO = "mood_time_pomeriggio"
+    private const val KEY_MOOD_TIME_SERA = "mood_time_sera"
     private const val KEY_MORNING_LANG = "morning_lang"
     private const val KEY_MORNING_PHRASES_JSON = "morning_phrases_json"
     private const val KEY_MORNING_PHRASE_IDX = "morning_phrase_idx"
     private const val KEY_MORNING_LAST_PHRASE = "morning_last_phrase"
     private const val KEY_ALARM_REQUIRES_REAUTH = "alarm_requires_reauth"
+
+    const val DEFAULT_MOOD_MATTINO = "10:30"
+    const val DEFAULT_MOOD_POMERIGGIO = "16:00"
+    const val DEFAULT_MOOD_SERA = "21:30"
+    private val TIME_HHMM_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
 
     private const val REQ_MORNING_ALARM = 1100
     private const val REQ_MOOD_MORNING = 2101
@@ -209,28 +224,98 @@ object AlarmScheduler {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
     }
 
-    fun saveAndScheduleMoodReminders(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_MOOD_ENABLED, enabled).apply()
+    fun isValidTimeHHMM(raw: String?): Boolean {
+        return raw != null && TIME_HHMM_REGEX.matches(raw.trim())
+    }
+
+    fun parseHourMinute(timeHHMM: String, fallbackHour: Int, fallbackMinute: Int): Pair<Int, Int> {
+        val clean = timeHHMM.trim()
+        if (!isValidTimeHHMM(clean)) return fallbackHour to fallbackMinute
+        val parts = clean.split(":")
+        return parts[0].toInt() to parts[1].toInt()
+    }
+
+    /**
+     * Pure JVM-testable atomic resolver for custom mood reminder times.
+     * - Updates all 3 slots ONLY if [timesJson] is a valid JSON object containing all 3 keys
+     *   ("mattino", "pomeriggio", "sera") as valid HH:MM strings.
+     * - If [timesJson] is null, blank, malformed, incomplete, contains non-string values, or has
+     *   even a single invalid/out-of-range time, returns [existing] completely unchanged.
+     */
+    fun resolveMoodTimes(existing: MoodReminderTimes, timesJson: String?): MoodReminderTimes {
+        if (timesJson.isNullOrBlank()) return existing
+        val obj = try {
+            JSONObject(timesJson)
+        } catch (_: Exception) {
+            return existing
+        }
+        fun extractStrict(key: String): String? {
+            if (!obj.has(key) || obj.isNull(key)) return null
+            val raw = obj.opt(key) as? String ?: return null
+            val trimmed = raw.trim()
+            return if (isValidTimeHHMM(trimmed)) trimmed else null
+        }
+        val m = extractStrict("mattino") ?: return existing
+        val p = extractStrict("pomeriggio") ?: return existing
+        val s = extractStrict("sera") ?: return existing
+        return MoodReminderTimes(mattino = m, pomeriggio = p, sera = s)
+    }
+
+    fun loadSavedMoodTimes(context: Context): MoodReminderTimes {
+        val p = prefs(context)
+        val rawM = p.getString(KEY_MOOD_TIME_MATTINO, null)
+        val rawP = p.getString(KEY_MOOD_TIME_POMERIGGIO, null)
+        val rawS = p.getString(KEY_MOOD_TIME_SERA, null)
+        return MoodReminderTimes(
+            mattino = if (isValidTimeHHMM(rawM)) rawM!!.trim() else DEFAULT_MOOD_MATTINO,
+            pomeriggio = if (isValidTimeHHMM(rawP)) rawP!!.trim() else DEFAULT_MOOD_POMERIGGIO,
+            sera = if (isValidTimeHHMM(rawS)) rawS!!.trim() else DEFAULT_MOOD_SERA
+        )
+    }
+
+    fun saveAndScheduleMoodReminders(context: Context, enabled: Boolean, timesJson: String? = null) {
+        val current = loadSavedMoodTimes(context)
+        val resolved = resolveMoodTimes(current, timesJson)
+        val editor = prefs(context).edit().putBoolean(KEY_MOOD_ENABLED, enabled)
+        if (!timesJson.isNullOrBlank()) {
+            editor
+                .putString(KEY_MOOD_TIME_MATTINO, resolved.mattino)
+                .putString(KEY_MOOD_TIME_POMERIGGIO, resolved.pomeriggio)
+                .putString(KEY_MOOD_TIME_SERA, resolved.sera)
+        }
+        editor.commit()
+
+        // Always cancel previous alarms for all 3 slots before rescheduling (or leaving cancelled)
+        cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_MORNING, REQ_MOOD_MORNING)
+        cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_AFTERNOON, REQ_MOOD_AFTERNOON)
+        cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_EVENING, REQ_MOOD_EVENING)
+
         if (enabled) {
-            scheduleMoodSlot(context, AlarmReceiver.ACTION_MOOD_MORNING, REQ_MOOD_MORNING, 10, 30, false)
-            scheduleMoodSlot(context, AlarmReceiver.ACTION_MOOD_AFTERNOON, REQ_MOOD_AFTERNOON, 16, 0, false)
-            scheduleMoodSlot(context, AlarmReceiver.ACTION_MOOD_EVENING, REQ_MOOD_EVENING, 21, 30, false)
-        } else {
-            cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_MORNING, REQ_MOOD_MORNING)
-            cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_AFTERNOON, REQ_MOOD_AFTERNOON)
-            cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_EVENING, REQ_MOOD_EVENING)
+            val (mH, mM) = parseHourMinute(resolved.mattino, 10, 30)
+            val (pH, pM) = parseHourMinute(resolved.pomeriggio, 16, 0)
+            val (sH, sM) = parseHourMinute(resolved.sera, 21, 30)
+            scheduleMoodSlot(context, AlarmReceiver.ACTION_MOOD_MORNING, REQ_MOOD_MORNING, mH, mM, false)
+            scheduleMoodSlot(context, AlarmReceiver.ACTION_MOOD_AFTERNOON, REQ_MOOD_AFTERNOON, pH, pM, false)
+            scheduleMoodSlot(context, AlarmReceiver.ACTION_MOOD_EVENING, REQ_MOOD_EVENING, sH, sM, false)
         }
     }
 
     fun rescheduleMoodSlotForTomorrow(context: Context, action: String) {
         if (!prefs(context).getBoolean(KEY_MOOD_ENABLED, false)) return
+        val saved = loadSavedMoodTimes(context)
         when (action) {
-            AlarmReceiver.ACTION_MOOD_MORNING ->
-                scheduleMoodSlot(context, action, REQ_MOOD_MORNING, 10, 30, true)
-            AlarmReceiver.ACTION_MOOD_AFTERNOON ->
-                scheduleMoodSlot(context, action, REQ_MOOD_AFTERNOON, 16, 0, true)
-            AlarmReceiver.ACTION_MOOD_EVENING ->
-                scheduleMoodSlot(context, action, REQ_MOOD_EVENING, 21, 30, true)
+            AlarmReceiver.ACTION_MOOD_MORNING -> {
+                val (h, m) = parseHourMinute(saved.mattino, 10, 30)
+                scheduleMoodSlot(context, action, REQ_MOOD_MORNING, h, m, true)
+            }
+            AlarmReceiver.ACTION_MOOD_AFTERNOON -> {
+                val (h, m) = parseHourMinute(saved.pomeriggio, 16, 0)
+                scheduleMoodSlot(context, action, REQ_MOOD_AFTERNOON, h, m, true)
+            }
+            AlarmReceiver.ACTION_MOOD_EVENING -> {
+                val (h, m) = parseHourMinute(saved.sera, 21, 30)
+                scheduleMoodSlot(context, action, REQ_MOOD_EVENING, h, m, true)
+            }
         }
     }
 
@@ -251,6 +336,7 @@ object AlarmScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        am.cancel(pi)
 
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
         if (canExact) {

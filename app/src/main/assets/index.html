@@ -6716,11 +6716,10 @@
   function syncNativeMoodNotifications() {
     const enabled = localStorage.getItem('mood_notif_enabled') === 'true';
     const times = getMoodReminderTimes();
-    if (!hasNativeMethod('setMoodNotifications')) return;
     try {
-      if (window.AndroidBridge.setMoodNotifications.length >= 2) {
-        window.AndroidBridge.setMoodNotifications(enabled, JSON.stringify(times));
-      } else {
+      if (hasNativeMethod('setMoodNotificationsWithTimes')) {
+        window.AndroidBridge.setMoodNotificationsWithTimes(enabled, JSON.stringify(times));
+      } else if (hasNativeMethod('setMoodNotifications')) {
         window.AndroidBridge.setMoodNotifications(enabled);
       }
     } catch (e) {}

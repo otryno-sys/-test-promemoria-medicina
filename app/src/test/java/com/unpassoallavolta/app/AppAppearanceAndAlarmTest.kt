@@ -97,4 +97,79 @@ class AppAppearanceAndAlarmTest {
         )
         assertEquals("un_passo_morning_alarm_v2", NotificationHelper.CHANNEL_ALARM)
     }
+
+    @Test
+    fun moodReminderTimes_freshInstallUsesDefaultsAndCustomUpdateReplacesAllThreeSlots() {
+        val freshDefaults = MoodReminderTimes()
+        assertEquals("10:30", freshDefaults.mattino)
+        assertEquals("16:00", freshDefaults.pomeriggio)
+        assertEquals("21:30", freshDefaults.sera)
+
+        val updated = AlarmScheduler.resolveMoodTimes(
+            freshDefaults,
+            """{"mattino":"07:45","pomeriggio":"13:15","sera":"22:40"}"""
+        )
+        assertEquals("07:45", updated.mattino)
+        assertEquals("13:15", updated.pomeriggio)
+        assertEquals("22:40", updated.sera)
+
+        assertEquals(7 to 45, AlarmScheduler.parseHourMinute(updated.mattino, 10, 30))
+        assertEquals(13 to 15, AlarmScheduler.parseHourMinute(updated.pomeriggio, 16, 0))
+        assertEquals(22 to 40, AlarmScheduler.parseHourMinute(updated.sera, 21, 30))
+    }
+
+    @Test
+    fun moodReminderTimes_invalidOrIncompleteJsonNeverOverwritesExistingCustomTimes() {
+        val savedCustom = MoodReminderTimes(mattino = "08:05", pomeriggio = "14:20", sera = "20:55")
+
+        // Null / blank / malformed JSON / JSON array -> preserves all 3 custom times
+        assertEquals(savedCustom, AlarmScheduler.resolveMoodTimes(savedCustom, null))
+        assertEquals(savedCustom, AlarmScheduler.resolveMoodTimes(savedCustom, ""))
+        assertEquals(savedCustom, AlarmScheduler.resolveMoodTimes(savedCustom, "{broken json"))
+        assertEquals(savedCustom, AlarmScheduler.resolveMoodTimes(savedCustom, """["09:00"]"""))
+        assertEquals(savedCustom, AlarmScheduler.resolveMoodTimes(savedCustom, "{}"))
+
+        // Out-of-range or non-string time values -> preserves all 3 custom times
+        assertEquals(
+            savedCustom,
+            AlarmScheduler.resolveMoodTimes(
+                savedCustom,
+                """{"mattino":"25:00","pomeriggio":"14:60","sera":"not-a-time"}"""
+            )
+        )
+        assertEquals(
+            savedCustom,
+            AlarmScheduler.resolveMoodTimes(
+                savedCustom,
+                """{"mattino":null,"pomeriggio":1234,"sera":""}"""
+            )
+        )
+
+        // Incomplete JSON with 1 valid slot -> atomic rejection, NO slot updated
+        assertEquals(
+            savedCustom,
+            AlarmScheduler.resolveMoodTimes(
+                savedCustom,
+                """{"pomeriggio":"15:45"}"""
+            )
+        )
+
+        // Two valid slots + one invalid slot -> atomic rejection, NO slot updated
+        assertEquals(
+            savedCustom,
+            AlarmScheduler.resolveMoodTimes(
+                savedCustom,
+                """{"mattino":"07:30","pomeriggio":"15:45","sera":"99:99"}"""
+            )
+        )
+
+        // Two valid slots + one non-string slot -> atomic rejection, NO slot updated
+        assertEquals(
+            savedCustom,
+            AlarmScheduler.resolveMoodTimes(
+                savedCustom,
+                """{"mattino":"07:30","pomeriggio":"15:45","sera":2200}"""
+            )
+        )
+    }
 }
