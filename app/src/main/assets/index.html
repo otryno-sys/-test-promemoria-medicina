@@ -1474,9 +1474,18 @@
 
     .emergency-preset-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
       margin-bottom: 8px;
+    }
+
+    @media (max-width: 340px) {
+      .emergency-preset-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
 
     .emergency-preset-btn {
@@ -1489,6 +1498,11 @@
       font-weight: 700;
       cursor: pointer;
       text-align: left;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
       transition: all 0.15s ease;
     }
 
@@ -1657,13 +1671,20 @@
       padding: 10px 12px;
       margin-top: 8px;
       text-align: left;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      overflow-x: hidden;
     }
 
     .med-mode-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 6px;
       margin-top: 6px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     .med-mode-btn {
@@ -1677,6 +1698,9 @@
       cursor: pointer;
       text-align: center;
       line-height: 1.25;
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     .med-mode-btn.selected {
@@ -1687,9 +1711,12 @@
 
     .med-day-pills {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 4px;
       margin-top: 8px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
     }
 
     .med-day-pill {
@@ -1702,6 +1729,8 @@
       font-weight: 700;
       cursor: pointer;
       text-align: center;
+      min-width: 0;
+      box-sizing: border-box;
     }
 
     .med-day-pill.active {
@@ -1736,32 +1765,55 @@
 
     .med-dose-times-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
       margin-top: 8px;
+    }
+
+    @media (min-width: 520px) {
+      .med-dose-times-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .med-dose-time-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 10px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       background: #FFFFFF;
       border: 1px solid rgba(92, 131, 116, 0.25);
       border-radius: 10px;
-      padding: 6px 8px;
-      font-size: 0.76rem;
+      padding: 8px 10px;
+      font-size: 0.8rem;
       font-weight: 600;
+    }
+
+    .med-dose-time-row > span {
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .med-dose-time-input {
       border: 1px solid #CBD5E1;
       border-radius: 8px;
-      padding: 4px 6px;
-      font-size: 0.8rem;
+      padding: 5px 8px;
+      font-size: 0.82rem;
       font-weight: 700;
       color: var(--text);
       background: #F8F9FA;
+      width: auto;
+      max-width: 100%;
+      min-width: 0;
+      flex-shrink: 0;
+      box-sizing: border-box;
     }
 
     .med-dose-cards {
@@ -1769,6 +1821,8 @@
       flex-direction: column;
       gap: 6px;
       width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
       margin-top: 8px;
     }
 
@@ -1776,11 +1830,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       background: rgba(92, 131, 116, 0.06);
       border: 1px solid rgba(92, 131, 116, 0.22);
       border-radius: 10px;
-      padding: 6px 8px;
+      padding: 7px 10px;
+    }
+
+    .med-dose-card > div:first-child {
+      min-width: 0;
+      flex: 1 1 auto;
     }
 
     .med-dose-card-label {
@@ -2343,6 +2407,42 @@
     html[data-theme="dark"] .emergency-box {
       background: rgba(58, 36, 33, 0.88);
       border-color: rgba(224, 122, 98, 0.35);
+    }
+
+    #settings-emergency-box {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    #settings-emergency-custom-wrap {
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    #settings-emergency-number {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    html[data-theme="dark"] #settings-emergency-box {
+      background: var(--surface-subtle) !important;
+      border: 1px solid var(--border-hairline);
+      color: var(--text);
+    }
+
+    html[data-theme="dark"] .emergency-preset-btn {
+      background: var(--surface-elevated);
+      color: var(--text);
+      border-color: var(--border-soft);
+    }
+
+    html[data-theme="dark"] .emergency-preset-btn.selected {
+      background: var(--accent);
+      color: #13201B;
+      border-color: var(--accent-dark);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
     }
 
     html[data-theme="dark"] .med-schedule-box,
