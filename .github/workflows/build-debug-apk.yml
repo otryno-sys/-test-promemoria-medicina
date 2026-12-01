@@ -5,6 +5,23 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Pre-Release tag name'
+        required: false
+        default: 'experimental-debug-latest'
+      release_title:
+        description: 'Pre-Release title'
+        required: false
+        default: 'Experimental Debug APK (Test Promemoria Medicinali)'
+      apk_filename:
+        description: 'Attached APK filename'
+        required: false
+        default: 'un-passo-alla-volta-experimental-debug.apk'
+      target_ref:
+        description: 'Optional exact commit SHA to build and tag'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -21,6 +38,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.target_ref || github.sha }}
           fetch-depth: 0
 
       - name: Set up JDK 17
@@ -56,7 +74,9 @@ jobs:
         run: |
           gradle testDebugUnitTest assembleDebug --no-daemon
 
-      - name: Verify Debug APK and package name
+      - name: Verify Debug APK, package name, and signature
+        env:
+          APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental-debug.apk' }}
         run: |
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -s "$APK_PATH" ]; then
@@ -65,8 +85,9 @@ jobs:
           fi
 
           AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
-          if [ ! -x "$AAPT2" ]; then
-            echo "ERROR: aapt2 not found at $AAPT2"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          if [ ! -x "$AAPT2" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "ERROR: aapt2 or apksigner not found"
             exit 1
           fi
 
@@ -78,14 +99,22 @@ jobs:
             exit 1
           fi
 
-          echo "OK: Verified Debug APK and package name com.unpassoallavolta.app"
-          cp "$APK_PATH" "un-passo-alla-volta-experimental-debug.apk"
-          ls -lh "un-passo-alla-volta-experimental-debug.apk"
+          SIGN_INFO=$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")
+          echo "$SIGN_INFO"
+          CERT_SHA256=$(echo "$SIGN_INFO" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF}')
+          APK_SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
+
+          echo "CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$APK_SHA256" >> "$GITHUB_ENV"
+
+          echo "OK: Verified Debug APK, package name com.unpassoallavolta.app, and Debug signature"
+          cp "$APK_PATH" "$APK_FILENAME"
+          ls -lh "$APK_FILENAME"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: un-passo-alla-volta-experimental-debug-apk
+          name: ${{ inputs.release_tag || 'un-passo-alla-volta-experimental-debug-apk' }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -93,32 +122,38 @@ jobs:
       - name: Publish Experimental Pre-Release with Debug APK
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || 'experimental-debug-latest' }}
+          TITLE: ${{ inputs.release_title || 'Experimental Debug APK (Test Promemoria Medicinali)' }}
+          APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental-debug.apk' }}
+          TARGET_COMMIT: ${{ inputs.target_ref || github.sha }}
         run: |
-          TAG="experimental-debug-latest"
           APP_COMMIT=$(git log -n 1 --format=%h -- app/)
+          BUILT_COMMIT=$(git rev-parse --short HEAD)
           NOTES=$(cat <<EOF
           ⚠️ **PRE-RELEASE SPERIMENTALE — SOLO PER TEST**
 
           - **Tipo build**: Android Debug APK (firmata esclusivamente con chiave Debug standard di Android, nessun certificato/secret di produzione).
-          - **Package name verificato**: \`com.unpassoallavolta.app\`
+          - **Package name verificato**: \`com.unpassoallavolta.app\` (\`versionCode=24\`, \`versionName=2.24\`)
           - **Commit codice applicazione**: \`${APP_COMMIT}\`
-          - **Commit workflow/HEAD**: \`${GITHUB_SHA::7}\`
+          - **Commit compilato**: \`${BUILT_COMMIT}\`
           - **Repository**: sperimentale \`otryno-sys/-test-promemoria-medicina\`
+          - **SHA-256 file APK**: \`${APK_SHA256}\`
+          - **SHA-256 certificato Debug**: \`${CERT_SHA256}\`
 
-          Scarica direttamente il file \`un-passo-alla-volta-experimental-debug.apk\` qui sotto per installarlo sul telefono di test.
+          Scarica direttamente il file \`${APK_FILENAME}\` qui sotto per installarlo sul telefono di test.
           EOF
           )
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" un-passo-alla-volta-experimental-debug.apk --clobber
+            gh release upload "$TAG" "$APK_FILENAME" --clobber
             gh release edit "$TAG" \
-              --title "Experimental Debug APK (Test Promemoria Medicinali)" \
+              --title "$TITLE" \
               --notes "$NOTES" \
               --prerelease
           else
-            gh release create "$TAG" un-passo-alla-volta-experimental-debug.apk \
-              --target "$GITHUB_SHA" \
-              --title "Experimental Debug APK (Test Promemoria Medicinali)" \
+            gh release create "$TAG" "$APK_FILENAME" \
+              --target "$TARGET_COMMIT" \
+              --title "$TITLE" \
               --notes "$NOTES" \
               --prerelease
           fi
