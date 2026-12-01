@@ -185,6 +185,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 pushTipPricesToJs()
                 triggerMedicineSyncInJs()
                 pushMedicinePermissionStatusToJs()
+                pushAlarmPermissionStatusToJs()
                 pushSystemNightModeToJs()
             }
         }
@@ -282,6 +283,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
             triggerMedicineSyncInJs()
             pushMedicinePermissionStatusToJs()
+            pushAlarmPermissionStatusToJs()
             pushSystemNightModeToJs()
         }
     }
@@ -709,6 +711,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 requestNotificationPermissionInternal()
                 ensureExactAlarmPermissionHint()
                 AlarmScheduler.saveAndScheduleMorningAlarm(this@MainActivity, hour, minute, userName)
+                pushAlarmPermissionStatusToJs()
             }
         }
 
@@ -716,6 +719,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         fun cancelAlarm() {
             runOnUiThread {
                 AlarmScheduler.cancelMorningAlarm(this@MainActivity)
+                pushAlarmPermissionStatusToJs()
             }
         }
 
@@ -724,6 +728,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             runOnUiThread {
                 AlarmSoundPlayer.stop()
                 NotificationHelper.cancelMorningAlarmNotification(this@MainActivity)
+                MorningAlarmActivity.finishIfRunning()
             }
         }
 
@@ -869,6 +874,62 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun syncMorningAlarmMeta(lang: String, phrasesJson: String) {
             AlarmScheduler.saveMorningPhrasesMeta(this@MainActivity, lang, phrasesJson)
+        }
+
+        @JavascriptInterface
+        fun canUseFullScreenIntent(): Boolean {
+            return NotificationHelper.canUseFullScreenIntent(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun getMorningAlarmPermissionStatus(): String {
+            return buildMorningAlarmPermissionStatusJson().toString()
+        }
+
+        @JavascriptInterface
+        fun requestFullScreenIntentPermission() {
+            runOnUiThread {
+                openFullScreenIntentSettings()
+            }
+        }
+    }
+
+    private fun buildMorningAlarmPermissionStatusJson(): JSONObject {
+        val base = MedicineReminderManager.getPermissionStatus(this)
+        base.put("fullScreenGranted", NotificationHelper.canUseFullScreenIntent(this))
+        return base
+    }
+
+    private fun openFullScreenIntentSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        try {
+            val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(fallback)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun pushAlarmPermissionStatusToJs() {
+        val statusJson = buildMorningAlarmPermissionStatusJson().toString()
+        val arg = JSONObject.quote(statusJson)
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.onNativeAlarmPermissionChanged && window.onNativeAlarmPermissionChanged($arg);",
+                    null
+                )
+            }
         }
     }
 

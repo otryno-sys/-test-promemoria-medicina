@@ -1,5 +1,6 @@
 package com.unpassoallavolta.app
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
@@ -15,6 +16,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,11 +29,28 @@ import java.util.Locale
  *   MainActivity, WebView, or any protected diary/settings/medicine data.
  * - Usable over the lock screen without app PIN, password, or biometric authentication so the
  *   user can read the phrase of the day and turn off the alarm.
+ * - Never uses FLAG_DISMISS_KEYGUARD or KeyguardManager.requestDismissKeyguard(), so the
+ *   device stays locked behind its lock screen after this Activity closes.
  * - Turning off the alarm stops audio/notification and closes this screen cleanly without
  *   opening MainActivity or creating an authenticated session.
  * - Exiting without turning off the alarm leaves MainActivity completely protected by PIN/biometrics.
  */
 class MorningAlarmActivity : AppCompatActivity() {
+
+    companion object {
+        @Volatile
+        private var activeRef: WeakReference<MorningAlarmActivity>? = null
+
+        fun finishIfRunning() {
+            val activity = activeRef?.get() ?: return
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    activity.finishAndRemoveTask()
+                }
+            }
+        }
+    }
 
     private var userName: String = ""
     private var phrase: String = ""
@@ -40,24 +59,29 @@ class MorningAlarmActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        activeRef = WeakReference(this)
         enableLockScreenPresentation()
+        AlarmWakeLock.release()
 
-        userName = intent?.getStringExtra(AlarmReceiver.EXTRA_MORNING_USER_NAME)
-            ?.takeIf { it.isNotBlank() }
-            ?: AlarmScheduler.getSavedUserName(this)
-        phrase = intent?.getStringExtra(AlarmReceiver.EXTRA_MORNING_PHRASE)
-            ?.takeIf { it.isNotBlank() }
-            ?: AlarmScheduler.getCurrentOrFallbackMorningPhrase(this)
-        lang = AlarmScheduler.getSavedLanguage(this)
-
+        applyIntentExtras(intent)
         renderAlarmUi()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // Exiting without stopping leaves the app protected and never opens Home
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 finishAndRemoveTask()
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        enableLockScreenPresentation()
+        AlarmWakeLock.release()
+        applyIntentExtras(intent)
+        renderAlarmUi()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -65,7 +89,27 @@ class MorningAlarmActivity : AppCompatActivity() {
         renderAlarmUi()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        AlarmWakeLock.release()
+        if (activeRef?.get() === this) {
+            activeRef = null
+        }
+    }
+
+    private fun applyIntentExtras(sourceIntent: Intent?) {
+        userName = sourceIntent?.getStringExtra(AlarmReceiver.EXTRA_MORNING_USER_NAME)
+            ?.takeIf { it.isNotBlank() }
+            ?: AlarmScheduler.getSavedUserName(this)
+        phrase = sourceIntent?.getStringExtra(AlarmReceiver.EXTRA_MORNING_PHRASE)
+            ?.takeIf { it.isNotBlank() }
+            ?: AlarmScheduler.getCurrentOrFallbackMorningPhrase(this)
+        lang = AlarmScheduler.getSavedLanguage(this)
+    }
+
     private fun enableLockScreenPresentation() {
+        // Shows strictly above keyguard and turns display on WITHOUT dismissing device lock
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -289,9 +333,11 @@ class MorningAlarmActivity : AppCompatActivity() {
     }
 
     private fun stopAlarmAndFinish() {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         AlarmSoundPlayer.stop()
+        AlarmWakeLock.release()
         NotificationHelper.cancelMorningAlarmNotification(this)
-        // Never opens MainActivity or creates an authenticated session
+        // Never opens MainActivity or creates an authenticated session; device stays locked
         finishAndRemoveTask()
     }
 }

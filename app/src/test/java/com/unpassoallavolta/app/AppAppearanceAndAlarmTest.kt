@@ -57,4 +57,44 @@ class AppAppearanceAndAlarmTest {
         assertTrue(fallback.isNotBlank())
         assertEquals(0, fbIdx)
     }
+
+    @Test
+    fun morningAlarmPolicy_handlesAndroid14FullScreenIntentAndLegacyFallback() {
+        // Pre-Android 14 (API 26..33): Full-Screen Intent is granted by manifest permission
+        assertTrue(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 26, systemCanUseFullScreenIntent = false))
+        assertTrue(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 29, systemCanUseFullScreenIntent = false))
+        assertTrue(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 33, systemCanUseFullScreenIntent = false))
+
+        // Android 14+ (API 34+): follows system canUseFullScreenIntent() result
+        assertFalse(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 34, systemCanUseFullScreenIntent = false))
+        assertTrue(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 34, systemCanUseFullScreenIntent = true))
+        assertFalse(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 35, systemCanUseFullScreenIntent = false))
+        assertTrue(MorningAlarmPolicy.isFullScreenIntentGranted(sdkInt = 35, systemCanUseFullScreenIntent = true))
+    }
+
+    @Test
+    fun morningAlarmPolicy_showsPermissionBannerOnlyWhenAlarmEnabledAndDeniedOnApi34Plus() {
+        // Hidden before Android 14
+        assertFalse(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(33, alarmEnabled = true, systemCanUseFullScreenIntent = false))
+        // Hidden when alarm is disabled
+        assertFalse(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(34, alarmEnabled = false, systemCanUseFullScreenIntent = false))
+        assertFalse(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(35, alarmEnabled = false, systemCanUseFullScreenIntent = false))
+        // Hidden when already granted
+        assertFalse(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(34, alarmEnabled = true, systemCanUseFullScreenIntent = true))
+        assertFalse(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(35, alarmEnabled = true, systemCanUseFullScreenIntent = true))
+        // Shown only on Android 14+ when alarm is active and permission is missing
+        assertTrue(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(34, alarmEnabled = true, systemCanUseFullScreenIntent = false))
+        assertTrue(MorningAlarmPolicy.shouldShowFullScreenPermissionBanner(35, alarmEnabled = true, systemCanUseFullScreenIntent = false))
+    }
+
+    @Test
+    fun morningAlarmPolicy_holdsTemporaryWakeLockOnlyWhenFullScreenIntentGrantedAndWithinBounds() {
+        assertTrue(MorningAlarmPolicy.shouldHoldTransitionWakeLock(fullScreenGranted = true))
+        assertFalse(MorningAlarmPolicy.shouldHoldTransitionWakeLock(fullScreenGranted = false))
+        assertTrue(
+            "Transition WakeLock timeout must be short and bounded",
+            AlarmWakeLock.MAX_TIMEOUT_MILLIS in 1_000L..15_000L
+        )
+        assertEquals("un_passo_morning_alarm_v2", NotificationHelper.CHANNEL_ALARM)
+    }
 }

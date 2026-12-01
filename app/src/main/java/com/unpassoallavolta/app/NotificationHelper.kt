@@ -1,5 +1,6 @@
 package com.unpassoallavolta.app
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,8 +11,64 @@ import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import java.security.MessageDigest
+
+object AlarmWakeLock {
+    private const val TAG = "UnPassoAllaVolta:MorningAlarmTransition"
+    const val MAX_TIMEOUT_MILLIS = 8_000L
+
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    @Synchronized
+    fun acquireTemporary(context: Context) {
+        release()
+        try {
+            val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG).apply {
+                setReferenceCounted(false)
+                acquire(MAX_TIMEOUT_MILLIS)
+            }
+            wakeLock = wl
+        } catch (_: Exception) {
+            wakeLock = null
+        }
+    }
+
+    @Synchronized
+    fun release() {
+        try {
+            val wl = wakeLock
+            if (wl != null && wl.isHeld) {
+                wl.release()
+            }
+        } catch (_: Exception) {
+        } finally {
+            wakeLock = null
+        }
+    }
+}
+
+object MorningAlarmPolicy {
+    fun isFullScreenIntentGranted(sdkInt: Int, systemCanUseFullScreenIntent: Boolean): Boolean {
+        return if (sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            true
+        } else {
+            systemCanUseFullScreenIntent
+        }
+    }
+
+    fun shouldShowFullScreenPermissionBanner(
+        sdkInt: Int,
+        alarmEnabled: Boolean,
+        systemCanUseFullScreenIntent: Boolean
+    ): Boolean {
+        return sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && alarmEnabled && !systemCanUseFullScreenIntent
+    }
+
+    fun shouldHoldTransitionWakeLock(fullScreenGranted: Boolean): Boolean = fullScreenGranted
+}
 
 object AlarmSoundPlayer {
     private var ringtone: Ringtone? = null
@@ -47,20 +104,40 @@ object AlarmSoundPlayer {
         } catch (_: Exception) {
         }
         ringtone = null
+        AlarmWakeLock.release()
     }
 }
 
 object NotificationHelper {
-    const val CHANNEL_ALARM = "un_passo_morning_alarm_v1"
+    private const val LEGACY_CHANNEL_ALARM_V1 = "un_passo_morning_alarm_v1"
+    const val CHANNEL_ALARM = "un_passo_morning_alarm_v2"
     const val CHANNEL_MOOD = "un_passo_mood_reminders_v1"
     const val CHANNEL_MEDICINE_PREFIX = "un_passo_medicine_v1_"
     const val NOTIF_ID_ALARM = 1001
 
     private val MEDICINE_VIBRATION_PATTERN = longArrayOf(0L, 250L, 150L, 250L)
 
+    fun canUseFullScreenIntent(context: Context): Boolean {
+        val systemAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.canUseFullScreenIntent()
+        } else {
+            true
+        }
+        return MorningAlarmPolicy.isFullScreenIntentGranted(Build.VERSION.SDK_INT, systemAllowed)
+    }
+
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            // Remove legacy v1 alarm channel that played duplicate sound alongside AlarmSoundPlayer
+            try {
+                if (nm.getNotificationChannel(LEGACY_CHANNEL_ALARM_V1) != null) {
+                    nm.deleteNotificationChannel(LEGACY_CHANNEL_ALARM_V1)
+                }
+            } catch (_: Exception) {
+            }
 
             val alarmChannel = NotificationChannel(
                 CHANNEL_ALARM,
@@ -68,16 +145,10 @@ object NotificationHelper {
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Sveglia mattutina gentile di Un Passo Alla Volta"
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 enableVibration(true)
-                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                setSound(
-                    soundUri,
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
+                // Audio is played once via AlarmSoundPlayer (USAGE_ALARM) to prevent double ringing
+                setSound(null, null)
             }
 
             val moodChannel = NotificationChannel(
@@ -301,7 +372,10 @@ object NotificationHelper {
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(0)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
             .setOngoing(true)
             .setContentIntent(openPending)
             .setFullScreenIntent(openPending, true)

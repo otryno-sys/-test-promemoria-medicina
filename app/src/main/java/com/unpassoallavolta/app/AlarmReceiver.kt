@@ -27,16 +27,31 @@ class AlarmReceiver : BroadcastReceiver() {
         when (action) {
             ACTION_STOP_ALARM -> {
                 AlarmSoundPlayer.stop()
+                AlarmWakeLock.release()
                 NotificationHelper.cancelMorningAlarmNotification(context)
+                MorningAlarmActivity.finishIfRunning()
             }
 
             ACTION_MORNING_ALARM -> {
-                val userName = AlarmScheduler.getSavedUserName(context)
-                val phrase = AlarmScheduler.nextMorningPhrase(context)
-                AlarmScheduler.markAlarmTriggeredRequiringAppLock(context)
-                AlarmSoundPlayer.start(context)
-                NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
-                AlarmScheduler.rescheduleMorningAlarmForTomorrow(context)
+                val fullScreenGranted = NotificationHelper.canUseFullScreenIntent(context)
+                var notificationPosted = false
+                AlarmWakeLock.acquireTemporary(context)
+                try {
+                    val userName = AlarmScheduler.getSavedUserName(context)
+                    val phrase = AlarmScheduler.nextMorningPhrase(context)
+                    AlarmScheduler.markAlarmTriggeredRequiringAppLock(context)
+                    AlarmSoundPlayer.start(context)
+                    // Let Android launch MorningAlarmActivity via Full-Screen Intent without double starts
+                    NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
+                    notificationPosted = true
+                    AlarmScheduler.rescheduleMorningAlarmForTomorrow(context)
+                } finally {
+                    // Release immediately if Full-Screen Intent is not allowed or posting failed;
+                    // otherwise MorningAlarmActivity releases it on launch (max 8s timeout safety net).
+                    if (!notificationPosted || !MorningAlarmPolicy.shouldHoldTransitionWakeLock(fullScreenGranted)) {
+                        AlarmWakeLock.release()
+                    }
+                }
             }
 
             ACTION_MOOD_MORNING -> {

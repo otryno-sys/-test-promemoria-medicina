@@ -2760,6 +2760,10 @@
           Spenta
         </button>
       </div>
+      <div id="alarm-fsi-banner" class="med-perm-banner" style="margin-top: 10px;">
+        <div id="alarm-fsi-text"></div>
+        <button type="button" id="btn-alarm-fsi-grant" class="med-perm-btn" onclick="requestAlarmFullScreenPermission()">Consenti sveglia a schermo bloccato</button>
+      </div>
     </div>
 
     <!-- SONNO E RIPOSINO -->
@@ -6746,6 +6750,64 @@
   }
 
   // --- SVEGLIA BUONGIORNO + NOTIFICA ---
+  let lastAlarmPermStatusCache = null;
+
+  function requestAlarmFullScreenPermission() {
+    if (hasNativeMethod('requestFullScreenIntentPermission')) {
+      try { window.AndroidBridge.requestFullScreenIntentPermission(); } catch (e) {}
+    }
+  }
+
+  function renderAlarmPermissionBanner(statusObj = null) {
+    const banner = document.getElementById('alarm-fsi-banner');
+    const textEl = document.getElementById('alarm-fsi-text');
+    const btnEl = document.getElementById('btn-alarm-fsi-grant');
+    if (!banner || !textEl) return;
+
+    const alarmEnabled = localStorage.getItem('alarm_enabled') === 'true';
+    if (!alarmEnabled) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    let st = statusObj;
+    if (st && typeof st === 'object') {
+      lastAlarmPermStatusCache = st;
+    } else if (hasNativeMethod('getMorningAlarmPermissionStatus')) {
+      try {
+        st = JSON.parse(window.AndroidBridge.getMorningAlarmPermissionStatus() || '{}');
+        lastAlarmPermStatusCache = st;
+      } catch (e) {
+        st = lastAlarmPermStatusCache;
+      }
+    } else {
+      st = lastAlarmPermStatusCache;
+    }
+
+    if (!st || Number(st.sdkInt || 0) < 34 || st.fullScreenGranted !== false) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const en = getLang() === 'en';
+    banner.style.display = 'block';
+    textEl.textContent = en
+      ? 'To show the morning alarm directly above the lock screen on Android 14+, enable Full-Screen Notifications in Android settings.'
+      : 'Per mostrare la sveglia direttamente sopra la schermata di blocco su Android 14+, abilita "Notifiche a schermo intero" nelle impostazioni Android.';
+    if (btnEl) {
+      btnEl.textContent = en ? 'Allow lock-screen alarm' : 'Consenti sveglia a schermo bloccato';
+    }
+  }
+
+  window.onNativeAlarmPermissionChanged = function(jsonStr) {
+    try {
+      const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+      renderAlarmPermissionBanner(parsed);
+    } catch (e) {
+      renderAlarmPermissionBanner();
+    }
+  };
+
   function renderAlarmUI() {
     const enabled = localStorage.getItem('alarm_enabled') === 'true';
     const time = localStorage.getItem('alarm_time') || '08:00';
@@ -6753,6 +6815,7 @@
     const btn = document.getElementById('btn-alarm-toggle');
     btn.textContent = getLang() === 'en' ? (enabled ? 'On ✓' : 'Off') : (enabled ? 'Attiva ✓' : 'Spenta');
     btn.classList.toggle('active', enabled);
+    renderAlarmPermissionBanner();
   }
 
   function updateAlarmSettings() {
