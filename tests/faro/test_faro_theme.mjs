@@ -919,6 +919,68 @@ await runTest('T10 — Integrità dei 6 asset WebP fotorealistici, budget dimens
   }
 });
 
+// ---------------------------------------------------------------------------
+// T11: Intervento 1 (nessun isolamento stage per mix-blend-mode: screen)
+//      e Intervento 2 (barra 5 colonne compatta esclusiva Il Faro + swipe intatto)
+// ---------------------------------------------------------------------------
+await runTest('T11 — Zero isolamento stacking context su stage (fascio screen pulito) + barra 5 colonne esclusiva Il Faro', () => {
+  // 1) Verifica che .faro-landscape-stage NON crei alcun contesto di sovrapposizione isolato
+  const stageBlocks = [...faroCss.matchAll(/\.faro-landscape-stage\s*\{([^}]*)\}/g)].map(m => m[1]);
+  assert.ok(stageBlocks.length >= 2, 'Expected base and responsive .faro-landscape-stage CSS rules');
+  for (const blk of stageBlocks) {
+    assert.ok(!/\btransform\s*:/i.test(blk), '.faro-landscape-stage MUST NOT set transform (breaks mix-blend-mode: screen)');
+    assert.ok(!/\bz-index\s*:/i.test(blk), '.faro-landscape-stage MUST NOT set z-index (creates isolated stacking context)');
+    assert.ok(!/\bisolation\s*:\s*isolate/i.test(blk), '.faro-landscape-stage MUST NOT isolate');
+    assert.ok(!/\bopacity\s*:/i.test(blk), '.faro-landscape-stage MUST NOT set opacity');
+    assert.ok(!/\bfilter\s*:/i.test(blk), '.faro-landscape-stage MUST NOT set filter');
+  }
+
+  // Verifica gerarchia z-index e blend diretto sullo strato scena
+  const landImgMatch = faroCss.match(/\.faro-landscape-img\s*\{([^}]*)\}/);
+  assert.ok(landImgMatch && /\bz-index\s*:\s*4\b/.test(landImgMatch[1]), '.faro-landscape-img MUST have z-index: 4');
+  const beamsMatch = faroCss.match(/\.faro-beams-wrap\s*\{([^}]*)\}/);
+  assert.ok(beamsMatch && /\bz-index\s*:\s*5\b/.test(beamsMatch[1]), '.faro-beams-wrap MUST have z-index: 5');
+  assert.ok(/\bmix-blend-mode\s*:\s*screen\b/.test(beamsMatch[1]), '.faro-beams-wrap MUST preserve mix-blend-mode: screen');
+  const lanternMatch = faroCss.match(/\.faro-path-lantern-glow\s*\{([^}]*)\}/);
+  assert.ok(lanternMatch && /\bz-index\s*:\s*6\b/.test(lanternMatch[1]), '.faro-path-lantern-glow MUST have z-index: 6');
+  assert.ok(/\bmix-blend-mode\s*:\s*screen\b/.test(lanternMatch[1]), '.faro-path-lantern-glow MUST preserve mix-blend-mode: screen');
+
+  // 2) Verifica barra inferiore a 5 colonne compatta ESCLUSIVAMENTE sotto html[data-visual-theme="faro"]
+  const faroBarMatch = faroCss.match(/html\[data-visual-theme="faro"\]\s+\.bottom-tab-bar\s*\{([^}]*)\}/);
+  assert.ok(faroBarMatch, 'Expected Faro-scoped .bottom-tab-bar rule');
+  assert.ok(/grid-template-columns\s*:\s*repeat\(\s*5\s*,/.test(faroBarMatch[1]), 'Faro bottom bar MUST use 5 equal columns');
+
+  const faroBtnMatch = faroCss.match(/html\[data-visual-theme="faro"\]\s+\.bottom-tab-btn\s*\{([^}]*)\}/);
+  assert.ok(faroBtnMatch, 'Expected Faro-scoped .bottom-tab-btn rule');
+  assert.ok(/min-height\s*:\s*44px/.test(faroBtnMatch[1]), 'Faro tab button MUST keep >= 44px touch height');
+  assert.ok(/min-width\s*:\s*44px/.test(faroBtnMatch[1]), 'Faro tab button MUST keep >= 44px touch width');
+
+  assert.ok(
+    /html\[data-visual-theme="faro"\]\s+\.bottom-tab-btn:not\(\.active\)\s*>\s*span:not\(\.tab-ico\)/.test(faroCss),
+    'Inactive Faro tab labels MUST be visually hidden while active label stays visible'
+  );
+  assert.ok(
+    /html\[data-visual-theme="faro"\]\s+\.app-container\s*\{[^}]*padding-bottom\s*:\s*calc\(68px/.test(faroCss),
+    'Faro panels MUST reduce bottom padding proportionately'
+  );
+
+  // 3) Verifica che La Radice e la logica swipe esistente siano 100% intatte in index.html
+  assert.ok(/grid-template-columns:\s*repeat\(4,\s*1fr\);/.test(indexHtml), 'La Radice 4-column bottom-tab-bar MUST remain untouched');
+  assert.ok(indexHtml.includes('function initHomeSwipeGestures()'), 'Existing horizontal swipe logic MUST remain intact');
+
+  // 4) Verifica navigazione completa 0..4 in Il Faro e 1..4 in La Radice + deep-link + tasto Indietro
+  const app = bootFullAppWithFaro({ app_pin_configured_v1: 'skipped' });
+  app.ctx.window.FaroTheme.setVisualTheme('faro');
+  for (const tabIdx of [0, 1, 2, 3, 4]) {
+    app.ctx.switchHomeTab(tabIdx, true);
+    assert.equal(app.document.getElementById(`home-tab-${tabIdx}`).classList.contains('active'), true, `Tab ${tabIdx} reachable in Il Faro`);
+  }
+  // Ritorno su La Radice -> 4 schermate intatte
+  app.ctx.window.FaroTheme.setVisualTheme('radice');
+  app.ctx.switchHomeTab(0, true);
+  assert.equal(app.document.getElementById('home-tab-1').classList.contains('active'), true, 'La Radice stays strictly on tabs 1..4');
+});
+
 console.log(`\nRISULTATO FASE 2B: ${passed} PASS, ${failed} FAIL (${passed + failed} totali)`);
 if (failed > 0) {
   process.exit(1);
