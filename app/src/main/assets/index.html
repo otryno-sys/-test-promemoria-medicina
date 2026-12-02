@@ -5990,84 +5990,156 @@
     showView('view-onboarding');
   }
 
-  // --- INDEXEDDB PER VIDEO E FOTO ---
-  let currentBgPhotoObjectUrl = null;
+  // --- INDEXEDDB PER VIDEO E FOTO (UnPassoAllaVoltaMediaDB + MIGRAZIONE SICURA SEC-A11) ---
+  const MEDIA_DB_NAME = 'UnPassoAllaVoltaMediaDB';
+  const MEDIA_DB_VERSION = 1;
+  const MEDIA_DB_STORE = 'media';
+  // Nome legacy mantenuto esclusivamente per migrazione non distruttiva e fallback in sola lettura
+  const LEGACY_MEDIA_DB_NAME = 'MartinaMediaDB';
+  const MEDIA_DB_MIGRATION_STATE_KEY = 'media_db_migration_state_v2';
+  const MEDIA_DELETED_KEYS_STORAGE_KEY = 'media_deleted_keys_v1';
+  const MEDIA_KNOWN_KEYS = ['bg_photo', 'future_video'];
 
-  function migrateLegacyMediaDBIfNeeded() {
-    if (!('indexedDB' in window)) return;
-    if (localStorage.getItem('media_db_migrated_v1') === 'true') return;
+  let currentBgPhotoObjectUrl = null;
+  let mediaMigrationPromise = null;
+
+  function isQuotaExceededError(err) {
+    if (!err) return false;
+    const name = String(err.name || '');
+    const msg = String(err.message || '');
+    return name === 'QuotaExceededError' ||
+      name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === 22 ||
+      err.code === 1014 ||
+      /quota/i.test(msg);
+  }
+
+  function getMediaMigrationState() {
+    const raw = safeReadStorageJSON(MEDIA_DB_MIGRATION_STATE_KEY, null);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return raw;
+    }
+    return { status: 'pending', migratedKeys: [], skippedExistingKeys: [] };
+  }
+
+  function saveMediaMigrationState(state) {
+    safeWriteStorageJSON(MEDIA_DB_MIGRATION_STATE_KEY, state);
+  }
+
+  function getDeletedMediaKeysSet() {
+    const arr = safeReadStorageJSON(MEDIA_DELETED_KEYS_STORAGE_KEY, [], Array.isArray);
+    return new Set(arr.map(String));
+  }
+
+  function markMediaKeyDeleted(key, deleted) {
+    const set = getDeletedMediaKeysSet();
+    const cleanKey = String(key);
+    if (deleted) set.add(cleanKey);
+    else set.delete(cleanKey);
+    safeWriteStorageJSON(MEDIA_DELETED_KEYS_STORAGE_KEY, Array.from(set));
+  }
+
+  function isBlobLike(val) {
+    return Boolean(
+      val &&
+      typeof val === 'object' &&
+      typeof val.size === 'number' &&
+      Number.isFinite(val.size) &&
+      val.size >= 0 &&
+      typeof val.type === 'string'
+    );
+  }
+
+  async function isBlobReadable(blob) {
+    if (!isBlobLike(blob)) return false;
+    if (blob.size === 0) return true;
     try {
-      let createdEmpty = false;
-      const reqOld = indexedDB.open('MartinaMediaDB', 1);
-      reqOld.onupgradeneeded = (e) => {
-        if (e.oldVersion === 0) {
-          createdEmpty = true;
-        }
-      };
-      reqOld.onerror = () => {};
-      reqOld.onsuccess = () => {
-        const oldDb = reqOld.result;
-        if (createdEmpty || !oldDb.objectStoreNames.contains('media')) {
-          oldDb.close();
-          try { indexedDB.deleteDatabase('MartinaMediaDB'); } catch (_) {}
-          safeSetStorageItem('media_db_migrated_v1', 'true');
-          return;
-        }
-        const txOld = oldDb.transaction('media', 'readonly');
-        const storeOld = txOld.objectStore('media');
-        const keys = ['bg_photo', 'future_video'];
-        const extracted = [];
-        let readFailed = false;
-        keys.forEach(k => {
-          const getReq = storeOld.get(k);
-          getReq.onsuccess = () => {
-            if (getReq.result !== undefined) {
-              extracted.push({ key: k, val: getReq.result });
-            }
-          };
-          getReq.onerror = () => {
-            readFailed = true;
-          };
-        });
-        txOld.onerror = () => {
-          readFailed = true;
-          oldDb.close();
-        };
-        txOld.onabort = () => {
-          readFailed = true;
-          oldDb.close();
-        };
-        txOld.oncomplete = async () => {
-          oldDb.close();
-          if (readFailed) return;
+      const sample = typeof blob.slice === 'function'
+        ? blob.slice(0, Math.min(64, blob.size))
+        : blob;
+      if (sample && typeof sample.arrayBuffer === 'function') {
+        const buf = await sample.arrayBuffer();
+        return Boolean(buf && buf.byteLength > 0);
+      }
+      if (typeof FileReader !== 'undefined' && sample instanceof Blob) {
+        return await new Promise((resolve) => {
           try {
-            let copiedBgPhoto = false;
-            for (const entry of extracted) {
-              await dbPut(entry.key, entry.val);
-              if (entry.key === 'bg_photo') copiedBgPhoto = true;
-            }
-            safeSetStorageItem('media_db_migrated_v1', 'true');
-            indexedDB.deleteDatabase('MartinaMediaDB');
-            if (copiedBgPhoto && typeof loadSavedBgPhoto === 'function') {
-              loadSavedBgPhoto();
-            }
-          } catch (e) {}
-        };
-      };
-    } catch (e) {}
+            const reader = new FileReader();
+            reader.onload = () => resolve(Boolean(reader.result && reader.result.byteLength > 0));
+            reader.onerror = () => resolve(false);
+            reader.onabort = () => resolve(false);
+            reader.readAsArrayBuffer(sample);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+      // Ambienti senza arrayBuffer/FileReader (es. mock leggeri): verifica presenza payload o size > 0
+      return blob.size > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function isMediaRecordValidAndReadable(key, val) {
+    if (val === undefined || val === null) return false;
+    if (key === 'future_video') {
+      if (typeof val !== 'object' || Array.isArray(val) || !isBlobLike(val.blob)) {
+        return false;
+      }
+      return await isBlobReadable(val.blob);
+    }
+    if (key === 'bg_photo') {
+      if (isBlobLike(val)) {
+        return val.size > 0 && await isBlobReadable(val);
+      }
+      return typeof val === 'string' && val.length > 0;
+    }
+    if (isBlobLike(val)) {
+      return await isBlobReadable(val);
+    }
+    return true;
+  }
+
+  function areBlobsMetadataEquivalent(a, b) {
+    if (!isBlobLike(a) || !isBlobLike(b)) return false;
+    if (a.size !== b.size || a.type !== b.type) return false;
+    if (typeof a.name === 'string' && typeof b.name === 'string' && a.name !== b.name) return false;
+    if (typeof a.lastModified === 'number' && typeof b.lastModified === 'number' && a.lastModified !== b.lastModified) return false;
+    return true;
+  }
+
+  function areMediaRecordsEquivalent(key, a, b) {
+    if (a === b) return true;
+    if (a === undefined || b === undefined || a === null || b === null) return false;
+    if (key === 'future_video') {
+      if (typeof a !== 'object' || typeof b !== 'object') return false;
+      if (!areBlobsMetadataEquivalent(a.blob, b.blob)) return false;
+      return Number(a.recordedAtStreak) === Number(b.recordedAtStreak) &&
+        Number(a.recordedAtMilestone) === Number(b.recordedAtMilestone) &&
+        Number(a.targetMilestone) === Number(b.targetMilestone);
+    }
+    if (isBlobLike(a) && isBlobLike(b)) {
+      return areBlobsMetadataEquivalent(a, b);
+    }
+    try {
+      return JSON.stringify(a) === JSON.stringify(b);
+    } catch (_) {
+      return false;
+    }
   }
 
   function openMediaDB() {
     return new Promise((resolve, reject) => {
-      if (!('indexedDB' in window)) {
+      if (!('indexedDB' in window) || !window.indexedDB) {
         reject(new Error('IndexedDB not supported'));
         return;
       }
-      const req = indexedDB.open('UnPassoAllaVoltaMediaDB', 1);
+      const req = window.indexedDB.open(MEDIA_DB_NAME, MEDIA_DB_VERSION);
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
-        if (!db.objectStoreNames.contains('media')) {
-          db.createObjectStore('media');
+        if (!db.objectStoreNames.contains(MEDIA_DB_STORE)) {
+          db.createObjectStore(MEDIA_DB_STORE);
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -6076,40 +6148,420 @@
     });
   }
 
-  async function dbPut(key, val) {
-    const db = await openMediaDB();
+  function dbPutDirect(db, key, val) {
     return new Promise((resolve, reject) => {
-      const tx = db.transaction('media', 'readwrite');
-      tx.objectStore('media').put(val, key);
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB put error')); };
-      tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB put aborted')); };
+      try {
+        const tx = db.transaction(MEDIA_DB_STORE, 'readwrite');
+        const req = tx.objectStore(MEDIA_DB_STORE).put(val, key);
+        req.onerror = () => reject(req.error || new Error('IndexedDB put request error'));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || req.error || new Error('IndexedDB put error'));
+        tx.onabort = () => reject(tx.error || req.error || new Error('IndexedDB put aborted'));
+      } catch (e) {
+        reject(e);
+      }
     });
+  }
+
+  function dbGetDirect(db, key) {
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = db.transaction(MEDIA_DB_STORE, 'readonly');
+        const req = tx.objectStore(MEDIA_DB_STORE).get(key);
+        let resultValue;
+        req.onsuccess = () => { resultValue = req.result; };
+        req.onerror = () => reject(req.error || new Error('IndexedDB get error'));
+        tx.oncomplete = () => resolve(resultValue);
+        tx.onerror = () => reject(tx.error || req.error || new Error('IndexedDB get tx error'));
+        tx.onabort = () => reject(tx.error || req.error || new Error('IndexedDB get aborted'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  function dbDeleteDirect(db, key) {
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = db.transaction(MEDIA_DB_STORE, 'readwrite');
+        const req = tx.objectStore(MEDIA_DB_STORE).delete(key);
+        req.onerror = () => reject(req.error || new Error('IndexedDB delete request error'));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || req.error || new Error('IndexedDB delete error'));
+        tx.onabort = () => reject(tx.error || req.error || new Error('IndexedDB delete aborted'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  // Apre il vecchio database in sola lettura SENZA mai crearlo se assente e SENZA mai cancellarlo
+  async function openLegacyMediaDBReadOnly() {
+    if (!('indexedDB' in window) || !window.indexedDB) {
+      return { exists: false, db: null };
+    }
+    if (typeof window.indexedDB.databases === 'function') {
+      try {
+        const dbs = await window.indexedDB.databases();
+        if (Array.isArray(dbs)) {
+          const found = dbs.some(d => d && d.name === LEGACY_MEDIA_DB_NAME);
+          if (!found) {
+            return { exists: false, db: null };
+          }
+        }
+      } catch (_) {
+        // Fallback sotto se indexedDB.databases() non è disponibile nel runtime corrente
+      }
+    }
+    return new Promise((resolve, reject) => {
+      let abortedNewCreation = false;
+      let req;
+      try {
+        req = window.indexedDB.open(LEGACY_MEDIA_DB_NAME);
+      } catch (e) {
+        reject(e);
+        return;
+      }
+      req.onupgradeneeded = (e) => {
+        if (e.oldVersion === 0) {
+          abortedNewCreation = true;
+          try {
+            if (e.target && e.target.transaction && typeof e.target.transaction.abort === 'function') {
+              e.target.transaction.abort();
+            }
+          } catch (_) {}
+        }
+      };
+      req.onsuccess = () => {
+        const oldDb = req.result;
+        if (abortedNewCreation) {
+          try { oldDb.close(); } catch (_) {}
+          resolve({ exists: false, db: null });
+          return;
+        }
+        resolve({ exists: true, db: oldDb });
+      };
+      req.onerror = () => {
+        if (abortedNewCreation) {
+          resolve({ exists: false, db: null });
+          return;
+        }
+        reject(req.error || new Error('Legacy IndexedDB open error'));
+      };
+      req.onblocked = () => reject(new Error('Legacy IndexedDB open blocked'));
+    });
+  }
+
+  function readAllRecordsFromLegacyStore(oldDb) {
+    return new Promise((resolve, reject) => {
+      if (!oldDb || !oldDb.objectStoreNames || !oldDb.objectStoreNames.contains(MEDIA_DB_STORE)) {
+        resolve([]);
+        return;
+      }
+      let settled = false;
+      const fail = (err) => {
+        if (settled) return;
+        settled = true;
+        reject(err || new Error('Legacy IndexedDB read error'));
+      };
+      try {
+        const tx = oldDb.transaction(MEDIA_DB_STORE, 'readonly');
+        const store = tx.objectStore(MEDIA_DB_STORE);
+        const records = [];
+
+        const readKeysList = (keys) => {
+          const uniqueKeys = Array.from(new Set(keys));
+          if (uniqueKeys.length === 0) return;
+          uniqueKeys.forEach((k) => {
+            const gReq = store.get(k);
+            gReq.onsuccess = () => {
+              if (gReq.result !== undefined) {
+                records.push({ key: k, val: gReq.result });
+              }
+            };
+            gReq.onerror = () => fail(gReq.error || new Error('Legacy record get error: ' + k));
+          });
+        };
+
+        if (typeof store.getAllKeys === 'function') {
+          const keysReq = store.getAllKeys();
+          keysReq.onsuccess = () => {
+            const discovered = Array.isArray(keysReq.result) ? keysReq.result : [];
+            readKeysList(discovered.length ? discovered : MEDIA_KNOWN_KEYS);
+          };
+          keysReq.onerror = () => fail(keysReq.error || new Error('Legacy getAllKeys error'));
+        } else if (typeof store.openCursor === 'function') {
+          const curReq = store.openCursor();
+          curReq.onsuccess = (ev) => {
+            const cursor = ev.target && ev.target.result;
+            if (cursor) {
+              if (cursor.value !== undefined) {
+                records.push({ key: cursor.key, val: cursor.value });
+              }
+              cursor.continue();
+            }
+          };
+          curReq.onerror = () => fail(curReq.error || new Error('Legacy cursor error'));
+        } else {
+          readKeysList(MEDIA_KNOWN_KEYS);
+        }
+
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          resolve(records);
+        };
+        tx.onerror = () => fail(tx.error || new Error('Legacy transaction error'));
+        tx.onabort = () => fail(tx.error || new Error('Legacy transaction aborted'));
+      } catch (e) {
+        fail(e);
+      }
+    });
+  }
+
+  async function readFromLegacyMediaDBFallback(key) {
+    if (getDeletedMediaKeysSet().has(String(key))) return undefined;
+    let oldDb = null;
+    try {
+      const res = await openLegacyMediaDBReadOnly();
+      if (!res.exists || !res.db) return undefined;
+      oldDb = res.db;
+      if (!oldDb.objectStoreNames || !oldDb.objectStoreNames.contains(MEDIA_DB_STORE)) {
+        return undefined;
+      }
+      return await dbGetDirect(oldDb, key);
+    } catch (_) {
+      return undefined;
+    } finally {
+      if (oldDb) {
+        try { oldDb.close(); } catch (_) {}
+      }
+    }
+  }
+
+  // Migrazione sicura, idempotente, verificata in rilettura e NON distruttiva da MartinaMediaDB a UnPassoAllaVoltaMediaDB
+  function migrateLegacyMediaDBIfNeeded(options = {}) {
+    if (!('indexedDB' in window) || !window.indexedDB) {
+      return Promise.resolve({ status: 'unsupported', migratedKeys: [], skippedExistingKeys: [] });
+    }
+    const force = Boolean(options && options.force);
+    const currentState = getMediaMigrationState();
+    if (!force && currentState.status === 'completed') {
+      return Promise.resolve({
+        status: 'completed',
+        alreadyCompleted: true,
+        migratedKeys: Array.isArray(currentState.migratedKeys) ? currentState.migratedKeys : [],
+        skippedExistingKeys: Array.isArray(currentState.skippedExistingKeys) ? currentState.skippedExistingKeys : [],
+        legacyPresent: Boolean(currentState.legacyPresent)
+      });
+    }
+    if (mediaMigrationPromise && !force) {
+      return mediaMigrationPromise;
+    }
+
+    const runMigration = (async () => {
+      const migratedKeys = new Set(Array.isArray(currentState.migratedKeys) ? currentState.migratedKeys : []);
+      const skippedExistingKeys = new Set(Array.isArray(currentState.skippedExistingKeys) ? currentState.skippedExistingKeys : []);
+      const deletedKeys = getDeletedMediaKeysSet();
+      let oldDb = null;
+      let targetDb = null;
+      let legacyPresent = false;
+
+      try {
+        saveMediaMigrationState({
+          status: 'in_progress',
+          startedAt: Date.now(),
+          migratedKeys: Array.from(migratedKeys),
+          skippedExistingKeys: Array.from(skippedExistingKeys),
+          legacyPresent: Boolean(currentState.legacyPresent)
+        });
+
+        const legacyOpen = await openLegacyMediaDBReadOnly();
+        if (!legacyOpen.exists || !legacyOpen.db) {
+          const doneState = {
+            status: 'completed',
+            verifiedAt: Date.now(),
+            migratedKeys: Array.from(migratedKeys),
+            skippedExistingKeys: Array.from(skippedExistingKeys),
+            legacyPresent: false
+          };
+          saveMediaMigrationState(doneState);
+          safeSetStorageItem('media_db_migrated_v1', 'true');
+          return doneState;
+        }
+
+        legacyPresent = true;
+        oldDb = legacyOpen.db;
+        const legacyRecords = await readAllRecordsFromLegacyStore(oldDb);
+        try { oldDb.close(); } catch (_) {}
+        oldDb = null;
+
+        if (legacyRecords.length === 0) {
+          const emptyDoneState = {
+            status: 'completed',
+            verifiedAt: Date.now(),
+            migratedKeys: Array.from(migratedKeys),
+            skippedExistingKeys: Array.from(skippedExistingKeys),
+            legacyPresent: true
+          };
+          saveMediaMigrationState(emptyDoneState);
+          safeSetStorageItem('media_db_migrated_v1', 'true');
+          return emptyDoneState;
+        }
+
+        targetDb = await openMediaDB();
+        let copiedBgPhoto = false;
+        let copiedFutureVideo = false;
+
+        for (const entry of legacyRecords) {
+          const k = String(entry.key);
+          if (deletedKeys.has(k)) {
+            skippedExistingKeys.add(k);
+            continue;
+          }
+
+          const existingDst = await dbGetDirect(targetDb, entry.key);
+          if (existingDst !== undefined) {
+            const existingReadable = await isMediaRecordValidAndReadable(k, existingDst);
+            if (existingReadable && areMediaRecordsEquivalent(k, entry.val, existingDst)) {
+              // Già migrato in modo identico e leggibile: skip idempotente
+              migratedKeys.add(k);
+              continue;
+            }
+            if (existingReadable) {
+              // Collisione con record già presente e valido nel DB di destinazione: NON sovrascrivere
+              skippedExistingKeys.add(k);
+              continue;
+            }
+            // Se il record di destinazione risulta corrotto/illeggibile, verifica se la sorgente è valida prima di riparare
+            const sourceReadable = await isMediaRecordValidAndReadable(k, entry.val);
+            if (!sourceReadable) {
+              throw new Error('Both destination and legacy records unreadable for key: ' + k);
+            }
+          }
+
+          await dbPutDirect(targetDb, entry.key, entry.val);
+
+          // Verifica obbligatoria di rilettura e integrità sul database di destinazione
+          const readBack = await dbGetDirect(targetDb, entry.key);
+          const readBackValid = await isMediaRecordValidAndReadable(k, readBack);
+          const readBackMatches = areMediaRecordsEquivalent(k, entry.val, readBack);
+          if (!readBackValid || !readBackMatches) {
+            throw new Error('Media migration verification failed for key: ' + k);
+          }
+
+          migratedKeys.add(k);
+          if (k === 'bg_photo') copiedBgPhoto = true;
+          if (k === 'future_video') copiedFutureVideo = true;
+
+          // Checkpoint progressivo in caso di interruzione a metà migrazione
+          saveMediaMigrationState({
+            status: 'in_progress',
+            startedAt: Date.now(),
+            migratedKeys: Array.from(migratedKeys),
+            skippedExistingKeys: Array.from(skippedExistingKeys),
+            legacyPresent: true
+          });
+        }
+
+        try { targetDb.close(); } catch (_) {}
+        targetDb = null;
+
+        // NOTA SEC-A11: il database originale MartinaMediaDB NON viene cancellato automaticamente
+        const finalState = {
+          status: 'completed',
+          verifiedAt: Date.now(),
+          migratedKeys: Array.from(migratedKeys),
+          skippedExistingKeys: Array.from(skippedExistingKeys),
+          legacyPresent: true
+        };
+        saveMediaMigrationState(finalState);
+        safeSetStorageItem('media_db_migrated_v1', 'true');
+
+        if (copiedBgPhoto && typeof loadSavedBgPhoto === 'function') {
+          loadSavedBgPhoto();
+        }
+        if (copiedFutureVideo && typeof refreshVideoCapsuleState === 'function') {
+          refreshVideoCapsuleState();
+        }
+        return finalState;
+      } catch (err) {
+        const failedState = {
+          status: 'failed',
+          failedAt: Date.now(),
+          migratedKeys: Array.from(migratedKeys),
+          skippedExistingKeys: Array.from(skippedExistingKeys),
+          legacyPresent,
+          lastError: isQuotaExceededError(err) ? 'QuotaExceededError' : String((err && (err.name || err.message)) || 'MigrationError')
+        };
+        saveMediaMigrationState(failedState);
+        return failedState;
+      } finally {
+        if (oldDb) {
+          try { oldDb.close(); } catch (_) {}
+        }
+        if (targetDb) {
+          try { targetDb.close(); } catch (_) {}
+        }
+        mediaMigrationPromise = null;
+      }
+    })();
+
+    mediaMigrationPromise = runMigration;
+    return runMigration;
+  }
+
+  async function ensureMediaDBReady() {
+    try {
+      await migrateLegacyMediaDBIfNeeded();
+    } catch (_) {}
+  }
+
+  async function dbPut(key, val) {
+    await ensureMediaDBReady();
+    const db = await openMediaDB();
+    try {
+      await dbPutDirect(db, key, val);
+      markMediaKeyDeleted(key, false);
+    } finally {
+      try { db.close(); } catch (_) {}
+    }
   }
 
   async function dbGet(key) {
-    const db = await openMediaDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('media', 'readonly');
-      const req = tx.objectStore('media').get(key);
-      let resultValue;
-      req.onsuccess = () => { resultValue = req.result; };
-      req.onerror = () => { db.close(); reject(req.error || new Error('IndexedDB get error')); };
-      tx.oncomplete = () => { db.close(); resolve(resultValue); };
-      tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB get tx error')); };
-      tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB get aborted')); };
-    });
+    await ensureMediaDBReady();
+    let db = null;
+    try {
+      db = await openMediaDB();
+      const val = await dbGetDirect(db, key);
+      if (val !== undefined) return val;
+    } catch (err) {
+      // Se il DB nuovo non è temporaneamente disponibile e la migrazione non è completata, prova fallback in sola lettura
+      if (getMediaMigrationState().status !== 'completed') {
+        const fallback = await readFromLegacyMediaDBFallback(key);
+        if (fallback !== undefined) return fallback;
+      }
+      throw err;
+    } finally {
+      if (db) {
+        try { db.close(); } catch (_) {}
+      }
+    }
+    if (getMediaMigrationState().status !== 'completed') {
+      return await readFromLegacyMediaDBFallback(key);
+    }
+    return undefined;
   }
 
   async function dbDelete(key) {
+    await ensureMediaDBReady();
     const db = await openMediaDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction('media', 'readwrite');
-      tx.objectStore('media').delete(key);
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = () => { db.close(); reject(tx.error || new Error('IndexedDB delete error')); };
-      tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB delete aborted')); };
-    });
+    try {
+      await dbDeleteDirect(db, key);
+      markMediaKeyDeleted(key, true);
+    } finally {
+      try { db.close(); } catch (_) {}
+    }
   }
 
   // --- COLORI, MODALITÀ SERA (AUTOMATICO / CHIARO / SCURO) E FOTO CORNICE ---
@@ -6305,7 +6757,12 @@
       await loadSavedBgPhoto();
       showToast(getLang() === 'en' ? 'Background photo applied' : 'Foto sfondo applicata con cornice colorata');
     } catch (e) {
-      showToast(getLang() === 'en' ? 'Could not save background photo' : 'Impossibile salvare la foto sfondo su questo dispositivo');
+      const en = getLang() === 'en';
+      if (isQuotaExceededError(e)) {
+        showToast(en ? 'Not enough storage space to save background photo' : 'Spazio di archiviazione esaurito: impossibile salvare la foto sfondo');
+      } else {
+        showToast(en ? 'Could not save background photo' : 'Impossibile salvare la foto sfondo su questo dispositivo');
+      }
     } finally {
       event.target.value = '';
     }
@@ -6467,7 +6924,12 @@
       showToast(getLang() === 'en' ? `Video message saved for day ${milestone + 10}!` : `Videomessaggio salvato per il ${milestone + 10}° giorno!`);
       showView('view-home');
     } catch (e) {
-      showToast(getLang() === 'en' ? 'Could not save video message' : 'Impossibile salvare il videomessaggio sul dispositivo');
+      const en = getLang() === 'en';
+      if (isQuotaExceededError(e)) {
+        showToast(en ? 'Not enough storage space to save video message' : 'Spazio di archiviazione esaurito: impossibile salvare il videomessaggio');
+      } else {
+        showToast(en ? 'Could not save video message' : 'Impossibile salvare il videomessaggio sul dispositivo');
+      }
     } finally {
       event.target.value = '';
     }
