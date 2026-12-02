@@ -1,0 +1,706 @@
+/* ============================================================================
+   Un Passo Alla Volta — Identità Grafica "Il Faro" (Tema Faro — Fase 2)
+   Tutte le regole sono confinate a html[data-visual-theme="faro"] oppure ai
+   componenti dedicati del selettore/anteprima: "La Radice" resta invariata.
+
+   Specifica artistica vincolante:
+   Le quattro ambientazioni Alba (dawn), Giorno (day), Tramonto (dusk) e
+   Notte (night) hanno pari dignità progettuale, palette autonoma, superfici
+   dedicate e contrasto WCAG AA/AAA verificato.
+   ============================================================================ */
+
+/* --- Layer scenografico fisso condiviso (invisibile in La Radice) --- */
+.faro-scene-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    var(--faro-sky-top, #3E88C7) 0%,
+    var(--faro-sky-mid, #7AB9E3) 54%,
+    var(--faro-sky-horizon, #D6EEF9) 100%
+  );
+  transition: background 2.2s ease, opacity 0.45s ease;
+}
+
+html[data-visual-theme="faro"] .faro-scene-layer {
+  display: block;
+}
+
+/* Quando Il Faro è attivo, la foto di La Radice resta intatta in MediaDB ma nascosta */
+html[data-visual-theme="faro"] .photo-frame-layer {
+  display: none !important;
+}
+
+.faro-scene-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Transizioni fluide GPU-friendly tra gli aggiornamenti ogni 60s */
+.faro-sky-stop-top { stop-color: var(--faro-sky-top); transition: stop-color 2.2s ease; }
+.faro-sky-stop-mid { stop-color: var(--faro-sky-mid); transition: stop-color 2.2s ease; }
+.faro-sky-stop-horizon { stop-color: var(--faro-sky-horizon); transition: stop-color 2.2s ease; }
+.faro-sea-stop-top { stop-color: var(--faro-sea-top); transition: stop-color 2.2s ease; }
+.faro-sea-stop-bot { stop-color: var(--faro-sea-bot); transition: stop-color 2.2s ease; }
+
+.faro-hill-far { fill: var(--faro-hill-far); transition: fill 2.2s ease; }
+.faro-hill-mid { fill: var(--faro-hill-mid); transition: fill 2.2s ease; }
+.faro-hill-near { fill: var(--faro-hill-near); transition: fill 2.2s ease; }
+.faro-tower-body { fill: var(--faro-tower-body); transition: fill 2.0s ease; }
+.faro-tower-shade { fill: var(--faro-tower-shade); transition: fill 2.0s ease; }
+.faro-tower-band { fill: var(--faro-tower-band); transition: fill 2.0s ease; }
+.faro-tower-dome { fill: var(--faro-tower-dome); transition: fill 2.0s ease; }
+.faro-water-shimmer {
+  fill: var(--faro-water-shimmer);
+  opacity: var(--faro-shimmer-opacity, 0.28);
+  transition: fill 2.0s ease, opacity 1.8s ease;
+}
+
+.faro-horizon-glow {
+  opacity: var(--faro-horizon-glow-opacity, 0.45);
+  transition: opacity 2.0s ease, transform 2.2s ease;
+  transform: translate3d(var(--faro-glow-shift-x, 0px), 0, 0);
+}
+
+.faro-sun-group {
+  opacity: var(--faro-sun-opacity, 0);
+  transform: translate3d(var(--faro-sun-x, 240px), var(--faro-sun-y, 240px), 0);
+  transition: transform 2.4s ease-out, opacity 1.8s ease;
+  will-change: transform, opacity;
+}
+
+.faro-moon-group {
+  opacity: var(--faro-moon-opacity, 0);
+  transform: translate3d(var(--faro-moon-x, 120px), var(--faro-moon-y, 170px), 0);
+  transition: transform 2.4s ease-out, opacity 1.8s ease;
+  will-change: transform, opacity;
+}
+
+.faro-stars-group {
+  opacity: var(--faro-stars-opacity, 0);
+  transition: opacity 2.0s ease;
+}
+
+.faro-star-cohort-a { animation: faroStarTwinkle 7.5s ease-in-out infinite; will-change: opacity; }
+.faro-star-cohort-b { animation: faroStarTwinkle 9.8s ease-in-out 2.4s infinite; will-change: opacity; }
+.faro-star-cohort-c { animation: faroStarTwinkle 11.4s ease-in-out 4.8s infinite; will-change: opacity; }
+
+@keyframes faroStarTwinkle {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.42; }
+}
+
+.faro-lantern-core {
+  opacity: var(--faro-lantern-opacity, 0);
+  transition: opacity 1.8s ease;
+}
+
+.faro-beam-wrap {
+  opacity: var(--faro-beam-opacity, 0);
+  transition: opacity 2.0s ease;
+}
+
+.faro-beam-sweep {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: faroBeamSweep 14s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes faroBeamSweep {
+  0%   { transform: rotate(-11deg) scaleX(0.96); opacity: 0.84; }
+  25%  { transform: rotate(2deg) scaleX(1.03); opacity: 1.0; }
+  50%  { transform: rotate(13deg) scaleX(0.95); opacity: 0.80; }
+  75%  { transform: rotate(-1deg) scaleX(1.02); opacity: 0.98; }
+  100% { transform: rotate(-11deg) scaleX(0.96); opacity: 0.84; }
+}
+
+/* Sospensione automatica animazioni in background, con blocco PIN o reduced-motion */
+html.faro-paused .faro-star-cohort-a,
+html.faro-paused .faro-star-cohort-b,
+html.faro-paused .faro-star-cohort-c,
+html.faro-paused .faro-beam-sweep {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faro-star-cohort-a,
+  .faro-star-cohort-b,
+  .faro-star-cohort-c,
+  .faro-beam-sweep {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   1. AMBIENTAZIONE ALBA (dawn) — Costa mattutina calda, luce radente pesca/blu
+   ============================================================================ */
+html[data-visual-theme="faro"][data-sky-phase="dawn"] {
+  color-scheme: light;
+  --faro-sky-top: #74A1C6;
+  --faro-sky-mid: #DDB5B1;
+  --faro-sky-horizon: #F8D7B6;
+  --faro-sea-top: #A3BBD0;
+  --faro-sea-bot: #7695AF;
+  --faro-hill-far: #8A9AB0;
+  --faro-hill-mid: #698194;
+  --faro-hill-near: #486170;
+  --faro-tower-body: #FBF4EB;
+  --faro-tower-shade: #DFC8BA;
+  --faro-tower-band: #B85B46;
+  --faro-tower-dome: #506472;
+  --faro-water-shimmer: #FFE4C4;
+  --faro-shimmer-opacity: 0.42;
+  --faro-horizon-glow-color: #FFD9AE;
+
+  --bg: #F3E4DB;
+  --ivory: #FFF8F2;
+  --sand: #E6CFC2;
+  --soft-sand: #E6CFC2;
+  --card: rgba(255, 249, 244, 0.91);
+  --surface-elevated: #FFFDFB;
+  --surface-subtle: rgba(164, 79, 57, 0.10);
+  --border-soft: rgba(164, 114, 94, 0.34);
+  --border-hairline: rgba(164, 114, 94, 0.22);
+  --accent: #A44F39;
+  --accent-dark: #6E3324;
+  --text: #272226;
+  --muted: #5C5052;
+  --emergency: #C9523D;
+  --green-btn: #2F7D5B;
+  --green-soft: #E6F4EC;
+  --red-btn: #BD3E39;
+  --red-soft: #FCEAE9;
+  --shadow-sm: 0 2px 10px rgba(72, 46, 38, 0.07);
+  --shadow-md: 0 8px 24px rgba(72, 46, 38, 0.10);
+}
+
+/* ============================================================================
+   2. AMBIENTAZIONE GIORNO (day) — Costa luminosa diurna autonoma e cristallina
+   ============================================================================ */
+html[data-visual-theme="faro"][data-sky-phase="day"] {
+  color-scheme: light;
+  --faro-sky-top: #3C87C6;
+  --faro-sky-mid: #7CBBE5;
+  --faro-sky-horizon: #D8F0FA;
+  --faro-sea-top: #529BC6;
+  --faro-sea-bot: #2D729E;
+  --faro-hill-far: #7DA8A0;
+  --faro-hill-mid: #5A8E7D;
+  --faro-hill-near: #3B6B5A;
+  --faro-tower-body: #FFFFFF;
+  --faro-tower-shade: #D3E3ED;
+  --faro-tower-band: #B9473D;
+  --faro-tower-dome: #2C4A5E;
+  --faro-water-shimmer: #FFFFFF;
+  --faro-shimmer-opacity: 0.36;
+  --faro-horizon-glow-color: #FFF7DC;
+
+  --bg: #DCEEF8;
+  --ivory: #F5FAFD;
+  --sand: #C7DCE8;
+  --soft-sand: #C7DCE8;
+  --card: rgba(252, 254, 255, 0.92);
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: rgba(30, 107, 138, 0.09);
+  --border-soft: rgba(48, 108, 140, 0.28);
+  --border-hairline: rgba(48, 108, 140, 0.18);
+  --accent: #1E6B8A;
+  --accent-dark: #144960;
+  --text: #1A2C38;
+  --muted: #465F70;
+  --emergency: #C9523D;
+  --green-btn: #2A7D5F;
+  --green-soft: #E4F4EE;
+  --red-btn: #C03F3B;
+  --red-soft: #FCEAE9;
+  --shadow-sm: 0 2px 10px rgba(20, 56, 78, 0.06);
+  --shadow-md: 0 8px 24px rgba(20, 56, 78, 0.10);
+}
+
+/* ============================================================================
+   3. AMBIENTAZIONE TRAMONTO (dusk) — Crepuscolo costiero ambra, corallo e indaco
+   ============================================================================ */
+html[data-visual-theme="faro"][data-sky-phase="dusk"] {
+  color-scheme: dark;
+  --faro-sky-top: #262144;
+  --faro-sky-mid: #7A435C;
+  --faro-sky-horizon: #E48559;
+  --faro-sea-top: #4B3554;
+  --faro-sea-bot: #241A33;
+  --faro-hill-far: #4B354F;
+  --faro-hill-mid: #35253E;
+  --faro-hill-near: #22192B;
+  --faro-tower-body: #6C5A72;
+  --faro-tower-shade: #423549;
+  --faro-tower-band: #A64E46;
+  --faro-tower-dome: #2B2135;
+  --faro-water-shimmer: #FFB87A;
+  --faro-shimmer-opacity: 0.34;
+  --faro-horizon-glow-color: #FFAE70;
+
+  --bg: #241D35;
+  --ivory: #2C223B;
+  --sand: #4B3A5C;
+  --soft-sand: #4B3A5C;
+  --card: rgba(39, 30, 52, 0.91);
+  --surface-elevated: #342845;
+  --surface-subtle: rgba(240, 163, 110, 0.12);
+  --border-soft: rgba(232, 165, 132, 0.28);
+  --border-hairline: rgba(232, 165, 132, 0.18);
+  --accent: #F0A36E;
+  --accent-dark: #F7C9A4;
+  --text: #F6EFEA;
+  --muted: #C7B6C0;
+  --emergency: #F0856D;
+  --green-btn: #6CC79E;
+  --green-soft: rgba(108, 199, 158, 0.17);
+  --red-btn: #F08B84;
+  --red-soft: rgba(240, 139, 132, 0.17);
+  --shadow-sm: 0 2px 12px rgba(10, 6, 18, 0.30);
+  --shadow-md: 0 10px 28px rgba(10, 6, 18, 0.42);
+}
+
+/* ============================================================================
+   4. AMBIENTAZIONE NOTTE (night) — Notte stellata costiera, luna e fascio faro
+   ============================================================================ */
+html[data-visual-theme="faro"][data-sky-phase="night"] {
+  color-scheme: dark;
+  --faro-sky-top: #091222;
+  --faro-sky-mid: #12233C;
+  --faro-sky-horizon: #1E3959;
+  --faro-sea-top: #122740;
+  --faro-sea-bot: #091321;
+  --faro-hill-far: #15283E;
+  --faro-hill-mid: #0F1F32;
+  --faro-hill-near: #0A1523;
+  --faro-tower-body: #344B66;
+  --faro-tower-shade: #1F3044;
+  --faro-tower-band: #6A3A44;
+  --faro-tower-dome: #172536;
+  --faro-water-shimmer: #C9DFF4;
+  --faro-shimmer-opacity: 0.26;
+  --faro-horizon-glow-color: #355D88;
+
+  --bg: #0D1829;
+  --ivory: #152438;
+  --sand: #2A415E;
+  --soft-sand: #2A415E;
+  --card: rgba(18, 31, 49, 0.91);
+  --surface-elevated: #1B2D45;
+  --surface-subtle: rgba(169, 208, 238, 0.11);
+  --border-soft: rgba(145, 186, 222, 0.26);
+  --border-hairline: rgba(145, 186, 222, 0.17);
+  --accent: #E8C374;
+  --accent-dark: #A9D0EE;
+  --text: #EEF3F8;
+  --muted: #AFC1D4;
+  --emergency: #EF856E;
+  --green-btn: #68C49C;
+  --green-soft: rgba(104, 196, 156, 0.16);
+  --red-btn: #EF8C86;
+  --red-soft: rgba(239, 140, 134, 0.16);
+  --shadow-sm: 0 2px 12px rgba(0, 5, 14, 0.34);
+  --shadow-md: 0 10px 28px rgba(0, 5, 14, 0.46);
+}
+
+/* ============================================================================
+   Rifinitura superfici UI condivise per Tema Faro (contrasto e leggibilità)
+   ============================================================================ */
+html[data-visual-theme="faro"] body {
+  background-color: transparent;
+}
+
+html[data-visual-theme="faro"] .header-card,
+html[data-visual-theme="faro"] .card {
+  background: var(--card);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-md);
+}
+
+html[data-visual-theme="faro"] .bottom-tab-bar {
+  background: var(--card);
+  border-top: 1px solid var(--border-soft);
+  backdrop-filter: blur(10px);
+}
+
+html[data-visual-theme="faro"][data-theme="light"] .bottom-tab-btn.active {
+  background: var(--surface-subtle);
+  color: var(--accent-dark);
+}
+
+html[data-visual-theme="faro"][data-theme="dark"] .bottom-tab-btn.active {
+  background: var(--surface-subtle);
+  color: var(--accent-dark);
+}
+
+html[data-visual-theme="faro"][data-theme="light"] .btn-primary,
+html[data-visual-theme="faro"][data-theme="light"] .appearance-opt-btn.active,
+html[data-visual-theme="faro"][data-theme="light"] .med-mode-btn.selected,
+html[data-visual-theme="faro"][data-theme="light"] .med-day-pill.active {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+html[data-visual-theme="faro"][data-theme="dark"] .btn-primary,
+html[data-visual-theme="faro"][data-theme="dark"] .appearance-opt-btn.active,
+html[data-visual-theme="faro"][data-theme="dark"] .med-mode-btn.selected,
+html[data-visual-theme="faro"][data-theme="dark"] .med-day-pill.active,
+html[data-visual-theme="faro"][data-theme="dark"] .range-pill.active,
+html[data-visual-theme="faro"][data-theme="dark"] .emergency-preset-btn.selected,
+html[data-visual-theme="faro"][data-theme="dark"] #med-confirm-overlay .med-confirm-btn-primary {
+  background: var(--accent);
+  color: #131B26;
+}
+
+/* Sfera respirazione: contrasto garantito in tutte e 4 le ambientazioni */
+html[data-visual-theme="faro"][data-sky-phase="dawn"] .breath-orb {
+  background: linear-gradient(145deg, #A44F39, #6E3324);
+  color: #FFFFFF;
+}
+html[data-visual-theme="faro"][data-sky-phase="dawn"] .breath-phase-lbl {
+  color: #FFFFFF;
+}
+
+html[data-visual-theme="faro"][data-sky-phase="day"] .breath-orb {
+  background: linear-gradient(145deg, #1E6B8A, #144960);
+  color: #FFFFFF;
+}
+html[data-visual-theme="faro"][data-sky-phase="day"] .breath-phase-lbl {
+  color: #FFFFFF;
+}
+
+html[data-visual-theme="faro"][data-sky-phase="dusk"] .breath-orb {
+  background: linear-gradient(145deg, #F7C9A4, #F0A36E);
+  color: #1E1629;
+}
+html[data-visual-theme="faro"][data-sky-phase="dusk"] .breath-phase-lbl {
+  color: #1E1629;
+}
+
+html[data-visual-theme="faro"][data-sky-phase="night"] .breath-orb {
+  background: linear-gradient(145deg, #E8C374, #A9D0EE);
+  color: #101A28;
+}
+html[data-visual-theme="faro"][data-sky-phase="night"] .breath-phase-lbl {
+  color: #101A28;
+}
+
+/* Dedica, stat-box e riepilogo 7 gg coerenti con le 4 atmosfere */
+html[data-visual-theme="faro"][data-sky-phase="dusk"] .dedication-card,
+html[data-visual-theme="faro"][data-sky-phase="dusk"] .weekly-quote-box,
+html[data-visual-theme="faro"][data-sky-phase="dusk"] .stat-box {
+  background: linear-gradient(150deg, #352947 0%, #291F38 100%);
+  border-color: var(--border-soft);
+}
+
+html[data-visual-theme="faro"][data-sky-phase="night"] .dedication-card,
+html[data-visual-theme="faro"][data-sky-phase="night"] .weekly-quote-box,
+html[data-visual-theme="faro"][data-sky-phase="night"] .stat-box {
+  background: linear-gradient(150deg, #1A2D46 0%, #132236 100%);
+  border-color: var(--border-soft);
+}
+
+/* Schermata PIN sempre opaca e protettiva */
+html[data-visual-theme="faro"] .pin-overlay {
+  background-color: var(--bg);
+}
+
+/* ============================================================================
+   Selettore identità grafica, Anteprima e Controlli Tema Faro nelle Impostazioni
+   ============================================================================ */
+.visual-theme-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.visual-theme-card {
+  border-radius: 16px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--surface-elevated);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.visual-theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-subtle), var(--shadow-sm);
+}
+
+.visual-theme-thumb {
+  height: 66px;
+  border-radius: 11px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid var(--border-hairline);
+}
+
+.visual-theme-thumb-radice {
+  background: linear-gradient(145deg, #E6F0EC 0%, #F7F5EF 55%, #D8CFC0 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+}
+
+.visual-theme-thumb-faro {
+  background: linear-gradient(180deg, #3C87C6 0%, #99C9E8 55%, #F4CFA8 100%);
+}
+
+.visual-theme-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.visual-theme-card-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.visual-theme-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--accent-dark);
+}
+
+.visual-theme-card.active .visual-theme-badge {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .visual-theme-card.active .visual-theme-badge {
+  color: #131B26;
+}
+
+.visual-theme-card-desc {
+  font-size: 0.74rem;
+  color: var(--muted);
+  line-height: 1.35;
+  margin: 0;
+}
+
+.visual-theme-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.visual-theme-mini-btn {
+  flex: 1 1 0;
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.visual-theme-mini-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .visual-theme-mini-btn.primary {
+  color: #131B26;
+}
+
+/* Pannello configurazione Tema Faro */
+.faro-settings-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faro-sky-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.faro-sky-btn {
+  padding: 9px 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.faro-sky-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .faro-sky-btn.active {
+  color: #131B26;
+}
+
+.faro-status-pill {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+  color: var(--text);
+}
+
+.faro-city-box {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-soft);
+  border-radius: 13px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.faro-city-results {
+  max-height: 190px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.faro-city-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.faro-city-item:hover,
+.faro-city-item:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Barra flottante Modalità Anteprima dal vivo (non ancora salvato) */
+.faro-preview-bar {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 15000;
+  max-width: 460px;
+  margin: 0 auto;
+  background: var(--card);
+  color: var(--text);
+  border: 1.5px solid var(--accent);
+  border-radius: 18px;
+  padding: 11px 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.faro-preview-bar.show {
+  display: flex;
+}
+
+.faro-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--accent-dark);
+}
+
+.faro-preview-phases {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.faro-preview-phase-btn {
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.faro-preview-phase-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .faro-preview-phase-btn.active {
+  color: #131B26;
+}
+
+.faro-preview-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.faro-preview-actions button {
+  flex: 1 1 0;
+  padding: 9px 10px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid var(--border-soft);
+}
+
+.faro-preview-apply {
+  background: var(--accent);
+  border-color: var(--accent) !important;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .faro-preview-apply {
+  color: #131B26;
+}
+
+.faro-preview-cancel {
+  background: var(--surface-elevated);
+  color: var(--text);
+}
