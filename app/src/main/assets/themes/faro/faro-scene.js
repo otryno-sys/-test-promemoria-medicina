@@ -1,7 +1,9 @@
 /**
- * Un Passo Alla Volta — Tema Faro (Fase 2)
- * Controller scenografico, persistenza indipendente, anteprima live senza salvataggio
- * e ciclo di aggiornamento astronomico ogni 60 secondi con pausa in background/blocco.
+ * Un Passo Alla Volta — Tema Faro (Fase 2B)
+ * Controller scenografico fotorealistico a livelli indipendenti (L0–L6),
+ * movimento continuo di Sole e Luna (inclusa Luna diurna quando sopra l'orizzonte),
+ * tono adattivo del saluto, montaggio lazy a 0 MB per La Radice, persistenza
+ * indipendente, anteprima live senza salvataggio e ciclo di aggiornamento 60s.
  *
  * Dipende localmente da window.FaroAstronomy e window.FaroCities (Fase 1).
  * Nessuna dipendenza di rete, nessuna modifica a La Radice o MediaDB.
@@ -28,12 +30,34 @@
   const VALID_PHASES = ['dawn', 'day', 'dusk', 'night'];
   const UPDATE_INTERVAL_MS = 60000;
 
-  // Palette colori barra di sistema per ciascuna delle 4 ambientazioni paritarie
+  // Asset WebP fotorealistici (caricati SOLO quando Il Faro è attivo o in anteprima)
+  const ASSET_BASE = 'themes/faro/assets/';
+  const LANDSCAPE_ASSETS = {
+    dawn: ASSET_BASE + 'faro-landscape-alba.webp',
+    day: ASSET_BASE + 'faro-landscape-giorno.webp',
+    dusk: ASSET_BASE + 'faro-landscape-tramonto.webp',
+    night: ASSET_BASE + 'faro-landscape-notte.webp'
+  };
+  const MILKYWAY_ASSET = ASSET_BASE + 'faro-milkyway.webp';
+  const BEAMS_ASSET = ASSET_BASE + 'faro-beams.webp';
+
+  // Geometria esatta misurata sugli asset 1080x1320 (orizzonte marino a 27.67% dall'alto dello stage)
+  const STAGE_ASPECT = 1080 / 1320;
+  const STAGE_HORIZON_RATIO = 0.2767;
+
+  // Palette colori barra di sistema e cielo base per ciascuna delle 4 ambientazioni paritarie
   const PHASE_BAR_META = {
     dawn:  { bg: '#F3E4DB', isDark: false },
     day:   { bg: '#DCEEF8', isDark: false },
     dusk:  { bg: '#241D35', isDark: true },
     night: { bg: '#0D1829', isDark: true }
+  };
+
+  const PHASE_SKY_PALETTES = {
+    dawn:  { top: '#6C84B2', mid: '#D8ADAA', horizon: '#F9D4B2' },
+    day:   { top: '#2B8AE0', mid: '#6CB8EE', horizon: '#CEEBF9' },
+    dusk:  { top: '#2C3F67', mid: '#9C6C80', horizon: '#F0985C' },
+    night: { top: '#091426', mid: '#132B4A', horizon: '#243E5E' }
   };
 
   // Fallback offline se l'utente non ha selezionato una città (non blocca mai l'uso)
@@ -42,8 +66,13 @@
   // Stato runtime in memoria (previewState non viene MAI persistito su localStorage)
   let previewState = null; // null | { themeId: 'radice' | 'faro', phaseOverride: null | 'dawn'|'day'|'dusk'|'night' }
   let updateTimerId = null;
+  let resizeTimerId = null;
+  let resizeBound = false;
   let isPausedState = false;
   let sceneMounted = false;
+  let activeLandscapeSlot = 'a';
+  let activeLandscapePhase = null;
+  let lastEffectiveThemeId = null;
   let lastComputedSnapshot = null;
   let hostHooks = {
     getLang: () => 'it',
@@ -51,6 +80,7 @@
     isLocked: () => false,
     applyRadiceAppearance: () => {},
     syncSystemBars: () => {},
+    onVisualThemeChanged: () => {},
     showToast: () => {},
     safeSetStorage: (k, v) => { try { root.localStorage.setItem(k, String(v)); return true; } catch (_) { return false; } },
     safeRemoveStorage: (k) => { try { root.localStorage.removeItem(k); return true; } catch (_) { return false; } }
@@ -70,6 +100,145 @@
 
   function getDoc() {
     return root && root.document ? root.document : null;
+  }
+
+  function clamp(val, min, max) {
+    if (!Number.isFinite(val)) return min;
+    return Math.min(max, Math.max(min, val));
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    if (edge0 === edge1) return x < edge0 ? 0 : 1;
+    const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Utilità colore e contrasto WCAG per il saluto adattivo (bianco <-> nero)
+  // ---------------------------------------------------------------------------
+  function hexToRgb(hex) {
+    const clean = String(hex || '#000000').replace('#', '').trim();
+    if (clean.length === 3) {
+      return [
+        parseInt(clean[0] + clean[0], 16),
+        parseInt(clean[1] + clean[1], 16),
+        parseInt(clean[2] + clean[2], 16)
+      ];
+    }
+    return [
+      parseInt(clean.slice(0, 2), 16) || 0,
+      parseInt(clean.slice(2, 4), 16) || 0,
+      parseInt(clean.slice(4, 6), 16) || 0
+    ];
+  }
+
+  function rgbToHex(r, g, b) {
+    const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
+  function mixRgb(a, b, t) {
+    const u = clamp(t, 0, 1);
+    return [
+      a[0] + (b[0] - a[0]) * u,
+      a[1] + (b[1] - a[1]) * u,
+      a[2] + (b[2] - a[2]) * u
+    ];
+  }
+
+  function relativeLuminance(rgb) {
+    const conv = (v) => {
+      const s = clamp(v, 0, 255) / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * conv(rgb[0]) + 0.7152 * conv(rgb[1]) + 0.0722 * conv(rgb[2]);
+  }
+
+  function contrastRatio(rgb1, rgb2) {
+    const l1 = relativeLuminance(rgb1);
+    const l2 = relativeLuminance(rgb2);
+    const hi = Math.max(l1, l2);
+    const lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  /**
+   * Calcola il colore del saluto adattivo (scala dal bianco al nero-ardesia)
+   * rispetto al cielo effettivo dietro la fascia superiore (y ~ 11%–22%).
+   */
+  function computeAdaptiveWelcomeTone(skyPhase, skyTopHex, skyMidHex) {
+    const pal = PHASE_SKY_PALETTES[skyPhase] || PHASE_SKY_PALETTES.day;
+    const topRgb = hexToRgb(skyTopHex || pal.top);
+    const midRgb = hexToRgb(skyMidHex || pal.mid);
+    // Fascia del saluto: ~68% skyTop + 32% skyMid
+    const sampleRgb = mixRgb(topRgb, midRgb, 0.32);
+
+    const lightCandidate = (skyPhase === 'dusk' || skyPhase === 'dawn') ? '#FFF8F2' : '#F8FAFC';
+    const darkCandidate = '#0E1A2B';
+    const lightRgb = hexToRgb(lightCandidate);
+    const darkRgb = hexToRgb(darkCandidate);
+
+    const crLight = contrastRatio(sampleRgb, lightRgb);
+    const crDark = contrastRatio(sampleRgb, darkRgb);
+
+    // Sceglie la polarità che massimizza il contrasto WCAG (bianco su cieli scuri/saturi, nero-ardesia su cieli chiari)
+    const useDarkText = crDark > crLight;
+    const textColor = useDarkText ? darkCandidate : lightCandidate;
+    const contrast = useDarkText ? crDark : crLight;
+
+    return {
+      textColor,
+      isDarkText: useDarkText,
+      contrastRatio: Number(contrast.toFixed(2)),
+      skyLuminance: Number(relativeLuminance(sampleRgb).toFixed(4)),
+      textShadow: useDarkText
+        ? '0 1px 10px rgba(255, 250, 245, 0.52)'
+        : (skyPhase === 'day'
+            ? '0 1px 10px rgba(10, 42, 82, 0.38)'
+            : '0 1px 10px rgba(4, 10, 22, 0.52)'),
+      btnBg: useDarkText
+        ? 'rgba(255, 255, 255, 0.36)'
+        : 'rgba(12, 22, 38, 0.28)',
+      btnBorder: useDarkText
+        ? 'rgba(14, 26, 43, 0.22)'
+        : 'rgba(255, 255, 255, 0.28)'
+    };
+  }
+
+  function blendSkyColorsByWeights(weights, fallbackPhase) {
+    const pal = PHASE_SKY_PALETTES[fallbackPhase] || PHASE_SKY_PALETTES.day;
+    if (!weights || typeof weights !== 'object') {
+      return { ...pal };
+    }
+    const keys = ['dawn', 'day', 'dusk', 'night'];
+    let sum = 0;
+    const wMap = {};
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const w = Number.isFinite(weights[k]) ? Math.max(0, weights[k]) : 0;
+      wMap[k] = w;
+      sum += w;
+    }
+    if (sum <= 0.0001) return { ...pal };
+
+    const blendSlot = (slotName) => {
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const rgb = hexToRgb(PHASE_SKY_PALETTES[k][slotName]);
+        const wn = wMap[k] / sum;
+        r += rgb[0] * wn;
+        g += rgb[1] * wn;
+        b += rgb[2] * wn;
+      }
+      return rgbToHex(r, g, b);
+    };
+
+    return {
+      top: blendSlot('top'),
+      mid: blendSlot('mid'),
+      horizon: blendSlot('horizon')
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -109,7 +278,6 @@
     const opts = (options && typeof options === 'object') ? options : {};
     const clean = VALID_SKY_MODES.includes(mode) ? mode : 'follow_day';
     hostHooks.safeSetStorage(FARO_SKY_MODE_KEY, clean);
-    // Se l'utente cambia modalità cielo durante anteprima, rimuovi l'eventuale fase fissa di anteprima
     if (previewState && previewState.themeId === 'faro') {
       previewState.phaseOverride = null;
     }
@@ -181,7 +349,6 @@
         city: savedCity
       };
     }
-    // Fallback offline senza obbligo di posizione
     const astro = getAstro();
     let fallbackTz = DEFAULT_FALLBACK_COORDS.tz;
     try {
@@ -258,228 +425,258 @@
 
   function startPreview(themeId, phaseOverride) {
     const clean = VALID_VISUAL_THEMES.includes(themeId) ? themeId : 'faro';
-    const cleanPhase = (clean === 'faro' && VALID_PHASES.includes(phaseOverride)) ? phaseOverride : null;
-    previewState = { themeId: clean, phaseOverride: cleanPhase };
+    const validPhase = (clean === 'faro' && VALID_PHASES.includes(phaseOverride)) ? phaseOverride : null;
+    previewState = { themeId: clean, phaseOverride: validPhase };
     applyCurrentVisualTheme();
     renderSettingsUI();
     renderPreviewBar();
-    return { ...previewState };
+    return getPreviewState();
   }
 
   function setPreviewPhase(phase) {
+    if (!VALID_PHASES.includes(phase)) return null;
     if (!previewState || previewState.themeId !== 'faro') {
-      previewState = { themeId: 'faro', phaseOverride: null };
+      previewState = { themeId: 'faro', phaseOverride: phase };
+    } else {
+      previewState.phaseOverride = phase;
     }
-    previewState.phaseOverride = VALID_PHASES.includes(phase) ? phase : null;
     applyCurrentVisualTheme();
+    renderSettingsUI();
     renderPreviewBar();
-    return { ...previewState };
+    return getPreviewState();
   }
 
-  function applyPreview() {
+  function applyPreview(options) {
     if (!previewState) return getSavedVisualThemeId();
-    const targetTheme = previewState.themeId;
-    return setVisualTheme(targetTheme, { silent: false });
+    const chosen = previewState.themeId;
+    previewState = null;
+    return setVisualTheme(chosen, options);
   }
 
   function cancelPreview(options) {
-    if (!previewState) return false;
     const opts = (options && typeof options === 'object') ? options : {};
+    if (!previewState) return false;
     previewState = null;
     applyCurrentVisualTheme();
     renderSettingsUI();
     renderPreviewBar();
     if (opts.silent !== true) {
       const en = hostHooks.getLang() === 'en';
-      hostHooks.showToast(en ? 'Preview canceled, saved theme restored' : 'Anteprima annullata, tema salvato ripristinato');
+      hostHooks.showToast(en ? 'Preview canceled — saved theme restored' : 'Anteprima annullata — tema salvato ripristinato');
     }
     return true;
   }
 
   // ---------------------------------------------------------------------------
-  // Scena SVG costiera condivisa (colline stratificate, mare, faro, sole, luna reale, stelle, fascio)
+  // Generazione geometrica della fase lunare reale (SVG path terminatore)
   // ---------------------------------------------------------------------------
-  const STAR_COORDS = [
-    // Cohort A
-    { x: 42, y: 54, r: 1.4, c: 'a' }, { x: 118, y: 38, r: 1.1, c: 'a' }, { x: 205, y: 74, r: 1.6, c: 'a' },
-    { x: 292, y: 42, r: 1.2, c: 'a' }, { x: 378, y: 66, r: 1.5, c: 'a' }, { x: 446, y: 48, r: 1.1, c: 'a' },
-    { x: 74, y: 148, r: 1.3, c: 'a' }, { x: 176, y: 126, r: 1.0, c: 'a' }, { x: 332, y: 138, r: 1.5, c: 'a' },
-    { x: 428, y: 162, r: 1.2, c: 'a' }, { x: 142, y: 214, r: 1.1, c: 'a' }, { x: 268, y: 196, r: 1.4, c: 'a' },
-    // Cohort B
-    { x: 26, y: 98, r: 1.1, c: 'b' }, { x: 96, y: 84, r: 1.5, c: 'b' }, { x: 164, y: 48, r: 1.2, c: 'b' },
-    { x: 248, y: 34, r: 1.4, c: 'b' }, { x: 338, y: 82, r: 1.1, c: 'b' }, { x: 412, y: 96, r: 1.5, c: 'b' },
-    { x: 54, y: 218, r: 1.2, c: 'b' }, { x: 216, y: 166, r: 1.3, c: 'b' }, { x: 304, y: 224, r: 1.0, c: 'b' },
-    { x: 394, y: 208, r: 1.3, c: 'b' }, { x: 458, y: 124, r: 1.0, c: 'b' }, { x: 124, y: 274, r: 1.1, c: 'b' },
-    // Cohort C
-    { x: 64, y: 32, r: 1.0, c: 'c' }, { x: 148, y: 102, r: 1.4, c: 'c' }, { x: 234, y: 112, r: 1.1, c: 'c' },
-    { x: 278, y: 86, r: 1.6, c: 'c' }, { x: 356, y: 32, r: 1.2, c: 'c' }, { x: 438, y: 24, r: 1.3, c: 'c' },
-    { x: 34, y: 176, r: 1.3, c: 'c' }, { x: 190, y: 242, r: 1.2, c: 'c' }, { x: 254, y: 264, r: 1.0, c: 'c' },
-    { x: 368, y: 168, r: 1.4, c: 'c' }, { x: 452, y: 238, r: 1.1, c: 'c' }, { x: 88, y: 298, r: 1.0, c: 'c' }
-  ];
-
-  /**
-   * Genera il path SVG della porzione illuminata della Luna (raggio R centrato in 0,0)
-   * in base alla fase reale [0..1] (0=nuova, 0.25=primo quarto, 0.5=piena, 0.75=ultimo quarto)
-   * e all'emisfero (northern vs southern flip).
-   */
-  function buildMoonPhasePath(phase, southernFlip, radius) {
-    const R = radius || 17;
-    const p = ((Number(phase) % 1) + 1) % 1;
-    // Luna nuova: falce invisibile
-    if (p < 0.025 || p > 0.975) return '';
-    // Luna piena: disco pieno
-    if (Math.abs(p - 0.5) < 0.025) {
-      return `M 0 ${-R} A ${R} ${R} 0 1 0 0 ${R} A ${R} ${R} 0 1 0 0 ${-R} Z`;
+  function buildMoonPhasePath(phaseFraction, southernHemisphereFlip, radius) {
+    const r = radius || 18;
+    const p = ((Number(phaseFraction) || 0) % 1 + 1) % 1;
+    if (p < 0.015 || p > 0.985) return '';
+    if (Math.abs(p - 0.5) < 0.015) {
+      return `M 0 ${-r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 ${-r} Z`;
     }
     const waxing = p < 0.5;
-    // Lato illuminato: a destra al nord durante crescente, invertito nell'emisfero sud
-    const litOnRight = southernFlip ? !waxing : waxing;
-    const rx = Math.max(0.4, Math.abs(Math.cos(p * 2 * Math.PI)) * R);
-    const gibbous = p > 0.25 && p < 0.75;
-
-    const outerSweep = litOnRight ? 1 : 0;
-    const innerSweep = litOnRight
-      ? (gibbous ? 1 : 0)
-      : (gibbous ? 0 : 1);
-
-    return `M 0 ${-R} A ${R} ${R} 0 0 ${outerSweep} 0 ${R} A ${rx.toFixed(2)} ${R} 0 0 ${innerSweep} 0 ${-R} Z`;
+    const effectiveRightLit = southernHemisphereFlip ? !waxing : waxing;
+    const sweepOuter = effectiveRightLit ? 1 : 0;
+    const k = Math.cos(p * 2 * Math.PI);
+    const rx = Math.max(0.4, Math.abs(k) * r);
+    const isGibbous = p > 0.25 && p < 0.75;
+    const sweepInner = isGibbous ? sweepOuter : (1 - sweepOuter);
+    return `M 0 ${-r} A ${r} ${r} 0 0 ${sweepOuter} 0 ${r} A ${rx.toFixed(2)} ${r} 0 0 ${sweepInner} 0 ${-r} Z`;
   }
 
-  function buildCoastalSceneMarkup() {
-    const starsA = STAR_COORDS.filter(s => s.c === 'a').map(s => `<circle cx="${s.x}" cy="${s.y}" r="${s.r}" fill="#F6FAFF" />`).join('');
-    const starsB = STAR_COORDS.filter(s => s.c === 'b').map(s => `<circle cx="${s.x}" cy="${s.y}" r="${s.r}" fill="#E4F0FF" />`).join('');
-    const starsC = STAR_COORDS.filter(s => s.c === 'c').map(s => `<circle cx="${s.x}" cy="${s.y}" r="${s.r}" fill="#FFF7DF" />`).join('');
-
+  // ---------------------------------------------------------------------------
+  // Scena Fotorealistica a 7 livelli (L0–L6) — Montaggio lazy + Unmount pulito
+  // ---------------------------------------------------------------------------
+  function buildPhotorealisticSceneMarkup() {
     return `
-      <svg class="faro-scene-svg" viewBox="0 0 480 900" preserveAspectRatio="xMidYMax slice" role="presentation" aria-hidden="true">
-        <defs>
-          <linearGradient id="faro-sky-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" class="faro-sky-stop-top" />
-            <stop offset="56%" class="faro-sky-stop-mid" />
-            <stop offset="100%" class="faro-sky-stop-horizon" />
-          </linearGradient>
-          <linearGradient id="faro-sea-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" class="faro-sea-stop-top" />
-            <stop offset="100%" class="faro-sea-stop-bot" />
-          </linearGradient>
-          <radialGradient id="faro-horizon-rad" cx="50%" cy="68%" r="58%">
-            <stop offset="0%" stop-color="var(--faro-horizon-glow-color, #FFE0B2)" stop-opacity="0.72" />
-            <stop offset="65%" stop-color="var(--faro-horizon-glow-color, #FFE0B2)" stop-opacity="0.18" />
-            <stop offset="100%" stop-color="var(--faro-horizon-glow-color, #FFE0B2)" stop-opacity="0" />
-          </radialGradient>
-          <radialGradient id="faro-sun-halo" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#FFF7D6" stop-opacity="0.95" />
-            <stop offset="42%" stop-color="#FFE09C" stop-opacity="0.45" />
-            <stop offset="100%" stop-color="#FFE09C" stop-opacity="0" />
-          </radialGradient>
-          <radialGradient id="faro-moon-halo" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#E6F1FF" stop-opacity="0.55" />
-            <stop offset="55%" stop-color="#BBD7F8" stop-opacity="0.16" />
-            <stop offset="100%" stop-color="#BBD7F8" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient id="faro-beam-left" x1="1" y1="0.5" x2="0" y2="0.5">
-            <stop offset="0%" stop-color="#FFE9A8" stop-opacity="0.56" />
-            <stop offset="52%" stop-color="#FFE49C" stop-opacity="0.18" />
-            <stop offset="100%" stop-color="#FFE49C" stop-opacity="0" />
-          </linearGradient>
-          <linearGradient id="faro-beam-right" x1="0" y1="0.5" x2="1" y2="0.5">
-            <stop offset="0%" stop-color="#FFE9A8" stop-opacity="0.42" />
-            <stop offset="60%" stop-color="#FFE49C" stop-opacity="0.12" />
-            <stop offset="100%" stop-color="#FFE49C" stop-opacity="0" />
-          </linearGradient>
-          <radialGradient id="faro-lantern-rad" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#FFF7CC" stop-opacity="1" />
-            <stop offset="45%" stop-color="#FFD87D" stop-opacity="0.65" />
-            <stop offset="100%" stop-color="#FFD87D" stop-opacity="0" />
-          </radialGradient>
-        </defs>
-
-        <!-- Cielo dinamico -->
-        <rect x="0" y="0" width="480" height="680" fill="url(#faro-sky-grad)" />
-        <ellipse class="faro-horizon-glow" cx="240" cy="600" rx="340" ry="185" fill="url(#faro-horizon-rad)" />
-
-        <!-- Stelle (visibili solo nelle ore crepuscolari/notturne) -->
-        <g id="faro-stars-group" class="faro-stars-group">
-          <g class="faro-star-cohort-a">${starsA}</g>
-          <g class="faro-star-cohort-b">${starsB}</g>
-          <g class="faro-star-cohort-c">${starsC}</g>
-        </g>
-
-        <!-- Sole (posizione progressiva astronomica) -->
-        <g id="faro-sun-group" class="faro-sun-group">
-          <circle cx="0" cy="0" r="56" fill="url(#faro-sun-halo)" />
-          <circle cx="0" cy="0" r="21" fill="#FFF8DC" />
-        </g>
-
-        <!-- Luna con fase reale (nascosta quando sotto l'orizzonte) -->
-        <g id="faro-moon-group" class="faro-moon-group">
-          <circle cx="0" cy="0" r="38" fill="url(#faro-moon-halo)" />
-          <circle cx="0" cy="0" r="17" fill="#17273C" fill-opacity="0.42" />
-          <path id="faro-moon-lit-path" d="" fill="#F4F7FC" />
-        </g>
-
-        <!-- Mare costiero e riflessi -->
-        <rect x="0" y="612" width="480" height="288" fill="url(#faro-sea-grad)" />
-        <g class="faro-water-shimmer">
-          <rect x="108" y="630" width="94" height="2.4" rx="1.2" />
-          <rect x="132" y="644" width="66" height="2.0" rx="1.0" />
-          <rect x="86" y="662" width="118" height="2.2" rx="1.1" />
-          <rect x="148" y="684" width="78" height="1.8" rx="0.9" />
-          <rect x="112" y="710" width="90" height="1.6" rx="0.8" />
-        </g>
-
-        <!-- Colline costiere stratificate (continuità geometrica tra le 4 fasi) -->
-        <path class="faro-hill-far" d="M 0 622 Q 95 574 205 606 T 410 594 L 480 604 L 480 900 L 0 900 Z" />
-        <path class="faro-hill-mid" d="M 0 670 Q 112 618 228 656 T 480 618 L 480 900 L 0 900 Z" />
-
-        <!-- Fascio luminoso del faro (solo ore notturne / tramonto avanzato) -->
-        <g id="faro-beam-wrap" class="faro-beam-wrap">
-          <g class="faro-beam-sweep">
-            <polygon points="366,536 30,452 24,578 366,544" fill="url(#faro-beam-left)" />
-            <polygon points="374,536 480,492 480,572 374,544" fill="url(#faro-beam-right)" />
-          </g>
-        </g>
-
-        <!-- Promontorio vicino + Faro costiero -->
-        <path class="faro-hill-near" d="M 0 742 Q 124 720 226 752 Q 326 656 480 644 L 480 900 L 0 900 Z" />
-
-        <g id="faro-lighthouse-group">
-          <!-- Basamento roccioso/muratura -->
-          <path class="faro-tower-shade" d="M 340 666 L 400 666 L 406 680 L 334 680 Z" />
-          <!-- Corpo torre troncoconico -->
-          <polygon class="faro-tower-body" points="353,558 387,558 395,666 345,666" />
-          <!-- Ombreggiatura laterale -->
-          <polygon class="faro-tower-shade" points="373,558 387,558 395,666 376,666" opacity="0.52" />
-          <!-- Fascia marittima -->
-          <polygon class="faro-tower-band" points="350,598 390,598 392,622 348,622" />
-          <!-- Finestrelle -->
-          <rect x="366" y="576" width="8" height="11" rx="4" fill="#1E2C3A" opacity="0.72" />
-          <rect x="366" y="636" width="8" height="12" rx="4" fill="#1E2C3A" opacity="0.72" />
-          <!-- Galleria superiore -->
-          <rect class="faro-tower-dome" x="348" y="551" width="44" height="7" rx="2.5" />
-          <!-- Camera della lanterna -->
-          <rect x="357" y="531" width="26" height="20" rx="2" fill="#BFD7E8" opacity="0.78" />
-          <g class="faro-lantern-core">
-            <circle cx="370" cy="541" r="24" fill="url(#faro-lantern-rad)" />
-            <rect x="359" y="533" width="22" height="16" rx="2" fill="#FFF4BF" />
-          </g>
-          <!-- Cupola e parafulmine -->
-          <path class="faro-tower-dome" d="M 353 531 Q 370 512 387 531 Z" />
-          <rect class="faro-tower-dome" x="368.5" y="509" width="3" height="8" rx="1.5" />
-        </g>
-      </svg>
+      <div id="faro-sky-layer" class="faro-sky-layer"></div>
+      <img id="faro-milkyway-img" class="faro-milkyway-layer" alt="" decoding="async" />
+      <div id="faro-celestial-layer" class="faro-celestial-layer">
+        <div id="faro-sun-actor" class="faro-sun-actor">
+          <svg viewBox="-58 -58 116 116" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="faro-sun-halo-grad" cx="50%" cy="50%" r="50%">
+                <stop id="faro-sun-stop-core" offset="0%" stop-color="#FFFDF5" stop-opacity="1" />
+                <stop id="faro-sun-stop-mid" offset="28%" stop-color="#FFE8A8" stop-opacity="0.72" />
+                <stop id="faro-sun-stop-outer" offset="68%" stop-color="#FFD482" stop-opacity="0.18" />
+                <stop offset="100%" stop-color="#FFD482" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="0" cy="0" r="56" fill="url(#faro-sun-halo-grad)" />
+            <circle id="faro-sun-disc" cx="0" cy="0" r="16" fill="#FFFDF4" />
+          </svg>
+        </div>
+        <div id="faro-moon-actor" class="faro-moon-actor">
+          <svg viewBox="-34 -34 68 68" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="faro-moon-halo-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#F6F9FF" stop-opacity="0.48" />
+                <stop offset="52%" stop-color="#D8E8FA" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#D8E8FA" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle id="faro-moon-halo" cx="0" cy="0" r="32" fill="url(#faro-moon-halo-grad)" />
+            <circle id="faro-moon-earthshine" cx="0" cy="0" r="17" fill="#182C46" opacity="0.16" />
+            <path id="faro-moon-lit-path" d="" fill="#F7F5EA" />
+          </svg>
+        </div>
+      </div>
+      <div id="faro-landscape-stage" class="faro-landscape-stage">
+        <img id="faro-land-a" class="faro-landscape-img" alt="" decoding="async" />
+        <img id="faro-land-b" class="faro-landscape-img" alt="" decoding="async" />
+        <div id="faro-beam-wrap" class="faro-beams-wrap">
+          <img id="faro-beams-img" class="faro-beams-img" alt="" decoding="async" />
+        </div>
+        <div id="faro-path-lantern-glow" class="faro-path-lantern-glow"></div>
+      </div>
+      <div id="faro-ui-scrim" class="faro-ui-scrim"></div>
     `;
+  }
+
+  function attachImageFallback(imgEl) {
+    if (!imgEl || typeof imgEl.addEventListener !== 'function') return;
+    imgEl.addEventListener('error', () => {
+      imgEl.style.visibility = 'hidden';
+    });
+    imgEl.addEventListener('load', () => {
+      imgEl.style.visibility = 'visible';
+    });
+  }
+
+  function bindResizeListenerOnce() {
+    if (resizeBound || !root || typeof root.addEventListener !== 'function') return;
+    resizeBound = true;
+    root.addEventListener('resize', () => {
+      if (!isFaroRendered()) return;
+      if (resizeTimerId !== null) {
+        try { clearTimeout(resizeTimerId); } catch (_) {}
+      }
+      resizeTimerId = setTimeout(() => {
+        resizeTimerId = null;
+        if (isFaroRendered()) refreshNow();
+      }, 120);
+    }, { passive: true });
   }
 
   function ensureSceneMounted() {
     const doc = getDoc();
+    if (!doc) return false;
+    const layer = doc.getElementById('faro-scene-layer');
+    if (!layer) return false;
+    if (!sceneMounted || !layer.innerHTML) {
+      if (layer.classList) layer.classList.add('faro-no-transition');
+      layer.innerHTML = buildPhotorealisticSceneMarkup();
+      sceneMounted = true;
+      activeLandscapeSlot = 'a';
+      activeLandscapePhase = null;
+
+      const mwImg = doc.getElementById('faro-milkyway-img');
+      const beamsImg = doc.getElementById('faro-beams-img');
+      const landA = doc.getElementById('faro-land-a');
+      const landB = doc.getElementById('faro-land-b');
+
+      if (mwImg) {
+        attachImageFallback(mwImg);
+        mwImg.setAttribute('src', MILKYWAY_ASSET);
+      }
+      if (beamsImg) {
+        attachImageFallback(beamsImg);
+        beamsImg.setAttribute('src', BEAMS_ASSET);
+      }
+      if (landA) attachImageFallback(landA);
+      if (landB) attachImageFallback(landB);
+
+      bindResizeListenerOnce();
+
+      // Riabilita le transizioni fluide al frame successivo così gli astri non "volano" al primo mount
+      const raf = typeof root.requestAnimationFrame === 'function'
+        ? root.requestAnimationFrame.bind(root)
+        : (fn) => setTimeout(fn, 16);
+      raf(() => {
+        if (layer.classList) layer.classList.remove('faro-no-transition');
+      });
+      return true; // appena montato
+    }
+    return false;
+  }
+
+  /**
+   * Scarica esplicitamente ogni <img> quando l'utente torna a La Radice:
+   * 0 byte caricati e 0 texture VRAM occupate mentre è attiva La Radice!
+   */
+  function unmountSceneMedia() {
+    const doc = getDoc();
     if (!doc) return;
     const layer = doc.getElementById('faro-scene-layer');
-    if (!layer) return;
-    if (!sceneMounted || !layer.innerHTML) {
-      layer.innerHTML = buildCoastalSceneMarkup();
-      sceneMounted = true;
+    if (layer) {
+      if (typeof layer.querySelectorAll === 'function') {
+        layer.querySelectorAll('img').forEach((img) => {
+          try { img.removeAttribute('src'); } catch (_) {}
+        });
+      }
+      layer.innerHTML = '';
     }
+    sceneMounted = false;
+    activeLandscapeSlot = 'a';
+    activeLandscapePhase = null;
+  }
+
+  function updateLandscapePhaseAsset(phase) {
+    const doc = getDoc();
+    if (!doc) return;
+    const cleanPhase = VALID_PHASES.includes(phase) ? phase : 'day';
+    const targetSrc = LANDSCAPE_ASSETS[cleanPhase];
+    const slotA = doc.getElementById('faro-land-a');
+    const slotB = doc.getElementById('faro-land-b');
+    if (!slotA || !slotB) return;
+
+    if (!activeLandscapePhase) {
+      slotA.setAttribute('src', targetSrc);
+      if (slotA.classList) slotA.classList.add('visible');
+      if (slotB.classList) slotB.classList.remove('visible');
+      activeLandscapeSlot = 'a';
+      activeLandscapePhase = cleanPhase;
+      return;
+    }
+
+    if (activeLandscapePhase === cleanPhase) return;
+
+    const nextSlot = activeLandscapeSlot === 'a' ? slotB : slotA;
+    const prevSlot = activeLandscapeSlot === 'a' ? slotA : slotB;
+
+    nextSlot.setAttribute('src', targetSrc);
+    if (nextSlot.classList) nextSlot.classList.add('visible');
+    if (prevSlot.classList) prevSlot.classList.remove('visible');
+    activeLandscapeSlot = activeLandscapeSlot === 'a' ? 'b' : 'a';
+    activeLandscapePhase = cleanPhase;
+  }
+
+  function computeViewportHorizonGeometry() {
+    const doc = getDoc();
+    const docEl = doc && doc.documentElement;
+    const vw = (root && Number(root.innerWidth)) || (docEl && Number(docEl.clientWidth)) || 412;
+    const vh = (root && Number(root.innerHeight)) || (docEl && Number(docEl.clientHeight)) || 915;
+
+    let horizonY = null;
+    const stage = doc && doc.getElementById('faro-landscape-stage');
+    if (stage && typeof stage.getBoundingClientRect === 'function') {
+      const rect = stage.getBoundingClientRect();
+      if (rect && rect.height > 60) {
+        horizonY = rect.top + rect.height * STAGE_HORIZON_RATIO;
+      }
+    }
+    if (horizonY === null) {
+      // Calcolo analitico coerente con .faro-landscape-stage (su 9:20 ~60.5%, su 9:16 ~50.8%)
+      const stageH = (vw / vh) >= (9 / 14) ? (vh * 0.82) : (vw / STAGE_ASPECT);
+      const stageTop = vh - stageH;
+      horizonY = stageTop + stageH * STAGE_HORIZON_RATIO;
+    }
+
+    const skyTopSafe = Math.max(84, vh * 0.21);
+    return { vw, vh, horizonY, skyTopSafe };
   }
 
   // ---------------------------------------------------------------------------
@@ -491,68 +688,134 @@
     const loc = resolveActiveLocation();
     const skyMode = getSkyMode();
 
-    // Calcola SEMPRE lo stato astronomico reale (inclusa fase lunare indipendente e orizzonte luna!)
     const realAstro = astro
       ? astro.computeSkyState({ date: nowDate, lat: loc.lat, lon: loc.lon, timeZone: loc.tz })
       : {
+          timestampUtcMs: Date.now(),
           skyPhase: 'day',
           isDarkUi: false,
-          solarPosition: { sunX: 0.5, sunY: 0.65, apparentElevationDeg: 40, isRising: false },
+          weights: { dawn: 0, day: 1, dusk: 0, night: 0 },
+          solarPosition: { sunX: 0.5, sunY: 0.65, apparentElevationDeg: 40, hourAngleDeg: 0, isRising: false },
           solarEvents: { polarState: 'normal', sunrise: null, sunset: null, daylightMinutes: 720 },
           atmosphere: { starsOpacity: 0, beamIntensity: 0, sunVisibility: 1, daylightFactor: 1 },
           lunarPhase: { phase: 0.25, illumination: 0.5, key: 'first_quarter', nameIt: 'Primo quarto', nameEn: 'First Quarter', isWaxing: true },
-          lunarPosition: { isAboveHorizon: false, altitudeDeg: -10, southernHemisphereFlip: false, moonX: 0.3, moonY: 0.2 }
+          lunarPosition: { isAboveHorizon: false, altitudeDeg: -10, hourAngleDeg: -45, southernHemisphereFlip: false, moonX: 0.3, moonY: 0.2 }
         };
 
-    // Determina la fase cielo effettiva (anteprima esplicita > modalità cielo)
+    // Calcola posizione solare Est -> Ovest continua dai dati astronomici reali
+    const solPos = realAstro.solarPosition || {};
+    const solEv = realAstro.solarEvents || {};
+    let realSunX = Number.isFinite(solPos.sunX) ? solPos.sunX : 0.5;
+    if (solEv.sunrise && solEv.sunset && Number.isFinite(solEv.sunrise.utcMs) && Number.isFinite(solEv.sunset.utcMs)) {
+      const span = solEv.sunset.utcMs - solEv.sunrise.utcMs;
+      if (span > 600000) {
+        const tDay = (realAstro.timestampUtcMs - solEv.sunrise.utcMs) / span;
+        realSunX = clamp(0.08 + 0.84 * tDay, 0.04, 0.96);
+      }
+    }
+    const realSunElev = Number.isFinite(solPos.apparentElevationDeg) ? solPos.apparentElevationDeg : 20;
+
     let phase = realAstro.skyPhase;
-    let sunX = realAstro.solarPosition.sunX;
-    let sunY = realAstro.solarPosition.sunY;
-    let sunOpacity = realAstro.atmosphere.sunVisibility;
-    let starsOpacity = realAstro.atmosphere.starsOpacity;
-    let beamOpacity = realAstro.atmosphere.beamIntensity;
-    let lanternOpacity = realAstro.atmosphere.beamIntensity;
-    let horizonGlowOpacity = phase === 'dawn' || phase === 'dusk' ? 0.72 : (phase === 'day' ? 0.36 : 0.16);
+    let sunX = realSunX;
+    let sunElevDeg = realSunElev;
+    let sunOpacity = smoothstep(-2.2, 1.2, realSunElev);
+    let milkyWayOpacity = phase === 'night' ? clamp((realAstro.atmosphere ? realAstro.atmosphere.starsOpacity : 1) * 0.90, 0, 0.92) : 0;
+    let beamOpacity = realAstro.atmosphere ? realAstro.atmosphere.beamIntensity : 0;
+    let lanternOpacity = realAstro.atmosphere ? realAstro.atmosphere.beamIntensity : 0;
+    let skyColors = blendSkyColorsByWeights(realAstro.weights, phase);
+
+    // Raffina intensità fasci e lanterna nei crepuscoli in modo coerente con la scheda narrativa
+    if (phase === 'dawn') {
+      beamOpacity = Math.max(beamOpacity, 0.24) * 0.45;
+      lanternOpacity = Math.max(lanternOpacity, 0.30) * 0.55;
+      milkyWayOpacity = 0;
+    } else if (phase === 'day') {
+      beamOpacity = 0;
+      lanternOpacity = 0;
+      milkyWayOpacity = 0;
+    } else if (phase === 'dusk') {
+      beamOpacity = clamp(Math.max(beamOpacity, 0.52), 0.45, 0.78);
+      lanternOpacity = clamp(Math.max(lanternOpacity, 0.58), 0.52, 0.82);
+      milkyWayOpacity = 0;
+    } else if (phase === 'night') {
+      beamOpacity = clamp(Math.max(beamOpacity, 0.92), 0.88, 0.98);
+      lanternOpacity = clamp(Math.max(lanternOpacity, 0.90), 0.86, 0.96);
+    }
 
     const previewPhaseOverride = (previewState && previewState.themeId === 'faro') ? previewState.phaseOverride : null;
 
     if (previewPhaseOverride) {
       phase = previewPhaseOverride;
+      skyColors = { ...PHASE_SKY_PALETTES[phase] };
       if (phase === 'dawn') {
-        sunX = 0.22; sunY = 0.14; sunOpacity = 0.92; starsOpacity = 0.08; beamOpacity = 0.12; lanternOpacity = 0.25; horizonGlowOpacity = 0.78;
+        sunX = 0.20; sunElevDeg = 1.8; sunOpacity = 0.92; milkyWayOpacity = 0; beamOpacity = 0.28; lanternOpacity = 0.34;
       } else if (phase === 'day') {
-        sunX = 0.52; sunY = 0.72; sunOpacity = 1.0; starsOpacity = 0; beamOpacity = 0; lanternOpacity = 0; horizonGlowOpacity = 0.36;
+        sunX = 0.48; sunElevDeg = 46; sunOpacity = 1.0; milkyWayOpacity = 0; beamOpacity = 0; lanternOpacity = 0;
       } else if (phase === 'dusk') {
-        sunX = 0.78; sunY = 0.12; sunOpacity = 0.88; starsOpacity = 0.22; beamOpacity = 0.42; lanternOpacity = 0.68; horizonGlowOpacity = 0.80;
+        sunX = 0.80; sunElevDeg = 1.4; sunOpacity = 0.90; milkyWayOpacity = 0; beamOpacity = 0.68; lanternOpacity = 0.74;
       } else {
-        sunX = 0.50; sunY = -0.2; sunOpacity = 0; starsOpacity = 1.0; beamOpacity = 1.0; lanternOpacity = 1.0; horizonGlowOpacity = 0.16;
+        sunX = 0.50; sunElevDeg = -18; sunOpacity = 0; milkyWayOpacity = 0.90; beamOpacity = 0.96; lanternOpacity = 0.92;
       }
     } else if (skyMode === 'always_day') {
       phase = 'day';
-      sunX = 0.52; sunY = 0.70; sunOpacity = 1.0; starsOpacity = 0; beamOpacity = 0; lanternOpacity = 0; horizonGlowOpacity = 0.38;
+      skyColors = { ...PHASE_SKY_PALETTES.day };
+      sunX = 0.48; sunElevDeg = 46; sunOpacity = 1.0; milkyWayOpacity = 0; beamOpacity = 0; lanternOpacity = 0;
     } else if (skyMode === 'always_night') {
       phase = 'night';
-      sunX = 0.50; sunY = -0.2; sunOpacity = 0; starsOpacity = 1.0; beamOpacity = 1.0; lanternOpacity = 1.0; horizonGlowOpacity = 0.16;
+      skyColors = { ...PHASE_SKY_PALETTES.night };
+      sunX = 0.50; sunElevDeg = -18; sunOpacity = 0; milkyWayOpacity = 0.90; beamOpacity = 0.96; lanternOpacity = 0.92;
     } else if (skyMode === 'follow_phone') {
       const sysDark = Boolean(hostHooks.isSystemDark());
       if (sysDark) {
         phase = 'night';
-        sunX = 0.50; sunY = -0.2; sunOpacity = 0; starsOpacity = 1.0; beamOpacity = 1.0; lanternOpacity = 1.0; horizonGlowOpacity = 0.16;
+        skyColors = { ...PHASE_SKY_PALETTES.night };
+        sunX = 0.50; sunElevDeg = -18; sunOpacity = 0; milkyWayOpacity = 0.90; beamOpacity = 0.96; lanternOpacity = 0.92;
       } else {
         phase = 'day';
-        sunX = 0.52; sunY = 0.70; sunOpacity = 1.0; starsOpacity = 0; beamOpacity = 0; lanternOpacity = 0; horizonGlowOpacity = 0.38;
+        skyColors = { ...PHASE_SKY_PALETTES.day };
+        sunX = 0.48; sunElevDeg = 46; sunOpacity = 1.0; milkyWayOpacity = 0; beamOpacity = 0; lanternOpacity = 0;
       }
     }
-    // else skyMode === 'follow_day' -> mantiene al 100% i valori astronomici reali!
 
-    // Regola ferrea: la fase lunare è sempre reale e indipendente dal cielo;
-    // la luna NON viene MAI mostrata quando è sotto l'orizzonte!
-    const moonAbove = Boolean(realAstro.lunarPosition && realAstro.lunarPosition.isAboveHorizon);
-    const skyAllowsMoon = phase === 'night' || phase === 'dusk' || (phase === 'dawn' && starsOpacity > 0.05);
-    const moonOpacity = (moonAbove && skyAllowsMoon)
-      ? (phase === 'night' ? 0.96 : (phase === 'dusk' ? 0.68 : 0.42))
-      : 0;
+    // FASE 2B — Regola astronomica fedele per la Luna:
+    // - Indipendente dal Sole e dalla fase del cielo.
+    // - VISIBILE ANCHE DI GIORNO quando isAboveHorizon === true!
+    // - MAI mostrata quando isAboveHorizon === false!
+    const moonPos = realAstro.lunarPosition || {};
+    const moonPhase = realAstro.lunarPhase || { phase: 0.25, illumination: 0.5 };
+    const moonAbove = Boolean(moonPos.isAboveHorizon);
+    const moonAltDeg = Number.isFinite(moonPos.altitudeDeg) ? moonPos.altitudeDeg : -15;
+    const moonIll = clamp(Number(moonPhase.illumination), 0, 1);
 
+    let moonOpacity = 0;
+    let moonEarthshine = 0;
+    let moonBlend = 'normal';
+
+    if (moonAbove) {
+      const horizonFade = smoothstep(-0.5, 4.0, moonAltDeg);
+      if (phase === 'night') {
+        moonOpacity = clamp((0.84 + 0.14 * moonIll) * horizonFade, 0, 0.98);
+        moonEarthshine = 0.16;
+        moonBlend = 'normal';
+      } else if (phase === 'dusk' || phase === 'dawn') {
+        moonOpacity = clamp((0.54 + 0.24 * moonIll) * horizonFade, 0, 0.82);
+        moonEarthshine = 0.05;
+        moonBlend = 'screen';
+      } else {
+        // Giorno: Luna diurna realistica (invisibile solo in Luna Nuova < 3% illuminazione)
+        if (moonIll >= 0.03) {
+          const altBoost = 0.45 + 0.55 * smoothstep(2, 22, moonAltDeg);
+          moonOpacity = clamp((0.20 + 0.30 * moonIll) * altBoost * horizonFade, 0.16, 0.50);
+        }
+        moonEarthshine = 0;
+        moonBlend = 'screen';
+      }
+    }
+
+    const sunYNorm = clamp(sunElevDeg / 68, -0.22, 1.0);
+    const moonYNorm = moonAbove ? clamp(moonAltDeg / 68, -0.08, 1.0) : -0.18;
+
+    const welcomeTone = computeAdaptiveWelcomeTone(phase, skyColors.top, skyColors.mid);
     const barMeta = PHASE_BAR_META[phase] || PHASE_BAR_META.day;
 
     return {
@@ -563,20 +826,30 @@
       skyPhase: phase,
       isDarkUi: barMeta.isDark,
       barBgHex: barMeta.bg,
-      sun: { x: sunX, y: sunY, opacity: sunOpacity },
+      skyColors,
+      welcomeTone,
+      sun: {
+        x: sunX,
+        y: sunYNorm,
+        elevationDeg: sunElevDeg,
+        opacity: sunOpacity
+      },
       moon: {
-        x: realAstro.lunarPosition ? realAstro.lunarPosition.moonX : 0.25,
-        y: realAstro.lunarPosition ? realAstro.lunarPosition.moonY : 0.25,
+        x: Number.isFinite(moonPos.moonX) ? moonPos.moonX : 0.22,
+        y: moonYNorm,
+        altitudeDeg: moonAltDeg,
         opacity: moonOpacity,
+        earthshineOpacity: moonEarthshine,
+        blendMode: moonBlend,
         isAboveHorizon: moonAbove,
-        southernHemisphereFlip: Boolean(realAstro.lunarPosition && realAstro.lunarPosition.southernHemisphereFlip),
-        phase: realAstro.lunarPhase
+        southernHemisphereFlip: Boolean(moonPos.southernHemisphereFlip),
+        phase: moonPhase
       },
       atmosphere: {
-        starsOpacity,
+        starsOpacity: milkyWayOpacity,
+        milkyWayOpacity,
         beamOpacity,
-        lanternOpacity,
-        horizonGlowOpacity
+        lanternOpacity
       },
       realAstro
     };
@@ -588,7 +861,7 @@
     const rootEl = doc.documentElement;
     ensureSceneMounted();
 
-    // Rimozione di eventuali override inline di La Radice così i token CSS di faro-theme.css comandano pulitamente
+    // Rimuove eventuali override inline di La Radice così comandano i token di faro-theme.css
     rootEl.style.removeProperty('--bg');
     rootEl.style.removeProperty('--accent');
     rootEl.style.removeProperty('--accent-dark');
@@ -597,12 +870,31 @@
     rootEl.setAttribute('data-sky-phase', state.skyPhase);
     rootEl.setAttribute('data-theme', state.isDarkUi ? 'dark' : 'light');
 
-    // Mappatura coordinate normalizzate [0..1] in pixel del viewBox SVG 480x900 (orizzonte ~y=585)
-    const sunPxX = Math.round(state.sun.x * 480);
-    const sunPxY = Math.round(585 - state.sun.y * 455);
-    const moonPxX = Math.round(state.moon.x * 480);
-    const moonPxY = Math.round(560 - Math.max(0, state.moon.y) * 430);
-    const glowShiftX = Math.round((state.sun.x - 0.5) * 180);
+    // Aggiorna gradiente cielo dinamico (L0)
+    if (state.skyColors) {
+      rootEl.style.setProperty('--faro-sky-top', state.skyColors.top);
+      rootEl.style.setProperty('--faro-sky-mid', state.skyColors.mid);
+      rootEl.style.setProperty('--faro-sky-horizon', state.skyColors.horizon);
+    }
+
+    // Aggiorna colore adattivo del saluto e dei controlli top (senza card)
+    if (state.welcomeTone) {
+      rootEl.style.setProperty('--faro-welcome-text', state.welcomeTone.textColor);
+      rootEl.style.setProperty('--faro-welcome-shadow', state.welcomeTone.textShadow);
+      rootEl.style.setProperty('--faro-welcome-btn-bg', state.welcomeTone.btnBg);
+      rootEl.style.setProperty('--faro-welcome-btn-border', state.welcomeTone.btnBorder);
+    }
+
+    // Aggiorna L3 (paesaggio fotografico scontornato con cross-fade fluido)
+    updateLandscapePhaseAsset(state.skyPhase);
+
+    // Mappatura coordinate astronomiche reali rispetto alla linea dell'orizzonte di L3
+    const geo = computeViewportHorizonGeometry();
+    const skySpan = Math.max(80, geo.horizonY - geo.skyTopSafe);
+    const sunPxX = Math.round(state.sun.x * geo.vw);
+    const sunPxY = Math.round(geo.horizonY - state.sun.y * skySpan);
+    const moonPxX = Math.round(state.moon.x * geo.vw);
+    const moonPxY = Math.round(geo.horizonY - state.moon.y * skySpan);
 
     rootEl.style.setProperty('--faro-sun-x', `${sunPxX}px`);
     rootEl.style.setProperty('--faro-sun-y', `${sunPxY}px`);
@@ -610,16 +902,34 @@
     rootEl.style.setProperty('--faro-moon-x', `${moonPxX}px`);
     rootEl.style.setProperty('--faro-moon-y', `${moonPxY}px`);
     rootEl.style.setProperty('--faro-moon-opacity', state.moon.opacity.toFixed(3));
+    rootEl.style.setProperty('--faro-moon-blend', state.moon.blendMode || 'normal');
+    rootEl.style.setProperty('--faro-milkyway-opacity', state.atmosphere.milkyWayOpacity.toFixed(3));
     rootEl.style.setProperty('--faro-stars-opacity', state.atmosphere.starsOpacity.toFixed(3));
     rootEl.style.setProperty('--faro-beam-opacity', state.atmosphere.beamOpacity.toFixed(3));
     rootEl.style.setProperty('--faro-lantern-opacity', state.atmosphere.lanternOpacity.toFixed(3));
-    rootEl.style.setProperty('--faro-horizon-glow-opacity', state.atmosphere.horizonGlowOpacity.toFixed(3));
-    rootEl.style.setProperty('--faro-glow-shift-x', `${glowShiftX}px`);
 
+    // Tonalità del disco solare: calda vicino all'orizzonte, limpida più in alto
+    const isLowSun = state.sun.elevationDeg < 11;
+    const sunDisc = doc.getElementById('faro-sun-disc');
+    const sunMid = doc.getElementById('faro-sun-stop-mid');
+    const sunOuter = doc.getElementById('faro-sun-stop-outer');
+    if (sunDisc) sunDisc.setAttribute('fill', isLowSun ? '#FFE6BA' : '#FFFDF4');
+    if (sunMid) sunMid.setAttribute('stop-color', isLowSun ? '#FFB46E' : '#FFE8A8');
+    if (sunOuter) sunOuter.setAttribute('stop-color', isLowSun ? '#F48A4E' : '#FFD482');
+
+    // Fase lunare reale + earthshine (spento di giorno per fusione screen naturale)
     const moonPathEl = doc.getElementById('faro-moon-lit-path');
     if (moonPathEl && state.moon.phase) {
       const d = buildMoonPhasePath(state.moon.phase.phase, state.moon.southernHemisphereFlip, 17);
       moonPathEl.setAttribute('d', d);
+    }
+    const moonEarthEl = doc.getElementById('faro-moon-earthshine');
+    if (moonEarthEl) {
+      moonEarthEl.setAttribute('opacity', String(state.moon.earthshineOpacity));
+    }
+    const moonHaloEl = doc.getElementById('faro-moon-halo');
+    if (moonHaloEl) {
+      moonHaloEl.setAttribute('opacity', state.skyPhase === 'day' ? '0.18' : '1');
     }
 
     const metaTheme = doc.querySelector('meta[name="theme-color"]');
@@ -633,16 +943,27 @@
     const rootEl = doc.documentElement;
     rootEl.setAttribute('data-visual-theme', 'radice');
     rootEl.removeAttribute('data-sky-phase');
+    rootEl.removeAttribute('data-faro-welcome');
     rootEl.classList.remove('faro-paused');
   }
 
   function applyCurrentVisualTheme(nowInput) {
     const effective = getEffectiveVisualThemeId();
+    const prevEffective = lastEffectiveThemeId;
+    lastEffectiveThemeId = effective;
+
     if (effective !== 'faro') {
       stopUpdateTimer();
+      unmountSceneMedia();
       clearFaroDOMAttributes();
       lastComputedSnapshot = null;
       hostHooks.applyRadiceAppearance();
+      if (typeof hostHooks.onVisualThemeChanged === 'function') {
+        hostHooks.onVisualThemeChanged('radice', {
+          isPreview: isPreviewActive(),
+          changed: prevEffective !== 'radice'
+        });
+      }
       return null;
     }
 
@@ -650,6 +971,12 @@
     lastComputedSnapshot = state;
     applySceneVariablesToDOM(state);
     syncPauseAndTimerState();
+    if (typeof hostHooks.onVisualThemeChanged === 'function') {
+      hostHooks.onVisualThemeChanged('faro', {
+        isPreview: isPreviewActive(),
+        changed: prevEffective !== 'faro'
+      });
+    }
     return state;
   }
 
@@ -950,7 +1277,6 @@
     const faroSkyMode = getSkyMode();
     const locMode = getLocationMode();
     const savedCity = getSavedCity();
-    // Privacy vincolante: esporta solo la città scelta manualmente, MAI coordinate GPS rilevate automaticamente
     const exportCity = (locMode === 'city' && savedCity) ? sanitizeCityObject(savedCity) : null;
     return {
       visualThemeId,
@@ -977,7 +1303,6 @@
     } else if (profileObj.faroLocationMode === 'none') {
       hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, 'none');
     }
-    // Non importa né sovrascrive mai faro_gps_snapshot_v1
     previewState = null;
     applyCurrentVisualTheme();
     renderSettingsUI();
@@ -1021,6 +1346,8 @@
       locationMode: getLocationMode(),
       isPreviewActive: isPreviewActive(),
       isPaused: isPausedState,
+      sceneMounted,
+      activeLandscapePhase,
       timerRunning: updateTimerId !== null,
       updateIntervalMs: UPDATE_INTERVAL_MS,
       lastSnapshot: lastComputedSnapshot
@@ -1028,7 +1355,7 @@
   }
 
   return {
-    VERSION: '2.0.0',
+    VERSION: '2.1.0',
     UPDATE_INTERVAL_MS,
     VISUAL_THEME_KEY,
     FARO_SKY_MODE_KEY,
@@ -1036,6 +1363,9 @@
     FARO_CITY_KEY,
     FARO_GPS_KEY,
     PHASE_BAR_META,
+    LANDSCAPE_ASSETS,
+    MILKYWAY_ASSET,
+    BEAMS_ASSET,
     init,
     getSavedVisualThemeId,
     getEffectiveVisualThemeId,
@@ -1055,6 +1385,7 @@
     applyPreview,
     cancelPreview,
     buildMoonPhasePath,
+    computeAdaptiveWelcomeTone,
     computeEffectiveVisualState,
     applyCurrentVisualTheme,
     syncFromHost,

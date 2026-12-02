@@ -3498,14 +3498,26 @@
     </div>
 
 
+    <!-- SCHEDA 0: ACCOGLIENZA (ESCLUSIVA TEMA IL FARO) -->
+    <div id="home-tab-0" class="home-tab-panel" aria-label="Accoglienza">
+      <div class="faro-welcome-topbar">
+        <button type="button" class="faro-welcome-icon-btn faro-welcome-112-btn" id="faro-welcome-112-btn" aria-label="Chiama 112" onclick="start112Countdown()">112</button>
+        <button type="button" class="faro-welcome-icon-btn" id="faro-welcome-settings-btn" aria-label="Impostazioni" onclick="openSettings()">⚙️</button>
+      </div>
+      <h1 id="faro-welcome-greeting" class="faro-welcome-greeting">Buongiorno</h1>
+      <div class="faro-welcome-sky-spacer" aria-hidden="true"></div>
+      <div id="faro-welcome-dedication-slot" class="faro-welcome-dedication-slot"></div>
+    </div>
+
     <!-- SCHEDA 1: OGGI -->
     <div id="home-tab-1" class="home-tab-panel active">
     <button type="button" class="full-btn quick-guide-subtle" style="padding: 10px 14px;" onclick="openGuide('view-home')">
       📖 Guida rapida e calma (se ti serve orientarti)
     </button>
-    <!-- UNA PAROLA PER TE (Bigliettino personale) -->
-    <div class="dedication-card">
-      <div style="font-size: 0.85rem; font-weight: 700; color: #8C5A3C;">💌 Una parola per te</div>
+    <!-- UNA PAROLA PER TE (Bigliettino personale — singolo nodo spostato su Tab 0 in Il Faro) -->
+    <div id="home-dedication-origin">
+    <div id="dedication-card-main" class="dedication-card">
+      <div class="dedication-title" style="font-size: 0.85rem; font-weight: 700; color: #8C5A3C;">💌 Una parola per te</div>
       <p id="lbl-dedication-text" class="dedication-quote"></p>
       <div style="display: flex; gap: 8px; justify-content: center;">
         <button class="btn-nav" style="padding: 8px 14px; font-size: 0.84rem;" onclick="nextDedicationMessage()">
@@ -3521,6 +3533,7 @@
           Salva pensiero
         </button>
       </div>
+    </div>
     </div>
 
     <!-- UMORE IN 3 MOMENTI -->
@@ -3822,11 +3835,16 @@
     <!-- BARRA DI NAVIGAZIONE IN BASSO -->
     <nav class="bottom-tab-bar" aria-label="Navigazione principale">
       <div class="tab-page-dots" aria-hidden="true">
+        <span class="tab-dot-pip" data-pip="0"></span>
         <span class="tab-dot-pip active" data-pip="1"></span>
         <span class="tab-dot-pip" data-pip="2"></span>
         <span class="tab-dot-pip" data-pip="3"></span>
         <span class="tab-dot-pip" data-pip="4"></span>
       </div>
+      <button type="button" class="bottom-tab-btn" data-tab="0" onclick="switchHomeTab(0)">
+        <span class="tab-ico">🗼</span>
+        <span id="lbl-tab-faro">Faro</span>
+      </button>
       <button type="button" class="bottom-tab-btn active" data-tab="1" onclick="switchHomeTab(1)">
         <span class="tab-ico">🌿</span>
         <span>Oggi</span>
@@ -10194,6 +10212,14 @@
     const timeGreeting = hour < 13 ? (en ? 'Good morning' : 'Buongiorno') : (hour < 19 ? (en ? 'Good afternoon' : 'Buon pomeriggio') : (en ? 'Good evening' : 'Buonasera'));
 
     document.getElementById('lbl-greeting').textContent = `${timeGreeting}, ${userName} 🌿`;
+    const faroGreetingEl = document.getElementById('faro-welcome-greeting');
+    if (faroGreetingEl) {
+      faroGreetingEl.textContent = prof && prof.name ? `${timeGreeting}, ${userName}` : timeGreeting;
+    }
+    const faroTabLbl = document.getElementById('lbl-tab-faro');
+    if (faroTabLbl) faroTabLbl.textContent = en ? 'Home' : 'Faro';
+    const faroSettingsBtn = document.getElementById('faro-welcome-settings-btn');
+    if (faroSettingsBtn) faroSettingsBtn.setAttribute('aria-label', en ? 'Settings' : 'Impostazioni');
 
     const bdayBanner = document.getElementById('birthday-banner');
     if (prof) {
@@ -11453,10 +11479,16 @@
 
   function applyEmergencyNumberUI() {
     const n = getEmergencyNumber();
+    const callLabel = (getLang() === 'en' ? 'Call ' : 'Chiama ') + n;
     const btn = document.getElementById('sos112-top-btn');
     if (btn) {
       btn.textContent = n;
-      btn.setAttribute('aria-label', (getLang() === 'en' ? 'Call ' : 'Chiama ') + n);
+      btn.setAttribute('aria-label', callLabel);
+    }
+    const faroBtn = document.getElementById('faro-welcome-112-btn');
+    if (faroBtn) {
+      faroBtn.textContent = n;
+      faroBtn.setAttribute('aria-label', callLabel);
     }
     const title = document.getElementById('sos112-title-num');
     if (title) title.textContent = n;
@@ -15707,7 +15739,26 @@
   let currentHomeTab = 1;
   let homeTabHistory = [];
 
+  function isFaroWelcomeAvailable() {
+    return Boolean(window.FaroTheme && typeof window.FaroTheme.isFaroRendered === 'function' && window.FaroTheme.isFaroRendered());
+  }
+
+  function syncDedicationCardPlacement() {
+    const card = document.getElementById('dedication-card-main');
+    const welcomeSlot = document.getElementById('faro-welcome-dedication-slot');
+    const originSlot = document.getElementById('home-dedication-origin');
+    if (!card || !welcomeSlot || !originSlot) return;
+    const target = (isFaroWelcomeAvailable() && currentHomeTab === 0) ? welcomeSlot : originSlot;
+    if (card.parentNode !== target && typeof target.appendChild === 'function') {
+      target.appendChild(card);
+    }
+  }
+
   function syncHomeTabUI() {
+    const faroActive = isFaroWelcomeAvailable();
+    if (!faroActive && currentHomeTab === 0) {
+      currentHomeTab = 1;
+    }
     document.querySelectorAll('.home-tab-panel').forEach(panel => {
       panel.classList.toggle('active', panel.id === 'home-tab-' + currentHomeTab);
     });
@@ -15717,11 +15768,20 @@
     document.querySelectorAll('.tab-dot-pip').forEach(pip => {
       pip.classList.toggle('active', Number(pip.dataset.pip) === currentHomeTab);
     });
+    if (faroActive && currentHomeTab === 0) {
+      document.documentElement.setAttribute('data-faro-welcome', 'true');
+    } else if (typeof document.documentElement.removeAttribute === 'function') {
+      document.documentElement.removeAttribute('data-faro-welcome');
+    }
+    syncDedicationCardPlacement();
     requestAnimationFrame(updatePageScrollIndicator);
   }
 
   function switchHomeTab(tabNum, pushHistory = true) {
-    const num = Math.max(1, Math.min(4, Number(tabNum) || 1));
+    const minTab = isFaroWelcomeAvailable() ? 0 : 1;
+    const parsed = Number(tabNum);
+    const raw = Number.isFinite(parsed) ? parsed : minTab;
+    const num = Math.max(minTab, Math.min(4, raw));
     if (pushHistory && num !== currentHomeTab) {
       homeTabHistory.push(currentHomeTab);
       if (homeTabHistory.length > 20) homeTabHistory.shift();
@@ -15751,7 +15811,7 @@
   window.addEventListener('scroll', updatePageScrollIndicator, { passive: true });
   window.addEventListener('resize', updatePageScrollIndicator, { passive: true });
 
-  // Gesture swipe orizzontale tra le 4 schede della Home (evita conflitto con gesto Indietro sui bordi)
+  // Gesture swipe orizzontale tra le schede della Home (evita conflitto con gesto Indietro sui bordi)
   (function initHomeSwipeGestures() {
     let touchStartX = 0;
     let touchStartY = 0;
@@ -15807,9 +15867,10 @@
 
       // Swipe orizzontale deciso (> 55px) e prevalentemente orizzontale entro 650ms
       if (dt < 650 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+        const minTab = isFaroWelcomeAvailable() ? 0 : 1;
         if (dx < 0 && currentHomeTab < 4) {
           switchHomeTab(currentHomeTab + 1, true);
-        } else if (dx > 0 && currentHomeTab > 1) {
+        } else if (dx > 0 && currentHomeTab > minTab) {
           switchHomeTab(currentHomeTab - 1, true);
         }
       }
@@ -15882,6 +15943,23 @@
         syncSystemBars: (bgHex, isDark) => {
           if (hasNativeMethod('setSystemBarAppearance')) {
             try { window.AndroidBridge.setSystemBarAppearance(bgHex, Boolean(isDark)); } catch (e) {}
+          }
+        },
+        onVisualThemeChanged: (effectiveThemeId, meta) => {
+          if (effectiveThemeId === 'faro') {
+            if (meta && meta.changed) {
+              homeTabHistory = [];
+              switchHomeTab(0, false);
+            } else {
+              syncHomeTabUI();
+            }
+          } else {
+            if (currentHomeTab === 0) {
+              homeTabHistory = [];
+              switchHomeTab(1, false);
+            } else {
+              syncHomeTabUI();
+            }
           }
         },
         showToast,
@@ -16154,8 +16232,9 @@
         switchHomeTab(prevTab, false);
         return 'handled';
       }
-      if (currentHomeTab !== 1) {
-        switchHomeTab(1, false);
+      const defaultTab = isFaroWelcomeAvailable() ? 0 : 1;
+      if (currentHomeTab !== defaultTab) {
+        switchHomeTab(defaultTab, false);
         return 'handled';
       }
     }
