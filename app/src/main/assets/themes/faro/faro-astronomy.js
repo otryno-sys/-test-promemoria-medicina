@@ -524,7 +524,286 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Fasi lunari reali e posizione topocentrica (Jean Meeus, Cap. 47-48)
+  // Scale temporali (UT1 / TT / Delta-T) e Tempo Siderale (GMST / LST)
+  // Fase 3A — Meeus Cap. 12 & Espenak/Meeus polinomiale Delta-T
+  // ---------------------------------------------------------------------------
+  const EARTH_RADIUS_KM = 6378.14;
+  const OBLIQUITY_J2000_DEG = 23.43928;
+  const OBLIQUITY_J2000_RAD = OBLIQUITY_J2000_DEG * DEG2RAD;
+  const COS_EPS_J2000 = Math.cos(OBLIQUITY_J2000_RAD);
+  const SIN_EPS_J2000 = Math.sin(OBLIQUITY_J2000_RAD);
+
+  /**
+   * Stima approssimata di Delta-T = TT - UT1 (in secondi) secondo Espenak & Meeus
+   * (NASA Five Millennium Canon), aggiornata all'assenza di leap second 2017-2026 (~69.2 s).
+   */
+  function estimateDeltaTSeconds(dateInput) {
+    const utcMs = toUtcMs(dateInput);
+    const d = new Date(utcMs);
+    const y = d.getUTCFullYear() + (d.getUTCMonth() + 0.5) / 12.0;
+
+    if (y >= 2017 && y <= 2027) {
+      // TAI - UTC = 37 s (dal 2017) + 32.184 s = 69.184 s (TT - UTC), UT1 ~ UTC entro ±0.9 s
+      return 69.184 + 0.04 * (y - 2020);
+    }
+    if (y >= 2005 && y < 2017) {
+      const t = y - 2000;
+      return 62.92 + 0.32217 * t + 0.005589 * t * t;
+    }
+    if (y > 2027 && y <= 2050) {
+      const t = y - 2027;
+      return 69.464 + 0.48 * t + 0.005589 * t * t;
+    }
+    if (y > 2050 && y <= 2150) {
+      const u = (y - 1820) / 100;
+      return -20 + 32 * u * u - 0.5628 * (2150 - y);
+    }
+    if (y >= 1986 && y < 2005) {
+      const t = y - 2000;
+      return 63.86 + 0.3345 * t - 0.060374 * t * t + 0.0017275 * t * t * t +
+        0.000651814 * Math.pow(t, 4) + 0.00002373599 * Math.pow(t, 5);
+    }
+    if (y >= 1900 && y < 1986) {
+      const t = (y - 1900) / 100;
+      return -2.79 + 149.41 * t - 59.89 * t * t + 61.96 * t * t * t;
+    }
+    const u = (y - 1820) / 100;
+    return -20 + 32 * u * u;
+  }
+
+  /**
+   * Restituisce il Giorno Giuliano in Tempo Terrestre (JD_TT ~ JD_TDB).
+   */
+  function toJulianDayTT(dateInput) {
+    const utcMs = toUtcMs(dateInput);
+    const jdUtc = toJulianDay(utcMs);
+    return jdUtc + estimateDeltaTSeconds(utcMs) / 86400.0;
+  }
+
+  /**
+   * Tempo Siderale Medio di Greenwich (GMST, gradi 0..360) secondo Meeus Eq. 12.4.
+   * Usa rigorosamente JD_UT1 (~ JD_UTC), mai JD_TT.
+   */
+  function getGreenwichSiderealTimeDeg(dateInput) {
+    const jdUtc = toJulianDay(toUtcMs(dateInput));
+    const T = toJulianCentury(jdUtc);
+    const gmst = 280.46061837 +
+      360.98564736629 * (jdUtc - 2451545.0) +
+      0.000387933 * T * T -
+      (T * T * T) / 38710000.0;
+    return normalizeDeg(gmst);
+  }
+
+  /**
+   * Tempo Siderale Locale (LST, gradi 0..360) per data e longitudine Est positiva.
+   */
+  function getLocalSiderealTimeDeg(dateInput, lonDeg) {
+    const coords = sanitizeCoords(0, lonDeg);
+    return normalizeDeg(getGreenwichSiderealTimeDeg(dateInput) + coords.lon);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Precessione degli equinozi J2000.0 -> Equinozio della data (Meeus Cap. 21)
+  // Matrice ortogonale 3x3 priva di singolarità ai poli celesti.
+  // ---------------------------------------------------------------------------
+  function getPrecessionMatrixJ2000ToDate(dateInput) {
+    const jdTT = toJulianDayTT(dateInput);
+    const T = toJulianCentury(jdTT);
+    const T2 = T * T;
+    const T3 = T2 * T;
+
+    // Angoli equatoriali IAU 1976 / Lieske 1977 (Meeus Eq. 21.2, arcosecondi)
+    const zeta = (2306.2181 * T + 0.30188 * T2 + 0.017998 * T3) * (DEG2RAD / 3600.0);
+    const z = (2306.2181 * T + 1.09468 * T2 + 0.018203 * T3) * (DEG2RAD / 3600.0);
+    const theta = (2004.3109 * T - 0.42665 * T2 - 0.041833 * T3) * (DEG2RAD / 3600.0);
+
+    const cZeta = Math.cos(zeta);
+    const sZeta = Math.sin(zeta);
+    const cZ = Math.cos(z);
+    const sZ = Math.sin(z);
+    const cT = Math.cos(theta);
+    const sT = Math.sin(theta);
+
+    // Matrice 3x3 (row-major) equivalente a Meeus Eq. 21.4:
+    // x' = cz*(ct*(cZeta*x - sZeta*y) - st*z) - sz*(sZeta*x + cZeta*y)
+    return [
+      cZ * cT * cZeta - sZ * sZeta, -cZ * cT * sZeta - sZ * cZeta, -cZ * sT,
+      sZ * cT * cZeta + cZ * sZeta, -sZ * cT * sZeta + cZ * cZeta, -sZ * sT,
+      sT * cZeta,                   -sT * sZeta,                    cT
+    ];
+  }
+
+  /**
+   * Applica la precessione da J2000.0 all'equinozio della data a (raDeg, decDeg).
+   * Accetta una data o una matrice 3x3 precalcolata da getPrecessionMatrixJ2000ToDate().
+   */
+  function precessEquatorialJ2000ToDate(raDeg, decDeg, dateOrMatrix) {
+    const m = Array.isArray(dateOrMatrix) && dateOrMatrix.length === 9
+      ? dateOrMatrix
+      : getPrecessionMatrixJ2000ToDate(dateOrMatrix);
+
+    const raRad = normalizeDeg(Number(raDeg) || 0) * DEG2RAD;
+    const decRad = clamp(Number(decDeg) || 0, -90, 90) * DEG2RAD;
+    const cosDec = Math.cos(decRad);
+
+    const x0 = cosDec * Math.cos(raRad);
+    const y0 = cosDec * Math.sin(raRad);
+    const z0 = Math.sin(decRad);
+
+    const x = m[0] * x0 + m[1] * y0 + m[2] * z0;
+    const y = m[3] * x0 + m[4] * y0 + m[5] * z0;
+    const z = clamp(m[6] * x0 + m[7] * y0 + m[8] * z0, -1, 1);
+
+    return {
+      raDeg: normalizeDeg(Math.atan2(y, x) * RAD2DEG),
+      decDeg: Math.asin(z) * RAD2DEG
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Rifrazione atmosferica (Bennett 1982 / Saemundsson, Meeus Eq. 16.4),
+  // conversione Equatoriale -> Orizzontale (Alt/Az) e clipping all'orizzonte.
+  // ---------------------------------------------------------------------------
+  function atmosphericRefractionBennettDeg(trueAltitudeDeg) {
+    const h = Number(trueAltitudeDeg);
+    if (!Number.isFinite(h) || h <= -1.0 || h >= 90.0) return 0.0;
+    const argDeg = h + 10.3 / (h + 5.11);
+    const t = Math.tan(argDeg * DEG2RAD);
+    if (!Number.isFinite(t) || Math.abs(t) < 1e-9) return 0.0;
+    const rArcMin = 1.02 / t;
+    return Math.max(0.0, rArcMin / 60.0);
+  }
+
+  /**
+   * Converte coordinate equatoriali della data (raDeg, decDeg) in coordinate
+   * orizzontali locali (Alt, Az: 0°=N, 90°=E, 180°=S, 270°=O) con rifrazione opzionale.
+   */
+  function equatorialToHorizontal(raDeg, decDeg, latDeg, lstDeg, options) {
+    const coords = sanitizeCoords(latDeg, 0);
+    const safeRa = normalizeDeg(Number(raDeg) || 0);
+    const safeDec = clamp(Number(decDeg) || 0, -90, 90);
+    const safeLst = normalizeDeg(Number(lstDeg) || 0);
+
+    const haDeg = normalizeSignedDeg(safeLst - safeRa);
+    const haRad = haDeg * DEG2RAD;
+    const latRad = coords.lat * DEG2RAD;
+    const decRad = safeDec * DEG2RAD;
+
+    const sinLat = Math.sin(latRad);
+    const cosLat = Math.cos(latRad);
+    const sinDec = Math.sin(decRad);
+    const cosDec = Math.cos(decRad);
+    const cosHa = Math.cos(haRad);
+    const sinHa = Math.sin(haRad);
+
+    const sinAlt = clamp(sinLat * sinDec + cosLat * cosDec * cosHa, -1, 1);
+    const altitudeDeg = Math.asin(sinAlt) * RAD2DEG;
+
+    const y = -sinHa * cosDec;
+    const x = cosLat * sinDec - sinLat * cosDec * cosHa;
+    let azimuthDeg;
+    if (Math.hypot(x, y) < 1e-12) {
+      azimuthDeg = coords.lat >= 0 ? 180 : 0;
+    } else {
+      azimuthDeg = normalizeDeg(Math.atan2(y, x) * RAD2DEG);
+    }
+
+    const applyRefraction = !(options && options.applyRefraction === false);
+    const refractionDeg = applyRefraction ? atmosphericRefractionBennettDeg(altitudeDeg) : 0.0;
+    const apparentAltitudeDeg = altitudeDeg + refractionDeg;
+    const isAboveHorizon = apparentAltitudeDeg >= 0.0;
+
+    return {
+      altitudeDeg,
+      apparentAltitudeDeg,
+      refractionDeg,
+      azimuthDeg,
+      hourAngleDeg: haDeg,
+      isAboveHorizon
+    };
+  }
+
+  function horizontalToUnitVec(altDeg, azDeg) {
+    const altRad = altDeg * DEG2RAD;
+    const azRad = azDeg * DEG2RAD;
+    const c = Math.cos(altRad);
+    return [c * Math.cos(azRad), c * Math.sin(azRad), Math.sin(altRad)];
+  }
+
+  function unitVecToHorizontal(v) {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    const x = v[0] / len;
+    const y = v[1] / len;
+    const z = clamp(v[2] / len, -1, 1);
+    return {
+      altitudeDeg: Math.asin(z) * RAD2DEG,
+      azimuthDeg: normalizeDeg(Math.atan2(y, x) * RAD2DEG)
+    };
+  }
+
+  /**
+   * Ritaglia un segmento sferico (pointA -> pointB) sul cerchio di altitudine minAltitudeDeg
+   * (predefinito 0° = orizzonte), interpolando sul cerchio massimo senza errori di proiezione.
+   */
+  function clipHorizontalSegmentToHorizon(pointA, pointB, minAltitudeDeg) {
+    const minAlt = Number.isFinite(minAltitudeDeg) ? minAltitudeDeg : 0.0;
+    const altA = Number(pointA && (pointA.apparentAltitudeDeg !== undefined ? pointA.apparentAltitudeDeg : pointA.altitudeDeg));
+    const azA = Number(pointA && pointA.azimuthDeg);
+    const altB = Number(pointB && (pointB.apparentAltitudeDeg !== undefined ? pointB.apparentAltitudeDeg : pointB.altitudeDeg));
+    const azB = Number(pointB && pointB.azimuthDeg);
+
+    if (!Number.isFinite(altA) || !Number.isFinite(azA) || !Number.isFinite(altB) || !Number.isFinite(azB)) {
+      return { visible: false, clipped: true, start: null, end: null };
+    }
+    const aAbove = altA >= minAlt;
+    const bAbove = altB >= minAlt;
+    if (!aAbove && !bAbove) {
+      return { visible: false, clipped: true, start: null, end: null };
+    }
+    if (aAbove && bAbove) {
+      return {
+        visible: true,
+        clipped: false,
+        start: { altitudeDeg: altA, azimuthDeg: normalizeDeg(azA) },
+        end: { altitudeDeg: altB, azimuthDeg: normalizeDeg(azB) }
+      };
+    }
+
+    const uA = horizontalToUnitVec(altA, azA);
+    const uB = horizontalToUnitVec(altB, azB);
+    const targetSin = Math.sin(minAlt * DEG2RAD);
+
+    let lo = 0.0;
+    let hi = 1.0;
+    for (let i = 0; i < 24; i++) {
+      const mid = 0.5 * (lo + hi);
+      const vx = (1 - mid) * uA[0] + mid * uB[0];
+      const vy = (1 - mid) * uA[1] + mid * uB[1];
+      const vz = (1 - mid) * uA[2] + mid * uB[2];
+      const norm = Math.hypot(vx, vy, vz) || 1;
+      const sinMid = vz / norm;
+      const midAbove = sinMid >= targetSin;
+      if (midAbove === aAbove) lo = mid;
+      else hi = mid;
+    }
+    const t = 0.5 * (lo + hi);
+    const crossed = unitVecToHorizontal([
+      (1 - t) * uA[0] + t * uB[0],
+      (1 - t) * uA[1] + t * uB[1],
+      (1 - t) * uA[2] + t * uB[2]
+    ]);
+    crossed.altitudeDeg = minAlt;
+
+    return {
+      visible: true,
+      clipped: true,
+      start: aAbove ? { altitudeDeg: altA, azimuthDeg: normalizeDeg(azA) } : crossed,
+      end: bAbove ? { altitudeDeg: altB, azimuthDeg: normalizeDeg(azB) } : crossed
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Fasi lunari reali e posizione topocentrica (Jean Meeus, Cap. 40, 47, 48)
   // Completamente indipendenti dalla fase del cielo!
   // ---------------------------------------------------------------------------
   const LUNAR_PHASE_NAMES = [
@@ -538,8 +817,8 @@
     { key: 'waning_crescent', it: 'Luna calante', en: 'Waning Crescent' }
   ];
 
-  function computeLunarEphemeris(jd) {
-    const T = toJulianCentury(jd);
+  function computeLunarEphemeris(jdTT) {
+    const T = toJulianCentury(jdTT);
 
     // Elementi medi lunari (Meeus Cap. 47, gradi)
     const Lp = normalizeDeg(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T);
@@ -579,6 +858,25 @@
       0.046271 * Math.sin(2 * Dr - Mpr - Fr) +
       0.032573 * Math.sin(2 * Dr + Fr);
 
+    // Termini principali distanza geocentrica Terra-Luna (Meeus Table 47.A, km)
+    const distanceKm =
+      385000.56 -
+      20905.355 * Math.cos(Mpr) -
+      3699.111 * Math.cos(2 * Dr - Mpr) -
+      2955.968 * Math.cos(2 * Dr) -
+      569.925 * Math.cos(2 * Mpr) +
+      48.888 * Math.cos(Mr) -
+      3.149 * Math.cos(2 * Fr) +
+      246.158 * Math.cos(2 * Dr - 2 * Mpr) -
+      152.138 * Math.cos(2 * Dr - Mr - Mpr) -
+      170.733 * Math.cos(2 * Dr + Mpr) -
+      204.586 * Math.cos(2 * Dr - Mr) -
+      129.620 * Math.cos(Mr - Mpr) +
+      108.743 * Math.cos(Dr) +
+      104.755 * Math.cos(Mr + Mpr);
+
+    const horizontalParallaxDeg = Math.asin(clamp(EARTH_RADIUS_KM / distanceKm, -1, 1)) * RAD2DEG;
+
     const lonDeg = normalizeDeg(Lp + sumL);
     const latDeg = sumB;
 
@@ -595,12 +893,12 @@
     const illumination = clamp((1 + Math.cos(phaseAngleDeg * DEG2RAD)) / 2, 0, 1);
 
     // Elongazione reale Sole-Luna per frazione del ciclo [0..1) (0 = nuova, 0.5 = piena)
-    const solarEph = computeSolarEphemeris(jd);
+    const solarEph = computeSolarEphemeris(jdTT);
     const elongationDeg = normalizeDeg(lonDeg - solarEph.apparentLong);
     const phase = elongationDeg / 360.0;
     const ageDays = phase * SYNODIC_MONTH_DAYS;
 
-    // Coordinate equatoriali (RA, Dec)
+    // Coordinate equatoriali (RA, Dec) della Luna e del Sole
     const obliqRad = solarEph.obliqCorr * DEG2RAD;
     const lonRad = lonDeg * DEG2RAD;
     const latRad = latDeg * DEG2RAD;
@@ -617,12 +915,26 @@
       Math.cos(lonRad)
     );
 
+    const sunLonRad = solarEph.apparentLong * DEG2RAD;
+    const sunRaRad = Math.atan2(Math.cos(obliqRad) * Math.sin(sunLonRad), Math.cos(sunLonRad));
+    const sunDecRad = solarEph.decRad;
+
+    // Angolo di posizione del lembo illuminato chi (Meeus Eq. 48.5)
+    const dAlpha = sunRaRad - raRad;
+    const chiRad = Math.atan2(
+      Math.cos(sunDecRad) * Math.sin(dAlpha),
+      Math.sin(sunDecRad) * Math.cos(decRad) - Math.cos(sunDecRad) * Math.sin(decRad) * Math.cos(dAlpha)
+    );
+
     return {
       lonDeg,
       latDeg,
+      distanceKm,
+      horizontalParallaxDeg,
       raDeg: normalizeDeg(raRad * RAD2DEG),
       decRad,
       decDeg: decRad * RAD2DEG,
+      brightLimbAngleDeg: normalizeDeg(chiRad * RAD2DEG),
       elongationDeg,
       phaseAngleDeg,
       illumination,
@@ -648,8 +960,8 @@
    */
   function getLunarPhase(dateInput) {
     const utcMs = toUtcMs(dateInput);
-    const jd = toJulianDay(utcMs);
-    const eph = computeLunarEphemeris(jd);
+    const jdTT = toJulianDayTT(utcMs);
+    const eph = computeLunarEphemeris(jdTT);
     const idx = classifyLunarPhaseIndex(eph.phase);
     const info = LUNAR_PHASE_NAMES[idx];
     const isWaxing = eph.phase < 0.5;
@@ -657,8 +969,10 @@
     return {
       phase: eph.phase,                   // 0..1 (0=nuova, 0.25=primo quarto, 0.5=piena, 0.75=ultimo quarto)
       illumination: eph.illumination,     // 0..1 frazione illuminata reale
+      phaseAngleDeg: eph.phaseAngleDeg,   // 0..360° angolo di fase
       ageDays: eph.ageDays,               // 0..29.53 giorni dalla luna nuova
       elongationDeg: eph.elongationDeg,
+      distanceKm: eph.distanceKm,
       isWaxing,
       phaseIndex: idx,
       key: info.key,
@@ -668,60 +982,581 @@
   }
 
   /**
-   * Calcola la posizione topocentrica della Luna (altitudine, azimut e coordinate cielo).
+   * Calcola la posizione topocentrica della Luna (parallasse orizzontale, rifrazione Bennett,
+   * altitudine, azimut, angolo del lembo illuminato e coordinate normalizzate cielo).
    */
   function getLunarPosition(dateInput, lat, lon) {
     const utcMs = toUtcMs(dateInput);
     const coords = sanitizeCoords(lat, lon);
-    const jd = toJulianDay(utcMs);
-    const eph = computeLunarEphemeris(jd);
-    const T = toJulianCentury(jd);
+    const jdTT = toJulianDayTT(utcMs);
+    const eph = computeLunarEphemeris(jdTT);
+    const lstDeg = getLocalSiderealTimeDeg(utcMs, coords.lon);
 
-    // Tempo siderale medio di Greenwich (Meeus Eq. 12.4, gradi)
-    const gmstDeg = normalizeDeg(
-      280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T
-    );
-    const lstDeg = normalizeDeg(gmstDeg + coords.lon);
-    const haDeg = normalizeSignedDeg(lstDeg - eph.raDeg);
-    const haRad = haDeg * DEG2RAD;
+    const geoHoriz = equatorialToHorizontal(eph.raDeg, eph.decDeg, coords.lat, lstDeg, { applyRefraction: false });
+    const geocentricAltitudeDeg = geoHoriz.altitudeDeg;
+
+    // Correzione topocentrica esatta su sfera terrestre (spostamento osservatore di 1 R_Terra verso lo zenit)
+    const rEarthUnits = eph.distanceKm / EARTH_RADIUS_KM;
+    const hGeoRad = geocentricAltitudeDeg * DEG2RAD;
+    const azGeoRad = geoHoriz.azimuthDeg * DEG2RAD;
+    const xG = rEarthUnits * Math.cos(hGeoRad) * Math.cos(azGeoRad);
+    const yG = rEarthUnits * Math.cos(hGeoRad) * Math.sin(azGeoRad);
+    const zG = rEarthUnits * Math.sin(hGeoRad) - 1.0;
+    const rTopo = Math.hypot(xG, yG, zG) || 1;
+
+    const topocentricAltitudeDeg = Math.asin(clamp(zG / rTopo, -1, 1)) * RAD2DEG;
+    const azimuthDeg = geoHoriz.azimuthDeg;
+    const refractionDeg = atmosphericRefractionBennettDeg(topocentricAltitudeDeg);
+    const apparentAltitudeDeg = topocentricAltitudeDeg + refractionDeg;
+
+    // Angolo parallattico q (Meeus Eq. 14.1) per orientare la falce lunare rispetto allo zenit
+    const haRad = geoHoriz.hourAngleDeg * DEG2RAD;
     const latRad = coords.lat * DEG2RAD;
-
-    const sinAlt = clamp(
-      Math.sin(latRad) * Math.sin(eph.decRad) +
-      Math.cos(latRad) * Math.cos(eph.decRad) * Math.cos(haRad),
-      -1,
-      1
+    const qRad = Math.atan2(
+      Math.sin(haRad),
+      Math.tan(latRad) * Math.cos(eph.decRad) - Math.sin(eph.decRad) * Math.cos(haRad)
     );
-    const altitudeDeg = Math.asin(sinAlt) * RAD2DEG;
-    const cosAlt = Math.cos(altitudeDeg * DEG2RAD);
+    const parallacticAngleDeg = normalizeSignedDeg(qRad * RAD2DEG);
+    const zenithBrightLimbAngleDeg = normalizeDeg(eph.brightLimbAngleDeg - parallacticAngleDeg);
 
-    let azimuthDeg;
-    if (cosAlt < 1e-6) {
-      azimuthDeg = coords.lat >= 0 ? 180 : 0;
-    } else {
-      const cosAz = clamp(
-        (Math.sin(eph.decRad) - Math.sin(latRad) * sinAlt) / (Math.cos(latRad) * cosAlt),
-        -1,
-        1
-      );
-      const azBase = Math.acos(cosAz) * RAD2DEG;
-      azimuthDeg = haDeg > 0 ? normalizeDeg(360 - azBase) : normalizeDeg(azBase);
-    }
-
-    const isAboveHorizon = altitudeDeg > -0.5;
-    const arcNorm = clamp((haDeg + 105) / 210, 0, 1);
+    const altitudeDeg = topocentricAltitudeDeg;
+    const isAboveHorizon = apparentAltitudeDeg > -0.5;
+    const arcNorm = clamp((geoHoriz.hourAngleDeg + 105) / 210, 0, 1);
     const moonX = 0.12 + 0.76 * arcNorm;
     const moonY = clamp((altitudeDeg + 5) / 72, -0.2, 1.0);
 
     return {
       altitudeDeg,
+      geocentricAltitudeDeg,
+      topocentricAltitudeDeg,
+      apparentAltitudeDeg,
+      refractionDeg,
+      horizontalParallaxDeg: eph.horizontalParallaxDeg,
+      distanceKm: eph.distanceKm,
       azimuthDeg,
-      hourAngleDeg: haDeg,
+      raDeg: eph.raDeg,
+      decDeg: eph.decDeg,
+      hourAngleDeg: geoHoriz.hourAngleDeg,
+      brightLimbAngleDeg: eph.brightLimbAngleDeg,
+      parallacticAngleDeg,
+      zenithBrightLimbAngleDeg,
       isAboveHorizon,
       // Nell'emisfero sud la falce lunare appare ribaltata rispetto al nord
       southernHemisphereFlip: coords.lat < 0,
       moonX,
       moonY
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Posizione apparente dei 5 pianeti visibili a occhio nudo — 100% offline
+  // Fonte: NASA/JPL Solar System Dynamics, E. M. Standish & J. G. Williams (1992),
+  // "Approximate Positions of the Planets" (ssd.jpl.nasa.gov/planets/approx_pos.html).
+  // Table 1 (1800 AD - 2050 AD) + fallback Table 2a/2b (3000 BC - 3000 AD).
+  // ---------------------------------------------------------------------------
+  const JPL_TABLE_1_MIN_JD = 2378496.5; // 1800-01-01 00:00 TDB
+  const JPL_TABLE_1_MAX_JD = 2469807.5; // 2050-01-01 00:00 TDB
+  const JPL_TABLE_2_MIN_JD = 625673.5;  // ~3000 BC
+  const JPL_TABLE_2_MAX_JD = 2816787.5; // ~3000 AD
+
+  const JPL_PLANET_VALIDITY = Object.freeze({
+    table1: { minYear: 1800, maxYear: 2050, minJd: JPL_TABLE_1_MIN_JD, maxJd: JPL_TABLE_1_MAX_JD },
+    table2: { minYear: -3000, maxYear: 3000, minJd: JPL_TABLE_2_MIN_JD, maxJd: JPL_TABLE_2_MAX_JD }
+  });
+
+  // [a0, e0, I0, L0, wBar0, Omega0, aDot, eDot, IDot, LDot, wBarDot, OmegaDot]
+  const JPL_ELEMENTS_TABLE_1 = {
+    mercury: [0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593, 0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081],
+    venus:   [0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255, 0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418],
+    earth:   [1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0, 0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0],
+    mars:    [1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891, 0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343],
+    jupiter: [5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909, -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106],
+    saturn:  [9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448, -0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794]
+  };
+
+  const JPL_ELEMENTS_TABLE_2A = {
+    mercury: [0.38709843, 0.20563661, 7.00559432, 252.25166724, 77.45771895, 48.33961819, 0.00000000, 0.00002123, -0.00590158, 149472.67486623, 0.15940013, -0.12214182],
+    venus:   [0.72332102, 0.00676399, 3.39777545, 181.97970850, 131.76755713, 76.67261496, -0.00000026, -0.00005107, 0.00043494, 58517.81560260, 0.05679648, -0.27274174],
+    earth:   [1.00000018, 0.01673163, -0.00054346, 100.46691572, 102.93005885, -5.11260389, -0.00000003, -0.00003661, -0.01337178, 35999.37306329, 0.31795260, -0.24123856],
+    mars:    [1.52371243, 0.09336511, 1.85181869, -4.56813164, -23.91744784, 49.71320984, 0.00000097, 0.00009149, -0.00724757, 19140.29934243, 0.45223625, -0.26852431],
+    jupiter: [5.20248019, 0.04853590, 1.29861416, 34.33479152, 14.27495244, 100.29282654, -0.00002864, 0.00018026, -0.00322699, 3034.90371757, 0.18199196, 0.13024619],
+    saturn:  [9.54149883, 0.05550825, 2.49424102, 50.07571329, 92.86136063, 113.63998702, -0.00003065, -0.00032044, 0.00451969, 1222.11494724, 0.54179478, -0.25015002]
+  };
+
+  // Termini aggiuntivi Table 2b per Giove e Saturno (3000 BC - 3000 AD): [b, c, s, f]
+  const JPL_ELEMENTS_TABLE_2B = {
+    jupiter: [-0.00012452, 0.06064060, -0.35635438, 38.35125000],
+    saturn:  [0.00025899, -0.13434469, 0.87320147, 38.35125000]
+  };
+
+  const NAKED_EYE_PLANETS = [
+    { id: 'mercury', nameIt: 'Mercurio', nameEn: 'Mercury' },
+    { id: 'venus',   nameIt: 'Venere',   nameEn: 'Venus' },
+    { id: 'mars',    nameIt: 'Marte',    nameEn: 'Mars' },
+    { id: 'jupiter', nameIt: 'Giove',    nameEn: 'Jupiter' },
+    { id: 'saturn',  nameIt: 'Saturno',  nameEn: 'Saturn' }
+  ];
+
+  function computePlanetHeliocentricEclipticJ2000(el, extra2b, T) {
+    const a = el[0] + el[6] * T;
+    const e = el[1] + el[7] * T;
+    const I = (el[2] + el[8] * T) * DEG2RAD;
+    const L = el[3] + el[9] * T;
+    const wBar = el[4] + el[10] * T;
+    const Omega = el[5] + el[11] * T;
+
+    const omega = (wBar - Omega) * DEG2RAD;
+    const omegaNode = Omega * DEG2RAD;
+
+    let Mdeg = L - wBar;
+    if (extra2b) {
+      const fT = extra2b[3] * T * DEG2RAD;
+      Mdeg += extra2b[0] * T * T + extra2b[1] * Math.cos(fT) + extra2b[2] * Math.sin(fT);
+    }
+    Mdeg = normalizeSignedDeg(Mdeg);
+
+    // Risoluzione equazione di Keplero M = E - e* sin(E) (Newton-Raphson, tol = 1e-6 deg)
+    const eStar = e * RAD2DEG;
+    let Edeg = Mdeg + eStar * Math.sin(Mdeg * DEG2RAD);
+    for (let iter = 0; iter < 8; iter++) {
+      const Erad = Edeg * DEG2RAD;
+      const dM = Mdeg - (Edeg - eStar * Math.sin(Erad));
+      const dE = dM / (1.0 - e * Math.cos(Erad));
+      Edeg += dE;
+      if (Math.abs(dE) <= 1e-6) break;
+    }
+    const Erad = Edeg * DEG2RAD;
+
+    const xPrime = a * (Math.cos(Erad) - e);
+    const yPrime = a * Math.sqrt(Math.max(0, 1.0 - e * e)) * Math.sin(Erad);
+
+    const cosW = Math.cos(omega);
+    const sinW = Math.sin(omega);
+    const cosO = Math.cos(omegaNode);
+    const sinO = Math.sin(omegaNode);
+    const cosI = Math.cos(I);
+    const sinI = Math.sin(I);
+
+    const xEcl = (cosW * cosO - sinW * sinO * cosI) * xPrime + (-sinW * cosO - cosW * sinO * cosI) * yPrime;
+    const yEcl = (cosW * sinO + sinW * cosO * cosI) * xPrime + (-sinW * sinO + cosW * cosO * cosI) * yPrime;
+    const zEcl = (sinW * sinI) * xPrime + (cosW * sinI) * yPrime;
+
+    return { x: xEcl, y: yEcl, z: zEcl, r: Math.hypot(xEcl, yEcl, zEcl) };
+  }
+
+  function estimatePlanetMagnitude(planetId, rAu, deltaAu, phaseAngleDeg) {
+    const base = 5.0 * Math.log10(Math.max(1e-6, rAu * deltaAu));
+    const i = clamp(phaseAngleDeg, 0, 180);
+    if (planetId === 'mercury') return -0.42 + base + 0.0380 * i - 0.000273 * i * i + 0.000002 * i * i * i;
+    if (planetId === 'venus') return -4.40 + base + 0.0009 * i + 0.000239 * i * i - 0.00000065 * i * i * i;
+    if (planetId === 'mars') return -1.52 + base + 0.016 * i;
+    if (planetId === 'jupiter') return -9.40 + base + 0.005 * i;
+    if (planetId === 'saturn') return -8.88 + base + 0.044 * i;
+    return base;
+  }
+
+  /**
+   * Calcola le posizioni apparenti locali dei 5 pianeti visibili a occhio nudo
+   * (Mercurio, Venere, Marte, Giove, Saturno) 100% offline.
+   */
+  function getPlanetPositions(dateInput, lat, lon) {
+    const utcMs = toUtcMs(dateInput);
+    const coords = sanitizeCoords(lat, lon);
+    const jdTT = toJulianDayTT(utcMs);
+    const T = toJulianCentury(jdTT);
+    const lstDeg = getLocalSiderealTimeDeg(utcMs, coords.lon);
+    const precMat = getPrecessionMatrixJ2000ToDate(utcMs);
+
+    const useTable1 = jdTT >= JPL_TABLE_1_MIN_JD && jdTT <= JPL_TABLE_1_MAX_JD;
+    const inValidityRange = jdTT >= JPL_TABLE_2_MIN_JD && jdTT <= JPL_TABLE_2_MAX_JD;
+    const tableUsed = useTable1 ? 'JPL_TABLE_1' : 'JPL_TABLE_2';
+    const elementsMap = useTable1 ? JPL_ELEMENTS_TABLE_1 : JPL_ELEMENTS_TABLE_2A;
+
+    const earthPos = computePlanetHeliocentricEclipticJ2000(elementsMap.earth, null, T);
+    const earthDistAu = earthPos.r;
+
+    const out = [];
+    for (let k = 0; k < NAKED_EYE_PLANETS.length; k++) {
+      const meta = NAKED_EYE_PLANETS[k];
+      const extra2b = useTable1 ? null : (JPL_ELEMENTS_TABLE_2B[meta.id] || null);
+      const pPos = computePlanetHeliocentricEclipticJ2000(elementsMap[meta.id], extra2b, T);
+
+      // Coordinate geocentriche eclittiche J2000
+      const gx = pPos.x - earthPos.x;
+      const gy = pPos.y - earthPos.y;
+      const gz = pPos.z - earthPos.z;
+      const deltaAu = Math.hypot(gx, gy, gz) || 1e-6;
+
+      // Rotazione eclittica J2000 -> equatoriale J2000 (ICRF)
+      const xEq = gx;
+      const yEq = COS_EPS_J2000 * gy - SIN_EPS_J2000 * gz;
+      const zEq = SIN_EPS_J2000 * gy + COS_EPS_J2000 * gz;
+
+      const raJ2000Deg = normalizeDeg(Math.atan2(yEq, xEq) * RAD2DEG);
+      const decJ2000Deg = Math.asin(clamp(zEq / deltaAu, -1, 1)) * RAD2DEG;
+
+      // Precessione J2000 -> Equinozio della data
+      const eqDate = precessEquatorialJ2000ToDate(raJ2000Deg, decJ2000Deg, precMat);
+      const horiz = equatorialToHorizontal(eqDate.raDeg, eqDate.decDeg, coords.lat, lstDeg);
+
+      // Angolo di fase (Sole-Pianeta-Terra) ed elongazione (Pianeta-Terra-Sole)
+      const cosPhase = clamp((pPos.r * pPos.r + deltaAu * deltaAu - earthDistAu * earthDistAu) / (2 * pPos.r * deltaAu), -1, 1);
+      const phaseAngleDeg = Math.acos(cosPhase) * RAD2DEG;
+      const cosElong = clamp((earthDistAu * earthDistAu + deltaAu * deltaAu - pPos.r * pPos.r) / (2 * earthDistAu * deltaAu), -1, 1);
+      const elongationDeg = Math.acos(cosElong) * RAD2DEG;
+      const magnitude = estimatePlanetMagnitude(meta.id, pPos.r, deltaAu, phaseAngleDeg);
+
+      out.push({
+        id: meta.id,
+        nameIt: meta.nameIt,
+        nameEn: meta.nameEn,
+        tableUsed,
+        inValidityRange,
+        raJ2000Deg,
+        decJ2000Deg,
+        raDeg: eqDate.raDeg,
+        decDeg: eqDate.decDeg,
+        altitudeDeg: horiz.altitudeDeg,
+        apparentAltitudeDeg: horiz.apparentAltitudeDeg,
+        refractionDeg: horiz.refractionDeg,
+        azimuthDeg: horiz.azimuthDeg,
+        hourAngleDeg: horiz.hourAngleDeg,
+        isAboveHorizon: horiz.isAboveHorizon,
+        distanceAu: deltaAu,
+        heliocentricDistanceAu: pPos.r,
+        phaseAngleDeg,
+        elongationDeg,
+        magnitude
+      });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Via Lattea procedurale basata sul piano galattico standard IAU 1958 (J2000)
+  // Nessun dataset esterno: trasformazione analitica pura + profilo procedurale.
+  // ---------------------------------------------------------------------------
+  const GALACTIC_NGP_RA_J2000_DEG = 192.85948;
+  const GALACTIC_NGP_DEC_J2000_DEG = 27.12825;
+  const GALACTIC_LNCP_DEG = 122.93192;
+
+  const SIN_DEC_G = Math.sin(GALACTIC_NGP_DEC_J2000_DEG * DEG2RAD);
+  const COS_DEC_G = Math.cos(GALACTIC_NGP_DEC_J2000_DEG * DEG2RAD);
+
+  /**
+   * Converte coordinate galattiche IAU 1958 (lDeg, bDeg) in equatoriali J2000 (raDeg, decDeg).
+   */
+  function galacticToEquatorialJ2000(lDeg, bDeg) {
+    const l = normalizeDeg(Number(lDeg) || 0);
+    const b = clamp(Number(bDeg) || 0, -90, 90);
+    const bRad = b * DEG2RAD;
+    const dLRad = (GALACTIC_LNCP_DEG - l) * DEG2RAD;
+
+    const sinB = Math.sin(bRad);
+    const cosB = Math.cos(bRad);
+    const sinDec = clamp(SIN_DEC_G * sinB + COS_DEC_G * cosB * Math.cos(dLRad), -1, 1);
+    const decDeg = Math.asin(sinDec) * RAD2DEG;
+
+    const y = cosB * Math.sin(dLRad);
+    const x = COS_DEC_G * sinB - SIN_DEC_G * cosB * Math.cos(dLRad);
+    const raDeg = normalizeDeg(GALACTIC_NGP_RA_J2000_DEG + Math.atan2(y, x) * RAD2DEG);
+
+    return { raDeg, decDeg };
+  }
+
+  /**
+   * Genera la spina procedurale della Via Lattea (b = 0°, l = 0°..360°) orientata
+   * astronomicamente rispetto a data, ora e località, con segmenti già ritagliati sull'orizzonte.
+   */
+  function getMilkyWayHorizontalPath(dateInput, lat, lon, options) {
+    const utcMs = toUtcMs(dateInput);
+    const coords = sanitizeCoords(lat, lon);
+    const lstDeg = getLocalSiderealTimeDeg(utcMs, coords.lon);
+    const precMat = getPrecessionMatrixJ2000ToDate(utcMs);
+
+    const reqNodes = options && Number.isFinite(options.nodeCount) ? Math.round(options.nodeCount) : 36;
+    const nodeCount = clamp(reqNodes, 12, 72);
+    const stepDeg = 360.0 / nodeCount;
+    const nodes = [];
+
+    for (let i = 0; i < nodeCount; i++) {
+      const lDeg = i * stepDeg;
+      const eqJ2000 = galacticToEquatorialJ2000(lDeg, 0.0);
+      const eqDate = precessEquatorialJ2000ToDate(eqJ2000.raDeg, eqJ2000.decDeg, precMat);
+      const horiz = equatorialToHorizontal(eqDate.raDeg, eqDate.decDeg, coords.lat, lstDeg);
+
+      // Profilo procedurale: massimo luminoso verso il centro galattico (l = 0°, Sagittario)
+      const angleFromCenterRad = normalizeSignedDeg(lDeg) * DEG2RAD;
+      const coreWeight = 0.5 * (1.0 + Math.cos(angleFromCenterRad));
+      const halfWidthDeg = 6.0 + 9.0 * Math.pow(coreWeight, 1.6);
+      const brightness = 0.24 + 0.76 * Math.pow(coreWeight, 1.35);
+
+      nodes.push({
+        lDeg,
+        bDeg: 0,
+        raJ2000Deg: eqJ2000.raDeg,
+        decJ2000Deg: eqJ2000.decDeg,
+        raDeg: eqDate.raDeg,
+        decDeg: eqDate.decDeg,
+        altitudeDeg: horiz.altitudeDeg,
+        apparentAltitudeDeg: horiz.apparentAltitudeDeg,
+        azimuthDeg: horiz.azimuthDeg,
+        isAboveHorizon: horiz.isAboveHorizon,
+        coreWeight,
+        halfWidthDeg,
+        brightness
+      });
+    }
+
+    const visibleSegments = [];
+    for (let i = 0; i < nodeCount; i++) {
+      const a = nodes[i];
+      const b = nodes[(i + 1) % nodeCount];
+      const seg = clipHorizontalSegmentToHorizon(a, b, 0.0);
+      if (seg.visible) {
+        visibleSegments.push({
+          start: seg.start,
+          end: seg.end,
+          clipped: seg.clipped,
+          brightness: 0.5 * (a.brightness + b.brightness),
+          halfWidthDeg: 0.5 * (a.halfWidthDeg + b.halfWidthDeg)
+        });
+      }
+    }
+
+    return {
+      isProcedural: true,
+      coordinateSystem: 'IAU_1958_GALACTIC',
+      nodeCount,
+      nodes,
+      visibleSegments,
+      galacticCenter: nodes[0]
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Predisposizione contratto e validatore per futuro catalogo stellare esterno
+  // (Fase 3A: ZERO dati stellari di terze parti importati o redistribuiti)
+  // ---------------------------------------------------------------------------
+  const SKY_CATALOG_SCHEMA_VERSION = '1.0.0';
+
+  function createEmptyCatalogDescriptor() {
+    return {
+      schemaVersion: SKY_CATALOG_SCHEMA_VERSION,
+      isRealCatalog: false,
+      status: 'not_installed',
+      source: null,
+      license: null,
+      attribution: null,
+      epoch: 'J2000',
+      starCount: 0,
+      constellationCount: 0,
+      stars: [],
+      constellations: []
+    };
+  }
+
+  /**
+   * Valida un futuro payload JSON (es. faro-stars-data.json autorizzato) prima dell'importazione.
+   * Garantisce:
+   * - se isRealCatalog === true: metadati fonte/licenza/attribuzione obbligatori;
+   * - se isRealCatalog === false: nessuna stella sintetica può portare etichette di stelle reali.
+   */
+  function validateExternalStarCatalog(payload) {
+    const errors = [];
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return {
+        valid: false,
+        errors: ['Catalog payload must be a JSON object.'],
+        summary: { isRealCatalog: false, starCount: 0, constellationCount: 0, source: null, license: null }
+      };
+    }
+
+    if (payload.schemaVersion !== SKY_CATALOG_SCHEMA_VERSION) {
+      errors.push(`Unsupported schemaVersion: expected "${SKY_CATALOG_SCHEMA_VERSION}".`);
+    }
+
+    const meta = payload._meta;
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
+      errors.push('Missing "_meta" object.');
+    }
+
+    const isRealCatalog = Boolean(meta && meta.isRealCatalog === true);
+    if (meta && typeof meta.isRealCatalog !== 'boolean') {
+      errors.push('"_meta.isRealCatalog" must be a boolean.');
+    }
+
+    if (isRealCatalog) {
+      if (typeof meta.source !== 'string' || !meta.source.trim()) errors.push('Real catalog requires non-empty "_meta.source".');
+      if (typeof meta.license !== 'string' || !meta.license.trim()) errors.push('Real catalog requires non-empty "_meta.license".');
+      if (typeof meta.attribution !== 'string' || !meta.attribution.trim()) errors.push('Real catalog requires non-empty "_meta.attribution".');
+      if (typeof meta.epoch !== 'string' || !meta.epoch.trim()) errors.push('Real catalog requires non-empty "_meta.epoch" (e.g. "J2000").');
+    }
+
+    const stars = Array.isArray(payload.stars) ? payload.stars : null;
+    if (!stars) {
+      errors.push('"stars" must be an array.');
+    } else {
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        let ra;
+        let dec;
+        let mag;
+        let bv;
+        let label = null;
+        if (Array.isArray(s)) {
+          ra = s[0];
+          dec = s[1];
+          mag = s[2];
+          bv = s.length > 3 ? s[3] : null;
+        } else if (s && typeof s === 'object') {
+          ra = s.raDeg;
+          dec = s.decDeg;
+          mag = s.mag;
+          bv = s.bvIndex !== undefined ? s.bvIndex : null;
+          label = s.label !== undefined ? s.label : null;
+        } else {
+          errors.push(`Star[${i}] must be a tuple [ra, dec, mag, bv?] or object.`);
+          continue;
+        }
+        if (typeof ra !== 'number' || !Number.isFinite(ra) || ra < 0 || ra >= 360) {
+          errors.push(`Star[${i}].raDeg out of range [0, 360): ${ra}`);
+        }
+        if (typeof dec !== 'number' || !Number.isFinite(dec) || dec < -90 || dec > 90) {
+          errors.push(`Star[${i}].decDeg out of range [-90, 90]: ${dec}`);
+        }
+        if (typeof mag !== 'number' || !Number.isFinite(mag) || mag < -2 || mag > 12) {
+          errors.push(`Star[${i}].mag out of range [-2, 12]: ${mag}`);
+        }
+        if (bv !== null && bv !== undefined && (typeof bv !== 'number' || !Number.isFinite(bv) || bv < -0.5 || bv > 3.5)) {
+          errors.push(`Star[${i}].bvIndex out of range [-0.5, 3.5]: ${bv}`);
+        }
+        if (!isRealCatalog && label !== null && label !== '') {
+          errors.push(`Star[${i}] cannot carry a real star label when isRealCatalog is false.`);
+        }
+        if (errors.length >= 25) break;
+      }
+    }
+
+    const constellations = payload.constellations === undefined ? [] : payload.constellations;
+    if (!Array.isArray(constellations)) {
+      errors.push('"constellations" must be an array when present.');
+    } else if (stars) {
+      const starLen = stars.length;
+      for (let c = 0; c < constellations.length; c++) {
+        const item = constellations[c];
+        if (!item || typeof item !== 'object' || typeof item.code !== 'string' || !item.code.trim()) {
+          errors.push(`Constellation[${c}] missing valid "code".`);
+          continue;
+        }
+        if (!Array.isArray(item.segments)) {
+          errors.push(`Constellation[${c}].segments must be an array.`);
+          continue;
+        }
+        for (let k = 0; k < item.segments.length; k++) {
+          const seg = item.segments[k];
+          if (!Array.isArray(seg) || seg.length !== 2 ||
+              !Number.isInteger(seg[0]) || !Number.isInteger(seg[1]) ||
+              seg[0] < 0 || seg[0] >= starLen || seg[1] < 0 || seg[1] >= starLen || seg[0] === seg[1]) {
+            errors.push(`Constellation[${c}].segments[${k}] contains invalid star index.`);
+            break;
+          }
+        }
+        if (errors.length >= 25) break;
+      }
+    }
+
+    return {
+      valid: errors.length === 0,
+      errors,
+      summary: {
+        isRealCatalog,
+        starCount: stars ? stars.length : 0,
+        constellationCount: Array.isArray(constellations) ? constellations.length : 0,
+        source: meta && typeof meta.source === 'string' ? meta.source : null,
+        license: meta && typeof meta.license === 'string' ? meta.license : null
+      }
+    };
+  }
+
+  /**
+   * Interfaccia di importazione predisposta per un futuro catalogo stellare autorizzato
+   * (es. faro-stars-data.json). Parte sempre vuota e 100% priva di dati terzi.
+   */
+  function createCatalogImporter() {
+    let active = createEmptyCatalogDescriptor();
+
+    function normalizeStarRecord(s, isRealCatalog) {
+      if (Array.isArray(s)) {
+        return {
+          raDeg: s[0],
+          decDeg: s[1],
+          mag: s[2],
+          bvIndex: s.length > 3 && Number.isFinite(s[3]) ? s[3] : null,
+          label: null
+        };
+      }
+      return {
+        raDeg: s.raDeg,
+        decDeg: s.decDeg,
+        mag: s.mag,
+        bvIndex: Number.isFinite(s.bvIndex) ? s.bvIndex : null,
+        label: isRealCatalog && typeof s.label === 'string' && s.label.trim() ? s.label.trim() : null
+      };
+    }
+
+    return {
+      schemaVersion: SKY_CATALOG_SCHEMA_VERSION,
+      loadFromJsonObject(payload) {
+        const check = validateExternalStarCatalog(payload);
+        if (!check.valid) {
+          return { ok: false, errors: check.errors, descriptor: active };
+        }
+        const meta = payload._meta;
+        const isReal = meta.isRealCatalog === true;
+        active = {
+          schemaVersion: SKY_CATALOG_SCHEMA_VERSION,
+          isRealCatalog: isReal,
+          status: isReal ? 'authorized_loaded' : 'synthetic_demo_loaded',
+          source: meta.source || null,
+          license: meta.license || null,
+          attribution: meta.attribution || null,
+          epoch: meta.epoch || 'J2000',
+          starCount: payload.stars.length,
+          constellationCount: Array.isArray(payload.constellations) ? payload.constellations.length : 0,
+          stars: payload.stars.map((s) => normalizeStarRecord(s, isReal)),
+          constellations: Array.isArray(payload.constellations) ? payload.constellations.slice() : []
+        };
+        return { ok: true, errors: [], descriptor: active };
+      },
+      getProvider() {
+        return {
+          isRealCatalog: active.isRealCatalog,
+          getMetadata() {
+            return {
+              schemaVersion: active.schemaVersion,
+              isRealCatalog: active.isRealCatalog,
+              status: active.status,
+              source: active.source,
+              license: active.license,
+              attribution: active.attribution,
+              epoch: active.epoch,
+              starCount: active.starCount,
+              constellationCount: active.constellationCount
+            };
+          },
+          getStars() {
+            return active.stars;
+          },
+          getConstellations() {
+            return active.constellations;
+          }
+        };
+      },
+      reset() {
+        active = createEmptyCatalogDescriptor();
+        return active;
+      }
     };
   }
 
@@ -767,8 +1602,10 @@
   }
 
   return {
-    VERSION: '1.0.0',
+    VERSION: '1.1.0',
     SYNODIC_MONTH_DAYS,
+    SKY_CATALOG_SCHEMA_VERSION,
+    JPL_PLANET_VALIDITY,
     isValidTimeZone,
     resolveSafeTimeZone,
     getLocalDateParts,
@@ -777,11 +1614,26 @@
     formatLocalHM,
     formatLocalDateKey,
     toJulianDay,
+    toJulianDayTT,
+    estimateDeltaTSeconds,
+    getGreenwichSiderealTimeDeg,
+    getLocalSiderealTimeDeg,
+    getPrecessionMatrixJ2000ToDate,
+    precessEquatorialJ2000ToDate,
+    atmosphericRefractionBennettDeg,
+    equatorialToHorizontal,
+    clipHorizontalSegmentToHorizon,
     getSolarPosition,
     getSolarEvents,
     classifySkyPhase,
     getLunarPhase,
     getLunarPosition,
+    getPlanetPositions,
+    galacticToEquatorialJ2000,
+    getMilkyWayHorizontalPath,
+    createEmptyCatalogDescriptor,
+    validateExternalStarCatalog,
+    createCatalogImporter,
     computeSkyState
   };
 });

@@ -434,7 +434,406 @@ runTest('T9 — Zero chiamate di rete e caricabilità pulita su window (WebView)
   assert.equal(sample.skyPhase, 'day');
 });
 
-console.log(`\nRISULTATO FASE 1: ${passed} PASS, ${failed} FAIL (${passed + failed} totali)`);
+// ---------------------------------------------------------------------------
+// Test 10 (Fase 3A): Scale temporali UT1/TT e Tempo Siderale (GMST / LST)
+// ---------------------------------------------------------------------------
+runTest('T10 — Fase 3A: Scale temporali (Delta-T, JD_TT) e Tempo Siderale (Meeus Ex. 12.a/12.b, 6h sideree)', () => {
+  // Delta-T 2026 ~ 69.2 s
+  const dt2026 = FaroAstronomy.estimateDeltaTSeconds('2026-06-21T12:00:00Z');
+  assert.ok(dt2026 >= 68.0 && dt2026 <= 72.0, `Unexpected Delta-T 2026: ${dt2026}`);
+  const jdUtc = FaroAstronomy.toJulianDay(Date.parse('2026-06-21T12:00:00Z'));
+  const jdTT = FaroAstronomy.toJulianDayTT('2026-06-21T12:00:00Z');
+  assert.ok(Math.abs((jdTT - jdUtc) * 86400 - dt2026) < 1e-3);
+
+  // J2000.0: GMST = 280.46061837°
+  const gmstJ2000 = FaroAstronomy.getGreenwichSiderealTimeDeg('2000-01-01T12:00:00Z');
+  assert.ok(Math.abs(gmstJ2000 - 280.46061837) < 1e-5, `J2000 GMST mismatch: ${gmstJ2000}`);
+
+  // Meeus Example 12.a: 1987-04-10 00:00:00 UT -> 13h 10m 46.3668s = 197.693195°
+  const gmst12a = FaroAstronomy.getGreenwichSiderealTimeDeg('1987-04-10T00:00:00Z');
+  assert.ok(Math.abs(gmst12a - 197.693195) < 0.001, `Meeus 12.a GMST mismatch: ${gmst12a}`);
+
+  // Meeus Example 12.b: 1987-04-10 19:21:00 UT -> 8h 34m 57.0896s = 128.737873°
+  const gmst12b = FaroAstronomy.getGreenwichSiderealTimeDeg('1987-04-10T19:21:00Z');
+  assert.ok(Math.abs(gmst12b - 128.737873) < 0.001, `Meeus 12.b GMST mismatch: ${gmst12b}`);
+
+  // Avanzamento di 6 ore sideree (~5h 59m 0.98s solari) -> +90.0°
+  const t0 = Date.parse('2026-03-20T21:00:00Z');
+  const sixSiderealHoursMs = (6 / 1.00273790935) * 3600000;
+  const lst0 = FaroAstronomy.getLocalSiderealTimeDeg(t0, 12.4964);
+  const lst6 = FaroAstronomy.getLocalSiderealTimeDeg(t0 + sixSiderealHoursMs, 12.4964);
+  const deltaLst = ((lst6 - lst0) % 360 + 360) % 360;
+  assert.ok(Math.abs(deltaLst - 90.0) < 0.02, `Expected +90.0° in 6h sidereal, got ${deltaLst}`);
+
+  // Longitudini Est vs Ovest (differenza esatta = Δlon)
+  const lstEast = FaroAstronomy.getLocalSiderealTimeDeg(t0, 151.2093);
+  const lstWest = FaroAstronomy.getLocalSiderealTimeDeg(t0, -74.0060);
+  const expectedDiff = ((151.2093 - (-74.0060)) % 360 + 360) % 360;
+  const actualDiff = ((lstEast - lstWest) % 360 + 360) % 360;
+  assert.ok(Math.abs(actualDiff - expectedDiff) < 1e-6);
+});
+
+// ---------------------------------------------------------------------------
+// Test 11 (Fase 3A): Precessione J2000 -> Date (Meeus Cap. 21, ortogonalità, poli)
+// ---------------------------------------------------------------------------
+runTest('T11 — Fase 3A: Precessione J2000 -> Date (Meeus Ex. 21.b, matrice ortogonale, poli celesti)', () => {
+  // Matrice a J2000.0 ~ identità
+  const mJ2000 = FaroAstronomy.getPrecessionMatrixJ2000ToDate('2000-01-01T12:00:00Z');
+  assert.equal(mJ2000.length, 9);
+  assert.ok(Math.abs(mJ2000[0] - 1) < 1e-6 && Math.abs(mJ2000[4] - 1) < 1e-6 && Math.abs(mJ2000[8] - 1) < 1e-6);
+
+  // Ortogonalità P^T * P = I nel 2026
+  const m2026 = FaroAstronomy.getPrecessionMatrixJ2000ToDate('2026-06-21T12:00:00Z');
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const dot = m2026[r * 3] * m2026[c * 3] + m2026[r * 3 + 1] * m2026[c * 3 + 1] + m2026[r * 3 + 2] * m2026[c * 3 + 2];
+      assert.ok(Math.abs(dot - (r === c ? 1 : 0)) < 1e-12, `Precession matrix not orthogonal at (${r},${c}): ${dot}`);
+    }
+  }
+
+  // Meeus Example 21.b (Theta Persei, pura precessione J2000 -> 2028-11-13.19):
+  // RA J2000 = 41.04994167°, Dec J2000 = +49.22846667° -> RA ~ 41.5431°, Dec ~ +49.3492°
+  const pTheta = FaroAstronomy.precessEquatorialJ2000ToDate(41.04994167, 49.22846667, '2028-11-13T04:33:36Z');
+  assert.ok(Math.abs(pTheta.raDeg - 41.5431) < 0.002, `Theta Persei 2028 RA mismatch: ${pTheta.raDeg}`);
+  assert.ok(Math.abs(pTheta.decDeg - 49.3492) < 0.002, `Theta Persei 2028 Dec mismatch: ${pTheta.decDeg}`);
+
+  // Equivalenza data vs matrice precalcolata
+  const pByDate = FaroAstronomy.precessEquatorialJ2000ToDate(101.287, -16.716, '2026-06-21T12:00:00Z');
+  const pByMat = FaroAstronomy.precessEquatorialJ2000ToDate(101.287, -16.716, m2026);
+  assert.ok(Math.abs(pByDate.raDeg - pByMat.raDeg) < 1e-9);
+  assert.ok(Math.abs(pByDate.decDeg - pByMat.decDeg) < 1e-9);
+
+  // Nessuna singolarità ai poli celesti (±89.99°)
+  const pNorth = FaroAstronomy.precessEquatorialJ2000ToDate(37.95, 89.264, m2026);
+  const pSouth = FaroAstronomy.precessEquatorialJ2000ToDate(0, -89.99, m2026);
+  assertNoNaNDeep(pNorth, 'precessNorth');
+  assertNoNaNDeep(pSouth, 'precessSouth');
+  assert.ok(pNorth.decDeg > 89.0 && pNorth.decDeg <= 90.0);
+  assert.ok(pSouth.decDeg < -89.0 && pSouth.decDeg >= -90.0);
+});
+
+// ---------------------------------------------------------------------------
+// Test 12 (Fase 3A): Equatoriale -> Orizzontale, Rifrazione Bennett, Orizzonte & Emisferi
+// ---------------------------------------------------------------------------
+runTest('T12 — Fase 3A: Alt/Az, rifrazione Bennett, clipping orizzonte ed emisferi Nord/Sud/Equatore/Poli', () => {
+  // Rifrazione Bennett: ~34.4' a h_true = -0.567° (orizzonte apparente), ~29' a h_true = 0°, 0° a zenit e sotto -1°
+  const refrAppHoriz = FaroAstronomy.atmosphericRefractionBennettDeg(-0.5667) * 60;
+  const refrTrueHoriz = FaroAstronomy.atmosphericRefractionBennettDeg(0.0) * 60;
+  assert.ok(refrAppHoriz >= 32.5 && refrAppHoriz <= 36.0, `Expected ~34.4' at h=-0.567°, got ${refrAppHoriz}'`);
+  assert.ok(refrTrueHoriz >= 27.5 && refrTrueHoriz <= 30.5, `Expected ~29' at h=0°, got ${refrTrueHoriz}'`);
+  assert.equal(FaroAstronomy.atmosphericRefractionBennettDeg(90.0), 0.0);
+  assert.equal(FaroAstronomy.atmosphericRefractionBennettDeg(-5.0), 0.0);
+
+  // Al meridiano superiore (H = 0°): Alt_geo = 90° - |lat - dec|
+  const merSouth = FaroAstronomy.equatorialToHorizontal(100, 10, 41.9, 100, { applyRefraction: false });
+  assert.ok(Math.abs(merSouth.altitudeDeg - (90 - Math.abs(41.9 - 10))) < 1e-6);
+  assert.ok(Math.abs(merSouth.azimuthDeg - 180) < 1e-6, `Expected South (180°), got ${merSouth.azimuthDeg}`);
+
+  const merNorth = FaroAstronomy.equatorialToHorizontal(100, 70, 41.9, 100, { applyRefraction: false });
+  assert.ok(Math.abs(merNorth.altitudeDeg - (90 - Math.abs(41.9 - 70))) < 1e-6);
+  assert.ok(merNorth.azimuthDeg < 1e-6 || merNorth.azimuthDeg > 359.999999, `Expected North (0°), got ${merNorth.azimuthDeg}`);
+
+  // Sorge esattamente a Est (90°) e tramonta esattamente a Ovest (270°) all'Equatore (lat=0, dec=0)
+  const risingEq = FaroAstronomy.equatorialToHorizontal(90, 0, 0, 0, { applyRefraction: false }); // H = -90°
+  const settingEq = FaroAstronomy.equatorialToHorizontal(270, 0, 0, 0, { applyRefraction: false }); // H = +90°
+  assert.ok(Math.abs(risingEq.altitudeDeg) < 1e-6 && Math.abs(risingEq.azimuthDeg - 90) < 1e-6);
+  assert.ok(Math.abs(settingEq.altitudeDeg) < 1e-6 && Math.abs(settingEq.azimuthDeg - 270) < 1e-6);
+
+  // Emisfero Nord (Roma 41.9°N) vs Emisfero Sud (Sydney -33.87°S) su coordinate polari matematiche:
+  // Punto Nord (Dec=+89.26°) e Punto Sud (Dec=-63.1°) su tutte le 24 ore siderali
+  for (let lst = 0; lst < 360; lst += 30) {
+    const northFromRome = FaroAstronomy.equatorialToHorizontal(38, 89.26, 41.9028, lst);
+    const southFromRome = FaroAstronomy.equatorialToHorizontal(186.6, -63.1, 41.9028, lst);
+    assert.equal(northFromRome.isAboveHorizon, true, 'Dec +89.26° must stay circumpolar in Rome');
+    assert.ok(Math.abs(northFromRome.altitudeDeg - 41.9) < 1.0);
+    assert.equal(southFromRome.isAboveHorizon, false, 'Dec -63.1° must stay always below horizon in Rome');
+
+    const northFromSydney = FaroAstronomy.equatorialToHorizontal(38, 89.26, -33.8688, lst);
+    const southFromSydney = FaroAstronomy.equatorialToHorizontal(186.6, -63.1, -33.8688, lst);
+    assert.equal(northFromSydney.isAboveHorizon, false, 'Dec +89.26° must stay always below horizon in Sydney');
+    assert.equal(southFromSydney.isAboveHorizon, true, 'Dec -63.1° must stay circumpolar in Sydney');
+    assert.ok(southFromSydney.azimuthDeg > 140 && southFromSydney.azimuthDeg < 220);
+
+    // Oggetto equatoriale (Dec=0°) culmina a Sud a Roma e a Nord a Sydney
+    const eqCulmRome = FaroAstronomy.equatorialToHorizontal(lst, 0, 41.9028, lst);
+    const eqCulmSyd = FaroAstronomy.equatorialToHorizontal(lst, 0, -33.8688, lst);
+    assert.ok(Math.abs(eqCulmRome.azimuthDeg - 180) < 1e-4);
+    assert.ok(eqCulmSyd.azimuthDeg < 1e-4 || eqCulmSyd.azimuthDeg > 359.9999);
+  }
+
+  // Estremi Equatore (Quito -0.18°) e Poli (±89.9°): zero NaN
+  for (const lat of [-89.9, -0.18, 69.65, 89.9]) {
+    const h = FaroAstronomy.equatorialToHorizontal(123.4, -23.5, lat, 210.0);
+    assertNoNaNDeep(h, `equatorialToHorizontal@lat=${lat}`);
+  }
+
+  // Clipping sferico sull'orizzonte (h = 0°)
+  const segBothAbove = FaroAstronomy.clipHorizontalSegmentToHorizon({ altitudeDeg: 10, azimuthDeg: 90 }, { altitudeDeg: 30, azimuthDeg: 120 });
+  assert.equal(segBothAbove.visible, true);
+  assert.equal(segBothAbove.clipped, false);
+
+  const segBothBelow = FaroAstronomy.clipHorizontalSegmentToHorizon({ altitudeDeg: -10, azimuthDeg: 90 }, { altitudeDeg: -30, azimuthDeg: 120 });
+  assert.equal(segBothBelow.visible, false);
+
+  const segCrossing = FaroAstronomy.clipHorizontalSegmentToHorizon({ altitudeDeg: 20, azimuthDeg: 90 }, { altitudeDeg: -20, azimuthDeg: 90 });
+  assert.equal(segCrossing.visible, true);
+  assert.equal(segCrossing.clipped, true);
+  assert.ok(Math.abs(segCrossing.end.altitudeDeg) < 1e-4, `Clipped endpoint must sit at h=0°, got ${segCrossing.end.altitudeDeg}`);
+  assert.ok(Math.abs(segCrossing.end.azimuthDeg - 90) < 1e-4);
+});
+
+// ---------------------------------------------------------------------------
+// Test 13 (Fase 3A): Fusi orari, DST e anni bisestili (invarianza istante UTC)
+// ---------------------------------------------------------------------------
+runTest('T13 — Fase 3A: Invarianza al fuso orario, transizioni DST e anni bisestili (2024/2028)', () => {
+  // Stesso istante fisico UTC espresso in ISO Z, +02:00 (CEST) e -04:00 (EDT)
+  const isoUtc = '2026-06-21T20:00:00Z';
+  const isoRome = '2026-06-21T22:00:00+02:00';
+  const isoNy = '2026-06-21T16:00:00-04:00';
+
+  const pUtc = FaroAstronomy.getPlanetPositions(isoUtc, 41.9028, 12.4964);
+  const pRome = FaroAstronomy.getPlanetPositions(isoRome, 41.9028, 12.4964);
+  const pNy = FaroAstronomy.getPlanetPositions(isoNy, 41.9028, 12.4964);
+  for (let i = 0; i < 5; i++) {
+    assert.ok(Math.abs(pUtc[i].altitudeDeg - pRome[i].altitudeDeg) < 1e-9);
+    assert.ok(Math.abs(pUtc[i].azimuthDeg - pNy[i].azimuthDeg) < 1e-9);
+  }
+
+  // Anni bisestili (29 febbraio 2024 e 2028) + giorni esatti cambio DST
+  for (const dt of ['2024-02-29T23:59:59Z', '2028-02-29T00:00:01Z', '2026-03-29T01:30:00Z', '2026-10-25T01:30:00Z']) {
+    assertNoNaNDeep(FaroAstronomy.getPlanetPositions(dt, 41.9028, 12.4964), `planets@${dt}`);
+    assertNoNaNDeep(FaroAstronomy.getLunarPosition(dt, 41.9028, 12.4964), `moon@${dt}`);
+    assertNoNaNDeep(FaroAstronomy.getMilkyWayHorizontalPath(dt, 41.9028, 12.4964), `mw@${dt}`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Test 14 (Fase 3A): Parallasse topocentrica lunare, distanza e angolo terminatore
+// ---------------------------------------------------------------------------
+runTest('T14 — Fase 3A: Parallasse topocentrica lunare (~0.9°-1.0°), distanza e orientamento terminatore', () => {
+  // 2026-01-03: Luna piena vicino al perigeo (~363.600 km, parallasse ~1.00°)
+  const moonPerigee = FaroAstronomy.getLunarPosition('2026-01-03T20:00:00Z', 41.9028, 12.4964);
+  assertNoNaNDeep(moonPerigee, 'moonPerigee');
+  assert.ok(moonPerigee.distanceKm >= 355000 && moonPerigee.distanceKm <= 372000, `Unexpected perigee distance: ${moonPerigee.distanceKm}`);
+  assert.ok(moonPerigee.horizontalParallaxDeg >= 0.96 && moonPerigee.horizontalParallaxDeg <= 1.03);
+  // La parallasse topocentrica abbassa sempre l'altitudine rispetto a quella geocentrica
+  const parallaxShift = moonPerigee.geocentricAltitudeDeg - moonPerigee.topocentricAltitudeDeg;
+  const expectedShift = moonPerigee.horizontalParallaxDeg * Math.cos(moonPerigee.geocentricAltitudeDeg * Math.PI / 180);
+  assert.ok(parallaxShift > 0.2 && Math.abs(parallaxShift - expectedShift) < 0.03,
+    `Topocentric parallax shift mismatch: actual=${parallaxShift}, expected~${expectedShift}`);
+  assert.equal(moonPerigee.altitudeDeg, moonPerigee.topocentricAltitudeDeg);
+  assert.ok(moonPerigee.apparentAltitudeDeg >= moonPerigee.topocentricAltitudeDeg);
+
+  // Verifica fase lunare arricchita
+  const phase = FaroAstronomy.getLunarPhase('2026-01-03T10:03:00Z');
+  assert.ok(Number.isFinite(phase.phaseAngleDeg) && Number.isFinite(phase.distanceKm));
+
+  // Coerenza emisfero Nord vs Sud su angolo del lembo illuminato rispetto allo zenit
+  const mNorth = FaroAstronomy.getLunarPosition('2026-01-26T18:00:00Z', 41.9028, 12.4964);
+  const mSouth = FaroAstronomy.getLunarPosition('2026-01-26T18:00:00Z', -33.8688, 12.4964);
+  assertNoNaNDeep(mNorth, 'mNorth');
+  assertNoNaNDeep(mSouth, 'mSouth');
+  assert.notEqual(Math.round(mNorth.zenithBrightLimbAngleDeg), Math.round(mSouth.zenithBrightLimbAngleDeg));
+});
+
+// ---------------------------------------------------------------------------
+// Test 15 (Fase 3A): 5 Pianeti NASA/JPL Standish 1992 (eventi 2026 + Table 2)
+// ---------------------------------------------------------------------------
+runTest('T15 — Fase 3A: 5 pianeti NASA/JPL Standish offline (eventi 2026 documentati + fallback Table 2a/2b)', () => {
+  // 1) Congiunzione Venere-Giove: 2026-06-09 12:35 UTC (stessa RA, separazione ~1°38' = 1.63°, mag V~-4.0, J~-1.9)
+  const conj = FaroAstronomy.getPlanetPositions('2026-06-09T12:35:00Z', 41.9028, 12.4964);
+  assert.equal(conj.length, 5);
+  assertNoNaNDeep(conj, 'planets2026Conj');
+  const venusConj = conj.find(p => p.id === 'venus');
+  const jupConj = conj.find(p => p.id === 'jupiter');
+  assert.equal(venusConj.tableUsed, 'JPL_TABLE_1');
+  assert.equal(venusConj.inValidityRange, true);
+  assert.ok(Math.abs(venusConj.raDeg - jupConj.raDeg) < 0.25, `Venus-Jupiter conjunction dRA too large: ${venusConj.raDeg - jupConj.raDeg}`);
+  assert.ok(Math.abs((venusConj.decDeg - jupConj.decDeg) - 1.633) < 0.25, `Venus-Jupiter dDec expected ~+1.63°, got ${venusConj.decDeg - jupConj.decDeg}`);
+  assert.ok(Math.abs(venusConj.magnitude - (-4.0)) < 0.3, `Venus mag mismatch: ${venusConj.magnitude}`);
+  assert.ok(Math.abs(jupConj.magnitude - (-1.9)) < 0.3, `Jupiter mag mismatch: ${jupConj.magnitude}`);
+
+  // 2) Opposizione di Saturno: 2026-10-04 12:00 UTC (distanza ~8.43 AU, elongazione > 175°)
+  const satOpp = FaroAstronomy.getPlanetPositions('2026-10-04T12:00:00Z', 41.9028, 12.4964).find(p => p.id === 'saturn');
+  assert.ok(satOpp.elongationDeg >= 175.0, `Saturn opposition elongation expected >=175°, got ${satOpp.elongationDeg}`);
+  assert.ok(Math.abs(satOpp.distanceAu - 8.43) < 0.12, `Saturn opposition distance expected ~8.43 AU, got ${satOpp.distanceAu}`);
+
+  // 3) Massima elongazione Est di Venere: 2026-08-14 (~45.9°, mag ~-4.3)
+  const venGee = FaroAstronomy.getPlanetPositions('2026-08-14T12:00:00Z', 41.9028, 12.4964).find(p => p.id === 'venus');
+  assert.ok(Math.abs(venGee.elongationDeg - 45.9) < 0.8, `Venus GEE elongation expected ~45.9°, got ${venGee.elongationDeg}`);
+
+  // 4) Congiunzione inferiore di Venere: 2026-10-23 (elongazione < 8°, distanza < 0.30 AU)
+  const venInf = FaroAstronomy.getPlanetPositions('2026-10-23T12:00:00Z', 41.9028, 12.4964).find(p => p.id === 'venus');
+  assert.ok(venInf.elongationDeg < 8.0 && venInf.distanceAu < 0.30);
+
+  // 5) Opposizione Giove (2026-01-10) & Congiunzione superiore Giove (2026-07-29)
+  const jupOpp = FaroAstronomy.getPlanetPositions('2026-01-10T12:00:00Z', 41.9028, 12.4964).find(p => p.id === 'jupiter');
+  const jupSup = FaroAstronomy.getPlanetPositions('2026-07-29T12:00:00Z', 41.9028, 12.4964).find(p => p.id === 'jupiter');
+  assert.ok(jupOpp.elongationDeg > 177.0, `Jupiter opposition elongation: ${jupOpp.elongationDeg}`);
+  assert.ok(jupSup.elongationDeg < 2.0, `Jupiter superior conjunction elongation: ${jupSup.elongationDeg}`);
+
+  // 6) Fallback automatico su Table 2a + 2b fuori 1800-2050 (es. 2075 e 1750)
+  const p2075 = FaroAstronomy.getPlanetPositions('2075-06-21T12:00:00Z', 41.9028, 12.4964);
+  const p1750 = FaroAstronomy.getPlanetPositions('1750-06-21T12:00:00Z', 41.9028, 12.4964);
+  assertNoNaNDeep(p2075, 'planets2075');
+  assertNoNaNDeep(p1750, 'planets1750');
+  assert.equal(p2075[0].tableUsed, 'JPL_TABLE_2');
+  assert.equal(p2075[0].inValidityRange, true);
+  assert.equal(p1750[4].tableUsed, 'JPL_TABLE_2');
+  assert.equal(p1750[4].inValidityRange, true);
+});
+
+// ---------------------------------------------------------------------------
+// Test 16 (Fase 3A): Via Lattea procedurale IAU 1958 (Nord vs Sud e clipping)
+// ---------------------------------------------------------------------------
+runTest('T16 — Fase 3A: Via Lattea procedurale IAU 1958 (Centro Galattico, emisferi Nord/Sud, clipping orizzonte)', () => {
+  // Centro Galattico (l=0°, b=0°) -> RA ~ 266.405° (17h45m37s), Dec ~ -28.936°
+  const gc = FaroAstronomy.galacticToEquatorialJ2000(0, 0);
+  assert.ok(Math.abs(gc.raDeg - 266.405) < 0.05, `Galactic Center RA mismatch: ${gc.raDeg}`);
+  assert.ok(Math.abs(gc.decDeg - (-28.936)) < 0.05, `Galactic Center Dec mismatch: ${gc.decDeg}`);
+
+  // Anticentro (l=180°, b=0°) -> RA ~ 86.405°, Dec ~ +28.936°
+  const ac = FaroAstronomy.galacticToEquatorialJ2000(180, 0);
+  assert.ok(Math.abs(ac.raDeg - 86.405) < 0.05);
+  assert.ok(Math.abs(ac.decDeg - 28.936) < 0.05);
+
+  // Polo Nord Galattico (b=+90°) -> RA ~ 192.859°, Dec ~ +27.128°
+  const ngp = FaroAstronomy.galacticToEquatorialJ2000(0, 90);
+  assert.ok(Math.abs(ngp.raDeg - 192.8595) < 0.01);
+  assert.ok(Math.abs(ngp.decDeg - 27.1283) < 0.01);
+
+  // 21 Giugno 2026 22:00 UTC a Roma (mezzanotte estiva): il Centro Galattico (Sagittario) è sopra l'orizzonte a Sud!
+  const mwRome = FaroAstronomy.getMilkyWayHorizontalPath('2026-06-21T22:00:00Z', 41.9028, 12.4964);
+  assertNoNaNDeep(mwRome, 'mwRome');
+  assert.equal(mwRome.isProcedural, true);
+  assert.equal(mwRome.coordinateSystem, 'IAU_1958_GALACTIC');
+  assert.equal(mwRome.nodes.length, 36);
+  assert.equal(mwRome.galacticCenter.isAboveHorizon, true, 'Galactic Center should be visible at midnight in Rome in June');
+  assert.ok(mwRome.galacticCenter.azimuthDeg > 150 && mwRome.galacticCenter.azimuthDeg < 210,
+    `Galactic Center in Rome midnight June should be near South, got az=${mwRome.galacticCenter.azimuthDeg}`);
+  assert.ok(mwRome.galacticCenter.brightness > mwRome.nodes[18].brightness, 'Galactic Center must be brighter than Anticenter');
+  assert.ok(mwRome.visibleSegments.length > 0);
+  for (const seg of mwRome.visibleSegments) {
+    assert.ok(seg.start.altitudeDeg >= -1e-4 && seg.end.altitudeDeg >= -1e-4, 'Visible Milky Way segments must stay >= horizon');
+  }
+
+  // A Sydney (-33.87°S) quando il Centro Galattico culmina (2026-06-21T13:00Z), è quasi allo zenit (Alt > 80°)!
+  const mwSydney = FaroAstronomy.getMilkyWayHorizontalPath('2026-06-21T13:00:00Z', -33.8688, 151.2093);
+  assertNoNaNDeep(mwSydney, 'mwSydney');
+  assert.ok(mwSydney.galacticCenter.altitudeDeg > 75, `Galactic Center should pass near zenith in Sydney, got ${mwSydney.galacticCenter.altitudeDeg}`);
+});
+
+// ---------------------------------------------------------------------------
+// Test 17 (Fase 3A): Schema, validatore e importer catalogo stellare futuro
+// ---------------------------------------------------------------------------
+runTest('T17 — Fase 3A: Contratto, validatore e importer futuro catalogo stellare (zero dati terzi, anti-fake-label)', () => {
+  const empty = FaroAstronomy.createEmptyCatalogDescriptor();
+  assert.equal(empty.schemaVersion, FaroAstronomy.SKY_CATALOG_SCHEMA_VERSION);
+  assert.equal(empty.isRealCatalog, false);
+  assert.equal(empty.status, 'not_installed');
+  assert.equal(empty.starCount, 0);
+  assert.deepEqual(empty.stars, []);
+
+  // 1) Rifiuto di catalogo reale privo di licenza/attribuzione/fonte
+  const badReal = FaroAstronomy.validateExternalStarCatalog({
+    schemaVersion: '1.0.0',
+    _meta: { isRealCatalog: true, source: '', license: '', attribution: '', epoch: 'J2000' },
+    stars: [[10.0, 20.0, 2.5, 0.2]]
+  });
+  assert.equal(badReal.valid, false);
+  assert.ok(badReal.errors.length >= 3);
+
+  // 2) Rifiuto OBBLIGATORIO di stelle sintetiche (isRealCatalog: false) con etichetta/nome di stella reale!
+  const fakeLabeledSynth = FaroAstronomy.validateExternalStarCatalog({
+    schemaVersion: '1.0.0',
+    _meta: { isRealCatalog: false, source: 'synthetic-demo' },
+    stars: [{ raDeg: 101.28, decDeg: -16.71, mag: -1.46, bvIndex: 0.0, label: 'Sirius' }]
+  });
+  assert.equal(fakeLabeledSynth.valid, false, 'Synthetic stars MUST NEVER carry real star labels');
+
+  // 3) Accettazione di stelle sintetiche dimostrative SENZA nomi reali
+  const validSynth = FaroAstronomy.validateExternalStarCatalog({
+    schemaVersion: '1.0.0',
+    _meta: { isRealCatalog: false, source: 'procedural-demo' },
+    stars: [[12.5, 34.0, 3.2, 0.1], [220.0, -45.5, 4.1, 1.2]]
+  });
+  assert.equal(validSynth.valid, true, `Expected valid synthetic schema, errors: ${validSynth.errors.join('; ')}`);
+
+  // 4) Accettazione di catalogo reale mock autorizzato completo + rifiuto indici costellazione fuori range
+  const validAuthorizedMock = {
+    schemaVersion: '1.0.0',
+    _meta: {
+      isRealCatalog: true,
+      source: 'ESA Authorized Extract (Test Mock)',
+      license: 'ESA Written Commercial Authorization (Mock)',
+      attribution: 'Credit: ESA (Test Mock)',
+      epoch: 'J2000'
+    },
+    stars: [
+      { raDeg: 10.0, decDeg: 20.0, mag: 1.5, bvIndex: 0.1, label: 'MockAlpha' },
+      { raDeg: 15.0, decDeg: 22.0, mag: 2.8, bvIndex: 0.9, label: 'MockBeta' }
+    ],
+    constellations: [{ code: 'TST', segments: [[0, 1]] }]
+  };
+  const importer = FaroAstronomy.createCatalogImporter();
+  assert.equal(importer.getProvider().getStars().length, 0);
+  const resOk = importer.loadFromJsonObject(validAuthorizedMock);
+  assert.equal(resOk.ok, true);
+  assert.equal(importer.getProvider().isRealCatalog, true);
+  assert.equal(importer.getProvider().getStars().length, 2);
+  assert.equal(importer.getProvider().getMetadata().status, 'authorized_loaded');
+
+  // Indice costellazione fuori range rifiutato senza corrompere lo stato attivo
+  const resBad = importer.loadFromJsonObject({
+    ...validAuthorizedMock,
+    constellations: [{ code: 'BAD', segments: [[0, 99]] }]
+  });
+  assert.equal(resBad.ok, false);
+  assert.equal(importer.getProvider().getStars().length, 2);
+
+  importer.reset();
+  assert.equal(importer.getProvider().getStars().length, 0);
+  assert.equal(importer.getProvider().isRealCatalog, false);
+});
+
+// ---------------------------------------------------------------------------
+// Test 18 (Fase 3A): Conformità licenze, assenza cataloghi terzi e budget
+// ---------------------------------------------------------------------------
+runTest('T18 — Fase 3A: Assenza totale cataloghi terzi in assets, THIRD_PARTY_NOTICES.md e API WebView', () => {
+  const faroDir = path.join(repoRoot, 'app', 'src', 'main', 'assets', 'themes', 'faro');
+  const files = fs.readdirSync(faroDir);
+  for (const f of files) {
+    assert.ok(!/stars|catalog|hyg|hipparcos|bsc5|gaia|celestial|constellation/i.test(f),
+      `Unexpected third-party catalog file in Phase 3A assets: ${f}`);
+  }
+
+  // Verifica presenza THIRD_PARTY_NOTICES.md con citazione NASA/JPL e dichiarazione assenza cataloghi terzi
+  const noticesPath = path.join(repoRoot, 'THIRD_PARTY_NOTICES.md');
+  assert.ok(fs.existsSync(noticesPath), 'THIRD_PARTY_NOTICES.md must exist');
+  const notices = fs.readFileSync(noticesPath, 'utf8');
+  assert.ok(notices.includes('Standish') && notices.includes('ssd.jpl.nasa.gov/planets/approx_pos.html'));
+  assert.ok(notices.includes('NONE INCLUDED'));
+
+  // Verifica tutte le nuove API in contesto browser/WebView
+  const astroSrc = fs.readFileSync(astroPath, 'utf8');
+  const browserSandbox = { Intl, Date, Math, Object, Array, Map, Set, Number, String, Boolean, RegExp, JSON };
+  browserSandbox.window = browserSandbox;
+  browserSandbox.globalThis = browserSandbox;
+  const ctx = vm.createContext(browserSandbox);
+  vm.runInContext(astroSrc, ctx, { filename: 'faro-astronomy.js' });
+  const api = ctx.window.FaroAstronomy;
+  for (const fnName of [
+    'toJulianDayTT', 'estimateDeltaTSeconds', 'getGreenwichSiderealTimeDeg', 'getLocalSiderealTimeDeg',
+    'getPrecessionMatrixJ2000ToDate', 'precessEquatorialJ2000ToDate', 'atmosphericRefractionBennettDeg',
+    'equatorialToHorizontal', 'clipHorizontalSegmentToHorizon', 'getPlanetPositions',
+    'galacticToEquatorialJ2000', 'getMilkyWayHorizontalPath',
+    'createEmptyCatalogDescriptor', 'validateExternalStarCatalog', 'createCatalogImporter'
+  ]) {
+    assert.equal(typeof api[fnName], 'function', `Missing WebView API: FaroAstronomy.${fnName}`);
+  }
+});
+
+console.log(`\nRISULTATO FASE 1 + SUB-FASE 3A: ${passed} PASS, ${failed} FAIL (${passed + failed} totali)`);
 if (failed > 0) {
   process.exit(1);
 }
