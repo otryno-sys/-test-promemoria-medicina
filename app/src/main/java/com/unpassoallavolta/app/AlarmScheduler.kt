@@ -8,6 +8,7 @@ import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.TimeZone
 
 data class MoodReminderTimes(
     val mattino: String = AlarmScheduler.DEFAULT_MOOD_MATTINO,
@@ -246,8 +247,8 @@ object AlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val showIntent = Intent(context, MorningAlarmActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val showIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         val showPending = PendingIntent.getActivity(
             context,
@@ -405,7 +406,7 @@ object AlarmScheduler {
         am.cancel(pi)
     }
 
-    fun rescheduleAllFromPrefs(context: Context) {
+    fun rescheduleAllFromPrefs(context: Context, isBoot: Boolean = false) {
         val p = prefs(context)
         if (p.getBoolean(KEY_ALARM_ENABLED, false)) {
             val hour = p.getInt(KEY_ALARM_HOUR, 8)
@@ -415,20 +416,38 @@ object AlarmScheduler {
         if (p.getBoolean(KEY_MOOD_ENABLED, false)) {
             saveAndScheduleMoodReminders(context, true)
         }
-        MedicineReminderManager.handleBootReschedule(context)
+        MedicineReminderManager.handleBootReschedule(context, isBoot = isBoot)
     }
 
-    private fun computeNextTriggerMillis(hour: Int, minute: Int, forceNextDay: Boolean): Long {
-        val now = Calendar.getInstance()
-        val cal = Calendar.getInstance().apply {
+    /**
+     * Pure JVM-testable next-trigger calculator.
+     * Prevents 48h skip when a late-night alarm (e.g. 23:55) fires slightly after midnight (e.g. 00:02)
+     * with `forceNextDay = true`: if today's slot is already >= 12h in the future, it is already
+     * the next day's occurrence relative to the fired alarm.
+     */
+    internal fun computeNextTriggerMillis(
+        hour: Int,
+        minute: Int,
+        forceNextDay: Boolean,
+        nowMillis: Long,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Long {
+        val cal = Calendar.getInstance(timeZone).apply {
+            timeInMillis = nowMillis
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
-        if (forceNextDay || cal.timeInMillis <= now.timeInMillis) {
+        val delta = cal.timeInMillis - nowMillis
+        val twelveHoursMs = 12L * 60L * 60L * 1000L
+        if (delta <= 0L || (forceNextDay && delta < twelveHoursMs)) {
             cal.add(Calendar.DAY_OF_YEAR, 1)
         }
         return cal.timeInMillis
+    }
+
+    private fun computeNextTriggerMillis(hour: Int, minute: Int, forceNextDay: Boolean): Long {
+        return computeNextTriggerMillis(hour, minute, forceNextDay, System.currentTimeMillis())
     }
 }

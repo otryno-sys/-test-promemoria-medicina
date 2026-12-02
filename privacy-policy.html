@@ -113,7 +113,7 @@
     <div class="badge">🌿 Un Passo Alla Volta</div>
     <h1>Informativa sulla Privacy</h1>
     <div class="meta">
-      <strong>Ultimo aggiornamento:</strong> 29 novembre 2026<br />
+      <strong>Ultimo aggiornamento / Last updated:</strong> 2 dicembre 2026<br />
       <strong>Titolare / Sviluppatore:</strong> Otryno — Contatto: <code>otryno@gmail.com</code>
     </div>
 
@@ -123,46 +123,53 @@
 
     <h2>1. Quali dati vengono inseriti nell'app</h2>
     <p>
-      Durante l'utilizzo dell'applicazione puoi inserire volontariamente informazioni relative al tuo percorso e alle tue preferenze quotidiane, tra cui:
+      Durante l'utilizzo dell'applicazione puoi inserire volontariamente informazioni personali e sensibili relative al tuo benessere quotidiano, tra cui:
     </p>
     <ul>
       <li>nome o appellativo, giorno e mese del compleanno, genere scelto per le frasi e lingua dell'interfaccia;</li>
       <li>abitudini quotidiane, obiettivi personali, pasti, sonno/riposino, umore, cose belle della giornata, mattoncini, ancore, diario libero, lettere al futuro e appunti personali;</li>
-      <li>impostazioni dell'app (tema colore, sveglia/promemoria, numero di contatto rapido SOS, preferenze di blocco tramite PIN o biometria);</li>
+      <li><strong>terapie e promemoria medicinali</strong> (nomi delle terapie inseriti da te, orari delle dosi, frequenze, conferme giornaliere di assunzione o mancata assunzione) e, se attivati volontariamente nelle impostazioni, il <strong>monitoraggio personale di alcol o altre sostanze</strong>;</li>
+      <li>impostazioni dell'app (tema colore, modalità chiara/scura, sveglia mattutina e promemoria dell'umore, numeri di emergenza personalizzabili e contatto rapido SOS, preferenze di blocco tramite PIN, chiave personale di recupero o biometria);</li>
       <li>eventuali foto o videomessaggi selezionati o registrati da te per la personalizzazione o i traguardi dell'app.</li>
     </ul>
 
     <h2>2. Come vengono conservati i dati (Architettura locale)</h2>
     <p>
-      Tutti i dati inseriti e le impostazioni vengono salvati <strong>esclusivamente in locale sul tuo dispositivo</strong> tramite le tecnologie del browser/WebView (come <code>localStorage</code>) e database locali del dispositivo (come <code>IndexedDB</code>).
+      Tutti i dati inseriti e le impostazioni vengono salvati <strong>esclusivamente in locale sul tuo dispositivo</strong> tramite:
     </p>
     <ul>
+      <li><code>localStorage</code> della WebView per diario, statistiche, terapie, preferenze e impostazioni di sicurezza;</li>
+      <li><code>IndexedDB</code> locale del dispositivo per foto di sfondo e videomessaggi privati;</li>
+      <li><code>SharedPreferences</code> locali di Android esclusivamente per consentire il funzionamento affidabile di sveglia mattutina, promemoria dell'umore, orari/nomi dei promemoria medicinali e stato delle conferme dalle notifiche anche quando l'app è chiusa;</li>
+      <li>file temporanei nella cache privata dell'app (esportazioni condivise e acquisizioni video) che vengono puliti automaticamente al riavvio dell'app.</li>
+    </ul>
+    <ul>
       <li>I dati non vengono inviati a server esterni gestiti dallo sviluppatore.</li>
-      <li>Puoi esportare o ripristinare i tuoi dati in autonomia tramite le funzioni di backup/esportazione dell'app. Tieni presente che i file di backup generati vengono salvati sul dispositivo o condivisi tramite gli strumenti che scegli tu, e non includono foto/video multimediali salvati in <code>IndexedDB</code> o il PIN.</li>
-      <li>L'archiviazione locale non è cifrata a livello di sistema operativo: il PIN o la biometria servono a proteggere l'accesso dall'interfaccia dell'app.</li>
+      <li>Puoi esportare o ripristinare i tuoi dati in autonomia tramite le funzioni di backup/esportazione dell'app. I file di backup JSON o i report HTML generati vengono salvati o condivisi tramite gli strumenti che scegli tu e non includono foto/video salvati in <code>IndexedDB</code> né il PIN.</li>
+      <li>L'archiviazione locale non è cifrata a livello di database personalizzato: il PIN, la chiave di recupero e la biometria proteggono l'accesso dall'interfaccia dell'app (con protezione <code>FLAG_SECURE</code> per schermate recenti e screenshot quando il PIN è attivo).</li>
     </ul>
 
     <h2>3. Blocco con PIN e autenticazione biometrica</h2>
     <p>
-      Se attivi il blocco con PIN o lo sblocco tramite impronta digitale o volto, la verifica avviene sul dispositivo. I dati biometrici sono gestiti direttamente dal sistema operativo del dispositivo o dal fornitore biometrico locale e non vengono mai raccolti né trasmessi dall'app.
+      Se attivi il blocco con PIN o lo sblocco tramite impronta digitale o volto, la verifica avviene interamente sul dispositivo. PIN, parola di recupero e chiave personale di recupero sono archiviati in forma di hash crittografico locale (PBKDF2-SHA256). I dati biometrici sono gestiti direttamente dal sistema operativo Android e non vengono mai letti, raccolti né trasmessi dall'app.
     </p>
 
     <h2>4. Contributi opzionali e Google Play Billing</h2>
     <p>
-      L'applicazione è gratuita e priva di pubblicità. All'interno delle impostazioni è presente una funzione opzionale di supporto volontario (<em>Tip Jar</em>) tramite <strong>Google Play Billing</strong>.
+      L'applicazione è gratuita e priva di pubblicità e tracker di terze parti. All'interno delle impostazioni è presente una funzione opzionale di supporto volontario (<em>Tip Jar</em>) tramite <strong>Google Play Billing Library</strong>.
     </p>
     <p>
-      Le transazioni, i metodi di pagamento e le relative informazioni di fatturazione sono gestiti direttamente da <strong>Google Play</strong> secondo le relative condizioni e informative sulla privacy. Lo sviluppatore non riceve né conserva i dati della tua carta o delle credenziali di pagamento.
+      Le transazioni, i metodi di pagamento, le verifiche antifrode e le relative informazioni diagnostiche/di fatturazione sono gestiti direttamente da <strong>Google Play</strong> secondo le relative condizioni e informative sulla privacy (l'SDK Google Play Billing può scambiare con i server Google dati tecnici necessari al completamento e alla sicurezza dell'acquisto). Lo sviluppatore non riceve né conserva i dati della tua carta o delle credenziali di pagamento.
     </p>
 
     <h2>5. Funzioni di chiamata, SMS e notifiche</h2>
     <p>
-      Le scorciatoie di chiamata o SMS (incluso il pulsante rapido per il numero di emergenza 112 o per un contatto salvato da te) avviano le funzioni telefoniche o di messaggistica del dispositivo solo su tua azione esplicita. Le notifiche o sveglie locali servono unicamente per i promemoria che imposti nell'app.
+      Le scorciatoie di chiamata o SMS (incluso il pulsante rapido per i numeri di emergenza — configurabili in base al proprio Paese, predefiniti 112/1522 — o per un contatto fidato salvato da te) avviano le applicazioni telefoniche o di messaggistica del dispositivo solo su tua azione esplicita. Le notifiche locali e la sveglia servono unicamente per i promemoria che imposti nell'app. Sulle schermate di blocco, le notifiche dei medicinali mostrano testo generico per tutelare la tua riservatezza.
     </p>
 
     <h2>6. Finalità non mediche</h2>
     <p>
-      <em>Un Passo Alla Volta</em> è uno strumento di organizzazione, riflessione e benessere personale. Non fornisce consulenza medica, diagnosi, prescrizioni o trattamenti sanitari e non sostituisce il parere di medici o professionisti della salute mentale.
+      <em>Un Passo Alla Volta</em> è uno strumento di organizzazione, riflessione e benessere personale. Non fornisce consulenza medica, diagnosi, prescrizioni o trattamenti sanitari e non sostituisce il parere di medici o professionisti della salute mentale. I promemoria medicinali sono un semplice ausilio organizzativo locale e non garantiscono la consegna in condizioni di risparmio energetico estremo o permessi negati.
     </p>
 
     <h2>7. Contatti</h2>
@@ -170,8 +177,24 @@
       Per qualsiasi domanda relativa a questa informativa o all'applicazione puoi scrivere a <code>otryno@gmail.com</code>.
     </p>
 
+    <hr style="border:none; border-top:1px solid var(--border); margin:32px 0;" />
+
+    <section lang="en">
+      <h1>Privacy Policy (English Summary)</h1>
+      <p>
+        <strong>Un Passo Alla Volta</strong> is an offline-first personal wellness and daily-routine app developed by Otryno (<code>otryno@gmail.com</code>). We do not operate proprietary backend servers and do not sell, profile, or share your personal entries.
+      </p>
+      <ul>
+        <li><strong>Data you enter:</strong> profile preferences, daily habits, mood, diary notes, milestones, optional personal tracking of medicines (therapy names, dose times, adherence logs) and optional alcohol/substance tracking, emergency/SOS contacts, and photos/videos you choose to store locally.</li>
+        <li><strong>Local storage:</strong> stored exclusively on your device via WebView <code>localStorage</code>, <code>IndexedDB</code> (media), and Android <code>SharedPreferences</code> (needed for local alarms, mood notifications, and medicine reminders when the app is closed). Temporary export/video cache files are automatically cleaned on app startup.</li>
+        <li><strong>PIN &amp; Biometrics:</strong> verified strictly on-device; PIN/recovery secrets are stored locally as PBKDF2-SHA256 hashes, and biometric authentication is handled solely by Android. When PIN lock is enabled, screenshot/recents protection (<code>FLAG_SECURE</code>) is activated.</li>
+        <li><strong>Optional Tip Jar (Google Play Billing):</strong> the app is free and ad-free. Voluntary in-app contributions use Google Play Billing; Google processes payment and technical billing/fraud-prevention telemetry under Google's own privacy policy. The developer never sees your payment credentials.</li>
+        <li><strong>Non-medical notice:</strong> this app is a personal organization tool and does not provide medical advice, diagnosis, or treatment.</li>
+      </ul>
+    </section>
+
     <div class="footer">
-      Un Passo Alla Volta — Informativa sulla Privacy (versione in italiano).
+      Un Passo Alla Volta — Informativa sulla Privacy (IT / EN).
     </div>
   </main>
 </body>

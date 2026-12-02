@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.time.Instant
@@ -45,7 +46,11 @@ object MedicineReminderManager {
     ) {
         MedicineReminderStore.ensureMigratedToV2(context, zoneId)
         val fallbackDate = MedicineReminderStore.parseTodayDateKey(nowMillis, zoneId)
-        val config = MedicineReminderStore.therapiesFromJsonStringV2(therapiesJson, fallbackDate, context)
+        val config = MedicineReminderStore.parseTherapiesFromJsonStringV2OrNull(therapiesJson, fallbackDate, context)
+        if (config == null) {
+            MedDebugLog.e(context, "THERAPIES_V2_PARSE_ABORT malformed JSON; preserving existing native therapies")
+            return
+        }
         MedDebugLog.d(context, "THERAPIES_V2_PARSED ${MedDebugLog.sanitizeTherapiesSummaryV2(config)}")
         MedicineReminderStore.saveTherapiesV2(context, config, zoneId)
 
@@ -67,8 +72,8 @@ object MedicineReminderManager {
         // Clean up any leftover legacy v1 alarms and notifications once v2 is persisted
         cleanupLegacyV1AlarmsAndNotifications(context, nowMillis, zoneId)
 
-        // Dismiss notifications belonging to medicines that are now paused, deleted, or muted
-        dismissNotificationsForInactiveMedicines(context, config)
+        // Dismiss notifications belonging to inactive, deleted, muted, or rescheduled medicines/doses
+        dismissNotificationsForInactiveMedicines(context, config, zoneId)
 
         if (config.hasAnyActiveNotifications()) {
             NotificationHelper.ensureMedicineChannel(context, config.audio)
@@ -78,7 +83,7 @@ object MedicineReminderManager {
 
     /**
      * Backward-compatible legacy sync entrypoint (`syncMedicineSchedule`).
-     * Updates legacy shadow and delegates cleanly into v2 if v2 is not yet populated.
+     * Updates legacy shadow and delegates cleanly into v2 ONLY if v2 is not yet populated.
      */
     fun syncConfigAndReschedule(
         context: Context,
@@ -92,9 +97,15 @@ object MedicineReminderManager {
         MedDebugLog.d(context, "CONFIG_LEGACY_PARSED ${MedDebugLog.sanitizeConfigSummary(config)}")
         MedicineReminderStore.saveConfig(context, config, zoneId)
 
-        val migratedV2 = MedicineReminderEngine.migrateLegacyConfigToV2(config, fallbackDate)
         MedicineReminderStore.ensureMigratedToV2(context, zoneId)
-        MedicineReminderStore.saveTherapiesV2(context, migratedV2, zoneId)
+        val activeV2 = if (!MedicineReminderStore.hasV2TherapiesSaved(context)) {
+            val migratedV2 = MedicineReminderEngine.migrateLegacyConfigToV2(config, fallbackDate)
+            MedicineReminderStore.saveTherapiesV2(context, migratedV2, zoneId)
+            migratedV2
+        } else {
+            MedDebugLog.d(context, "CONFIG_LEGACY_SKIP_V2_OVERWRITE v2 therapies already persisted")
+            MedicineReminderStore.loadTherapiesV2(context, zoneId)
+        }
 
         val parsedManual = MedicineReminderStore.parseManualStatesJson(todayStatesJson, context)
         MedDebugLog.d(context, "TODAY_STATES_PARSED ${MedDebugLog.sanitizeStatesSummary(parsedManual)}")
@@ -116,8 +127,8 @@ object MedicineReminderManager {
         }
 
         cleanupLegacyV1AlarmsAndNotifications(context, nowMillis, zoneId)
-        if (migratedV2.hasAnyActiveNotifications()) {
-            NotificationHelper.ensureMedicineChannel(context, migratedV2.audio)
+        if (activeV2.hasAnyActiveNotifications()) {
+            NotificationHelper.ensureMedicineChannel(context, activeV2.audio)
         }
         rescheduleAllFuture(context, nowMillis, zoneId)
     }
@@ -181,7 +192,8 @@ object MedicineReminderManager {
     fun handleBootReschedule(
         context: Context,
         nowMillis: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        isBoot: Boolean = false
     ) {
         cancelAllTriggerAlarmsV2(context)
         cancelAllExpiryAlarmsV2(context)
@@ -195,8 +207,14 @@ object MedicineReminderManager {
 
         NotificationHelper.ensureMedicineChannel(context, config.audio)
 
+        if (isBoot) {
+            // Android clears the notification shade on device reboot; reset tracked shade records
+            // and allow in-window unanswered doses to be restored cleanly.
+            MedicineReminderStore.clearAllActiveNotificationsV2(context)
+        }
+
         val answeredKeys = MedicineReminderStore.getAnsweredDoseKeysV2(context, zoneId)
-        val deliveredKeys = MedicineReminderStore.getDeliveredOccurrenceKeysV2(context, nowMillis)
+        val deliveredKeys = if (isBoot) emptySet() else MedicineReminderStore.getDeliveredOccurrenceKeysV2(context, nowMillis)
         val plan = MedicineReminderEngine.computeRebootPlanV2(
             config = config,
             nowMillis = nowMillis,
@@ -216,9 +234,15 @@ object MedicineReminderManager {
             )
         }
 
-        // Only deliver if strictly inside the 30-minute window, unanswered, and never delivered
+        // Only deliver if strictly inside the 30-minute window, unanswered, and eligible
         plan.deliverNow.forEach { activeDose ->
             deliverDoseNotificationV2(context, config.audio, activeDose, nowMillis)
+        }
+
+        // For non-boot events (TIME_CHANGED, TIMEZONE_CHANGED, MY_PACKAGE_REPLACED, exact-alarm change),
+        // re-arm expiry alarms for active notifications that remained in the shade (and dismiss expired/stale ones).
+        if (!isBoot) {
+            rearmOrDismissTrackedNotificationsAfterReschedule(context, config, answeredKeys, nowMillis, zoneId)
         }
 
         // Schedule strictly future unanswered doses
@@ -270,89 +294,100 @@ object MedicineReminderManager {
 
         val answeredKeys = MedicineReminderStore.getAnsweredDoseKeysV2(context, zoneId)
         var deliveredKeys = MedicineReminderStore.getDeliveredOccurrenceKeysV2(context, nowMillis)
+        val slotsToRearm = linkedMapOf<Pair<String, Int>, Long>()
+        var rearmedEarlyReturn = false
 
-        if (med != null && medSlot in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
-            val primaryDose = ScheduledDoseV2(
-                medId = med.id,
-                medSlot = medSlot,
-                medName = med.name,
-                dateKey = dateKey,
-                doseIndex = doseIndex,
-                timeHHMM = timeHHMM,
-                scheduledAtMillis = scheduledAtMillis,
-                expiresAtMillis = scheduledAtMillis + MedicineReminderEngine.VALIDITY_WINDOW_MILLIS,
-                totalDosesForMed = totalDoses
-            )
-            val evaluation = MedicineReminderEngine.evaluateTriggerV2(
+        try {
+            if (med != null && medSlot in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
+                val primaryDose = ScheduledDoseV2(
+                    medId = med.id,
+                    medSlot = medSlot,
+                    medName = med.name,
+                    dateKey = dateKey,
+                    doseIndex = doseIndex,
+                    timeHHMM = timeHHMM,
+                    scheduledAtMillis = scheduledAtMillis,
+                    expiresAtMillis = scheduledAtMillis + MedicineReminderEngine.VALIDITY_WINDOW_MILLIS,
+                    totalDosesForMed = totalDoses
+                )
+                val evaluation = MedicineReminderEngine.evaluateTriggerV2(
+                    config = config,
+                    dose = primaryDose,
+                    nowMillis = nowMillis,
+                    answeredDoseKeys = answeredKeys,
+                    deliveredOccurrenceKeys = deliveredKeys
+                )
+                val remainingMs = MedicineReminderEngine.remainingValidityMillis(nowMillis, primaryDose.scheduledAtMillis)
+                MedDebugLog.d(
+                    context,
+                    "TRIGGER_V2_EVAL result=${evaluation.name} medId=${primaryDose.medId} slot=${primaryDose.medSlot} doseIdx=${primaryDose.doseIndex} dateKey=${primaryDose.dateKey} time=${primaryDose.timeHHMM} driftSec=${(nowMillis - primaryDose.scheduledAtMillis) / 1000L} answered=${answeredKeys.contains(primaryDose.doseKey)} delivered=${deliveredKeys.contains(primaryDose.occurrenceKey)} remainingMs=$remainingMs"
+                )
+                when (evaluation) {
+                    TriggerEvaluation.SHOULD_SHOW -> {
+                        if (deliverDoseNotificationV2(context, config.audio, primaryDose, nowMillis)) {
+                            deliveredKeys = deliveredKeys + primaryDose.occurrenceKey
+                        }
+                    }
+                    TriggerEvaluation.SKIP_TOO_EARLY -> {
+                        scheduleTriggerAlarmV2(context, primaryDose)
+                        rearmedEarlyReturn = true
+                        return
+                    }
+                    TriggerEvaluation.SKIP_EXPIRED,
+                    TriggerEvaluation.SKIP_ALREADY_ANSWERED -> {
+                        dismissNotificationForDoseV2(context, primaryDose.dateKey, primaryDose.medId, primaryDose.medSlot, primaryDose.doseIndex)
+                    }
+                    TriggerEvaluation.SKIP_DISABLED,
+                    TriggerEvaluation.SKIP_NOT_DUE,
+                    TriggerEvaluation.SKIP_ALREADY_DELIVERED -> {
+                        // No-op for primary occurrence
+                    }
+                }
+                if (med.isActiveForNotifications()) {
+                    slotsToRearm[med.id to doseIndex] = maxOf(nowMillis, scheduledAtMillis)
+                }
+            } else {
+                MedDebugLog.w(context, "TRIGGER_V2_SKIP unknownOrInactive medId=$medId slot=$medSlot")
+            }
+
+            // Idempotent coalescing: deliver any other active medicine doses due in the current window
+            val coalescedDue = MedicineReminderEngine.computeCoalescedDueDosesV2(
                 config = config,
-                dose = primaryDose,
                 nowMillis = nowMillis,
                 answeredDoseKeys = answeredKeys,
-                deliveredOccurrenceKeys = deliveredKeys
+                deliveredOccurrenceKeys = deliveredKeys,
+                zoneId = zoneId
             )
-            val remainingMs = MedicineReminderEngine.remainingValidityMillis(nowMillis, primaryDose.scheduledAtMillis)
-            MedDebugLog.d(
-                context,
-                "TRIGGER_V2_EVAL result=${evaluation.name} medId=${primaryDose.medId} slot=${primaryDose.medSlot} doseIdx=${primaryDose.doseIndex} dateKey=${primaryDose.dateKey} time=${primaryDose.timeHHMM} driftSec=${(nowMillis - primaryDose.scheduledAtMillis) / 1000L} answered=${answeredKeys.contains(primaryDose.doseKey)} delivered=${deliveredKeys.contains(primaryDose.occurrenceKey)} remainingMs=$remainingMs"
-            )
-            when (evaluation) {
-                TriggerEvaluation.SHOULD_SHOW -> {
-                    deliverDoseNotificationV2(context, config.audio, primaryDose, nowMillis)
-                    deliveredKeys = deliveredKeys + primaryDose.occurrenceKey
-                }
-                TriggerEvaluation.SKIP_TOO_EARLY -> {
-                    scheduleTriggerAlarmV2(context, primaryDose)
-                    return
-                }
-                TriggerEvaluation.SKIP_EXPIRED,
-                TriggerEvaluation.SKIP_ALREADY_ANSWERED -> {
-                    dismissNotificationForDoseV2(context, primaryDose.dateKey, primaryDose.medId, primaryDose.medSlot, primaryDose.doseIndex)
-                }
-                TriggerEvaluation.SKIP_DISABLED,
-                TriggerEvaluation.SKIP_NOT_DUE,
-                TriggerEvaluation.SKIP_ALREADY_DELIVERED -> {
-                    // No-op for primary occurrence
+            if (coalescedDue.isNotEmpty()) {
+                MedDebugLog.d(context, "TRIGGER_V2_COALESCE count=${coalescedDue.size}")
+                coalescedDue.forEach { extraDose ->
+                    if (deliverDoseNotificationV2(context, config.audio, extraDose, nowMillis)) {
+                        deliveredKeys = deliveredKeys + extraDose.occurrenceKey
+                    }
+                    val slotKey = extraDose.medId to extraDose.doseIndex
+                    val prevAfter = slotsToRearm[slotKey] ?: 0L
+                    slotsToRearm[slotKey] = maxOf(prevAfter, nowMillis, extraDose.scheduledAtMillis)
                 }
             }
-        } else {
-            MedDebugLog.w(context, "TRIGGER_V2_SKIP unknownOrInactive medId=$medId slot=$medSlot")
-        }
-
-        // Idempotent coalescing: deliver any other active medicine doses due in the current window
-        val coalescedDue = MedicineReminderEngine.computeCoalescedDueDosesV2(
-            config = config,
-            nowMillis = nowMillis,
-            answeredDoseKeys = answeredKeys,
-            deliveredOccurrenceKeys = deliveredKeys,
-            zoneId = zoneId
-        )
-        if (coalescedDue.isNotEmpty()) {
-            MedDebugLog.d(context, "TRIGGER_V2_COALESCE count=${coalescedDue.size}")
-            coalescedDue.forEach { extraDose ->
-                deliverDoseNotificationV2(context, config.audio, extraDose, nowMillis)
-                deliveredKeys = deliveredKeys + extraDose.occurrenceKey
-            }
-        }
-
-        // Re-arm next strictly future occurrence for primary slot and any coalesced slots
-        if (config.hasAnyActiveNotifications()) {
-            val slotsToRearm = mutableListOf<Pair<String, Int>>()
-            if (med != null && med.isActiveForNotifications()) {
-                slotsToRearm.add(med.id to doseIndex)
-            }
-            coalescedDue.forEach { d -> slotsToRearm.add(d.medId to d.doseIndex) }
-            val after = maxOf(nowMillis, scheduledAtMillis)
-            slotsToRearm.distinct().forEach { (mId, dIdx) ->
-                val nextDose = MedicineReminderEngine.computeNextUpcomingDoseV2(
-                    config = config,
-                    medId = mId,
-                    doseIndex = dIdx,
-                    afterMillis = after,
-                    answeredDoseKeys = answeredKeys,
-                    zoneId = zoneId
-                )
-                if (nextDose != null) {
-                    scheduleTriggerAlarmV2(context, nextDose)
+        } finally {
+            // Always re-arm next strictly future occurrence even if a notification delivery failed
+            if (!rearmedEarlyReturn && config.hasAnyActiveNotifications()) {
+                if (med != null && med.isActiveForNotifications() && !slotsToRearm.containsKey(med.id to doseIndex)) {
+                    slotsToRearm[med.id to doseIndex] = maxOf(nowMillis, scheduledAtMillis)
+                }
+                slotsToRearm.forEach { (slotPair, afterForSlot) ->
+                    val (mId, dIdx) = slotPair
+                    val nextDose = MedicineReminderEngine.computeNextUpcomingDoseV2(
+                        config = config,
+                        medId = mId,
+                        doseIndex = dIdx,
+                        afterMillis = afterForSlot,
+                        answeredDoseKeys = answeredKeys,
+                        zoneId = zoneId
+                    )
+                    if (nextDose != null) {
+                        scheduleTriggerAlarmV2(context, nextDose)
+                    }
                 }
             }
         }
@@ -437,6 +472,18 @@ object MedicineReminderManager {
         dismissNotificationForDoseV2(context, dateKey, medId, medSlot, doseIndex)
         if (medId == MedicineReminderEngine.LEGACY_MED_ID) {
             dismissLegacyNotificationForDose(context, dateKey, doseIndex)
+        }
+
+        // Guard against stale notification actions after doseTimes were edited mid-day
+        if (scheduledAtMillis > 0L && med != null && med.isActiveForNotifications()) {
+            val currentDose = MedicineReminderEngine.getScheduledDoseV2(dateKey, medId, doseIndex, config, zoneId)
+            if (currentDose == null || currentDose.scheduledAtMillis != scheduledAtMillis) {
+                MedDebugLog.w(
+                    context,
+                    "ACTION_V2_STALE_SCHEDULE_SKIP dateKey=$dateKey medId=$medId doseIdx=$doseIndex intentSched=$scheduledAtMillis currentSched=${currentDose?.scheduledAtMillis}"
+                )
+                return
+            }
         }
 
         // Prevent duplicate or stale overwrite if a legacy v1 notification is tapped after v2 already recorded a response
@@ -569,7 +616,7 @@ object MedicineReminderManager {
     }
 
     fun getPermissionStatus(context: Context): JSONObject {
-        val notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val postNotificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -577,6 +624,10 @@ object MedicineReminderManager {
         } else {
             true
         }
+        val appNotificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val medicineChannelEnabled = NotificationHelper.isMedicineChannelEnabled(context)
+        val notificationsGranted = postNotificationsGranted && appNotificationsEnabled && medicineChannelEnabled
+
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val exactAlarmsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             am.canScheduleExactAlarms()
@@ -585,6 +636,9 @@ object MedicineReminderManager {
         }
         return JSONObject().apply {
             put("notificationsGranted", notificationsGranted)
+            put("postNotificationsGranted", postNotificationsGranted)
+            put("appNotificationsEnabled", appNotificationsEnabled)
+            put("medicineChannelEnabled", medicineChannelEnabled)
             put("exactAlarmsGranted", exactAlarmsGranted)
             put("sdkInt", Build.VERSION.SDK_INT)
         }
@@ -595,32 +649,47 @@ object MedicineReminderManager {
         audio: MedicineAudioConfig,
         dose: ScheduledDoseV2,
         nowMillis: Long
-    ) {
+    ): Boolean {
         val remaining = MedicineReminderEngine.remainingValidityMillis(nowMillis, dose.scheduledAtMillis)
-        if (remaining <= 0L) return
+        if (remaining <= 0L) return false
 
         val notifId = MedicineReminderEngine.computeDeterministicNotificationIdV2(
             dose.dateKey,
             dose.medSlot,
             dose.doseIndex
         )
-        MedicineReminderStore.markOccurrenceDeliveredV2(context, dose.occurrenceKey, nowMillis)
-        MedicineReminderStore.trackActiveNotificationV2(context, dose.doseKey, notifId)
 
         // Ensure no conflicting legacy v1 notification stays up for the migrated medicine
         if (dose.medId == MedicineReminderEngine.LEGACY_MED_ID) {
             dismissLegacyNotificationForDose(context, dose.dateKey, dose.doseIndex)
         }
 
-        NotificationHelper.showMedicineReminderNotificationV2(
+        // Notify FIRST; mark delivered and schedule expiry ONLY if Android actually accepted the notification
+        val shown = NotificationHelper.showMedicineReminderNotificationV2(
             context = context,
             audio = audio,
             dose = dose,
             notifId = notifId,
             remainingMillis = remaining
         )
+        if (!shown) {
+            MedDebugLog.w(
+                context,
+                "DELIVER_V2_FAILED medId=${dose.medId} slot=${dose.medSlot} doseIdx=${dose.doseIndex} dateKey=${dose.dateKey}"
+            )
+            return false
+        }
 
+        MedicineReminderStore.markOccurrenceDeliveredV2(context, dose.occurrenceKey, nowMillis)
+        MedicineReminderStore.trackActiveNotificationV2(
+            context = context,
+            doseKey = dose.doseKey,
+            notifId = notifId,
+            scheduledAtMillis = dose.scheduledAtMillis,
+            medSlot = dose.medSlot
+        )
         scheduleExpiryAlarmV2(context, dose, notifId)
+        return true
     }
 
     private fun scheduleTriggerAlarmV2(context: Context, dose: ScheduledDoseV2) {
@@ -700,8 +769,8 @@ object MedicineReminderManager {
                 fallbackReason = "SecurityException"
                 MedDebugLog.e(context, "ALARM_SET_EXACT_SECURITY_EX label=$label triggerMs=$triggerAtMillis", se)
             } catch (ex: Exception) {
+                fallbackReason = ex.javaClass.simpleName
                 MedDebugLog.e(context, "ALARM_SET_EXACT_ERROR label=$label triggerMs=$triggerAtMillis", ex)
-                throw ex
             }
         }
         MedDebugLog.w(context, "ALARM_FALLBACK_INEXACT_ATTEMPT label=$label reason=$fallbackReason triggerMs=$triggerAtMillis")
@@ -710,7 +779,6 @@ object MedicineReminderManager {
             MedDebugLog.w(context, "ALARM_FALLBACK_INEXACT_OK label=$label reason=$fallbackReason triggerMs=$triggerAtMillis")
         } catch (ex: Exception) {
             MedDebugLog.e(context, "ALARM_FALLBACK_INEXACT_ERROR label=$label triggerMs=$triggerAtMillis", ex)
-            throw ex
         }
     }
 
@@ -857,28 +925,93 @@ object MedicineReminderManager {
 
     private fun dismissNotificationsForInactiveMedicines(
         context: Context,
-        config: MedicineTherapiesConfig
+        config: MedicineTherapiesConfig,
+        zoneId: ZoneId = ZoneId.systemDefault()
     ) {
-        val activeNotifMedIds = config.activeMedicinesForNotifications().map { it.id }.toSet()
         val activeById = config.activeMedicinesForNotifications().associateBy { it.id }
-        val tracked = MedicineReminderStore.getAllActiveNotificationIdsV2(context)
-        tracked.forEach { (doseKey, notifId) ->
+        val tracked = MedicineReminderStore.getAllActiveNotificationInfoV2(context)
+        tracked.forEach { (doseKey, info) ->
             val parts = doseKey.split("|")
             if (parts.size == 3) {
+                val dateKey = parts[0]
                 val medId = parts[1]
                 val doseIdx = parts[2].toIntOrNull() ?: -1
                 val med = activeById[medId]
+                val currentDose = if (med != null && doseIdx in med.doseTimes.indices) {
+                    MedicineReminderEngine.getScheduledDoseV2(dateKey, medId, doseIdx, config, zoneId)
+                } else {
+                    null
+                }
+                val scheduleChanged = info.scheduledAtMillis > 0L &&
+                    (currentDose == null || currentDose.scheduledAtMillis != info.scheduledAtMillis)
                 val shouldCancel = !config.enabled ||
-                    !activeNotifMedIds.contains(medId) ||
                     med == null ||
-                    doseIdx !in med.doseTimes.indices
+                    doseIdx !in med.doseTimes.indices ||
+                    scheduleChanged
                 if (shouldCancel) {
-                    NotificationHelper.cancelNotification(context, notifId)
+                    NotificationHelper.cancelNotification(context, info.notifId)
                     MedicineReminderStore.consumeActiveNotificationIdV2(context, doseKey)
-                    if (notifId in 3000..3069) {
-                        NotificationHelper.cancelLegacyActionPendingIntents(context, notifId)
+                    if (info.notifId in 3000..3069) {
+                        NotificationHelper.cancelLegacyActionPendingIntents(context, info.notifId)
+                    }
+                    val slotToCancel = when {
+                        info.medSlot in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES -> info.medSlot
+                        med != null -> med.slotIndex
+                        else -> config.medicines.firstOrNull { it.id == medId }?.slotIndex ?: -1
+                    }
+                    if (slotToCancel in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES &&
+                        doseIdx in 0 until MedicineReminderEngine.MAX_DOSES_PER_MEDICINE
+                    ) {
+                        NotificationHelper.cancelV2ActionPendingIntents(context, dateKey, slotToCancel, doseIdx)
+                        cancelExpiryAlarmV2(context, slotToCancel, doseIdx)
                     }
                 }
+            }
+        }
+    }
+
+    private fun rearmOrDismissTrackedNotificationsAfterReschedule(
+        context: Context,
+        config: MedicineTherapiesConfig,
+        answeredKeys: Set<String>,
+        nowMillis: Long,
+        zoneId: ZoneId
+    ) {
+        val activeById = config.activeMedicinesForNotifications().associateBy { it.id }
+        val tracked = MedicineReminderStore.getAllActiveNotificationInfoV2(context)
+        tracked.forEach { (doseKey, info) ->
+            val parts = doseKey.split("|")
+            if (parts.size != 3) return@forEach
+            val dateKey = parts[0]
+            val medId = parts[1]
+            val doseIdx = parts[2].toIntOrNull() ?: -1
+            val med = activeById[medId]
+            val currentDose = if (med != null && doseIdx in med.doseTimes.indices) {
+                MedicineReminderEngine.getScheduledDoseV2(dateKey, medId, doseIdx, config, zoneId)
+            } else {
+                null
+            }
+            val remaining = if (currentDose != null) {
+                MedicineReminderEngine.remainingValidityMillis(nowMillis, currentDose.scheduledAtMillis)
+            } else {
+                0L
+            }
+            val stillValid = config.enabled &&
+                med != null &&
+                currentDose != null &&
+                !answeredKeys.contains(doseKey) &&
+                remaining > 0L &&
+                (info.scheduledAtMillis <= 0L || info.scheduledAtMillis == currentDose.scheduledAtMillis)
+            if (stillValid && currentDose != null) {
+                scheduleExpiryAlarmV2(context, currentDose, info.notifId)
+            } else {
+                val slotToCancel = when {
+                    info.medSlot in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES -> info.medSlot
+                    med != null -> med.slotIndex
+                    else -> config.medicines.firstOrNull { it.id == medId }?.slotIndex ?: -1
+                }
+                dismissNotificationForDoseV2(context, dateKey, medId, slotToCancel, doseIdx)
+                NotificationHelper.cancelNotification(context, info.notifId)
             }
         }
     }

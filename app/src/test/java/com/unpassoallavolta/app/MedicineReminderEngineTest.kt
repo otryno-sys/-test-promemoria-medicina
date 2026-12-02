@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -875,6 +876,96 @@ class MedicineReminderEngineTest {
         val legacyWithoutFlag = """{"version":2,"enabled":true,"medicines":[{"id":"med_x","slotIndex":0,"name":"X","status":"active","doseTimes":["08:00"],"weekdays":[1,2,3]}]}"""
         val parsedLegacy = MedicineReminderStore.therapiesFromJsonStringV2(legacyWithoutFlag, "2026-12-01")
         assertFalse(parsedLegacy.medicines.first().prescribedConfirmed)
+    }
+
+    @Test
+    fun v2_retainResponsesV2Pure_preservesUnsyncedConfirmationsOlderThan30Days() {
+        val today = LocalDate.of(2026, 12, 2)
+        val oldUnsyncedKey = MedicineReminderEngine.buildDoseKeyV2("2026-09-15", "med_1", 0)
+        val oldSyncedKey = MedicineReminderEngine.buildDoseKeyV2("2026-09-15", "med_1", 1)
+        val recentSyncedKey = MedicineReminderEngine.buildDoseKeyV2("2026-11-28", "med_1", 0)
+
+        val records = mapOf(
+            oldUnsyncedKey to DoseResponseRecordV2(
+                id = "2026-09-15|med_1|0|yes",
+                dateKey = "2026-09-15",
+                medId = "med_1",
+                doseIndex = 0,
+                status = MedicineDoseStatus.YES,
+                source = "notification",
+                respondedAtMillis = millisAt("2026-09-15", 8, 5),
+                scheduledAtMillis = millisAt("2026-09-15", 8, 0),
+                syncedToJs = false
+            ),
+            oldSyncedKey to DoseResponseRecordV2(
+                id = "2026-09-15|med_1|1|yes",
+                dateKey = "2026-09-15",
+                medId = "med_1",
+                doseIndex = 1,
+                status = MedicineDoseStatus.YES,
+                source = "manual",
+                respondedAtMillis = millisAt("2026-09-15", 20, 5),
+                scheduledAtMillis = millisAt("2026-09-15", 20, 0),
+                syncedToJs = true
+            ),
+            recentSyncedKey to DoseResponseRecordV2(
+                id = "2026-11-28|med_1|0|yes",
+                dateKey = "2026-11-28",
+                medId = "med_1",
+                doseIndex = 0,
+                status = MedicineDoseStatus.YES,
+                source = "manual",
+                respondedAtMillis = millisAt("2026-11-28", 8, 5),
+                scheduledAtMillis = millisAt("2026-11-28", 8, 0),
+                syncedToJs = true
+            )
+        )
+
+        val retained = MedicineReminderStore.retainResponsesV2Pure(records, today)
+        assertTrue("Unsynced confirmation older than 30 days MUST be retained", retained.containsKey(oldUnsyncedKey))
+        assertFalse("Old already-synced confirmation should be pruned", retained.containsKey(oldSyncedKey))
+        assertTrue("Recent synced confirmation MUST be retained", retained.containsKey(recentSyncedKey))
+    }
+
+    @Test
+    fun v2_parseTherapiesFromJsonStringV2OrNull_rejectsCorruptJsonAndHonorsAudioFalseFlags() {
+        // Malformed JSON must return null so syncTherapiesAndRescheduleV2 aborts without wiping therapies
+        assertNull(MedicineReminderStore.parseTherapiesFromJsonStringV2OrNull("{broken json", "2026-12-02"))
+        assertNull(MedicineReminderStore.parseTherapiesFromJsonStringV2OrNull("", "2026-12-02"))
+
+        // Valid JSON with explicit false audio flags inside nested "audio" object
+        val validJson = """
+            {
+              "version": 2,
+              "enabled": true,
+              "audio": {
+                "soundEnabled": false,
+                "vibrationEnabled": false,
+                "ringtoneUri": "",
+                "ringtoneTitle": ""
+              },
+              "medicines": [
+                {
+                  "id": "med_alt",
+                  "slotIndex": 0,
+                  "name": "Vitamina D",
+                  "status": "active",
+                  "remindersEnabled": true,
+                  "recurrence": "alternate",
+                  "anchorDate": "2026-12-01",
+                  "weekdays": [0,1,2,3,4,5,6],
+                  "doseTimes": ["09:00"],
+                  "prescribedConfirmed": true
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = MedicineReminderStore.parseTherapiesFromJsonStringV2OrNull(validJson, "2026-12-02")
+        assertNotNull(parsed)
+        assertFalse(parsed!!.audio.soundEnabled)
+        assertFalse(parsed.audio.vibrationEnabled)
+        assertEquals(MedicineRecurrence.ALTERNATE, parsed.medicines[0].recurrence)
+        assertEquals("2026-12-01", parsed.medicines[0].anchorDate)
     }
 }
 

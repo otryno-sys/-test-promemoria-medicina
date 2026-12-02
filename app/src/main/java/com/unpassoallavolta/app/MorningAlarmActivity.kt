@@ -16,6 +16,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -159,10 +161,24 @@ class MorningAlarmActivity : AppCompatActivity() {
             setBackgroundColor(bgColor)
         }
 
+        val baseHoriz = dp(22)
+        val baseVert = dp(36)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(22), dp(36), dp(22), dp(36))
+            setPadding(baseHoriz, baseVert, baseHoriz, baseVert)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(
+                baseHoriz + bars.left,
+                baseVert + bars.top,
+                baseHoriz + bars.right,
+                baseVert + bars.bottom
+            )
+            insets
         }
 
         val card = LinearLayout(this).apply {

@@ -15,8 +15,12 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -25,6 +29,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -33,6 +38,8 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
@@ -40,6 +47,7 @@ import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ConsumeParams
+import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
@@ -48,22 +56,47 @@ import com.android.billingclient.api.QueryPurchasesParams
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
+    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
+    private var activePrintWebView: WebView? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCaptureUri: Uri? = null
+    private var pendingCaptureFile: File? = null
     private var pageLoaded = false
-    private var pendingOpenMorningAlarm = false
     private var pendingOpenMedicineTab = false
     private var lastKnownExactAlarmsGranted: Boolean? = null
+    private val confirmationsCallback: () -> Unit = {
+        triggerMedicineSyncInJs()
+    }
 
     private var billingClient: BillingClient? = null
     private var isBillingConnected = false
-    private val productDetailsMap = mutableMapOf<String, ProductDetails>()
+    private val productDetailsMap = ConcurrentHashMap<String, ProductDetails>()
 
     private val tipProductIds = listOf("tip_small", "tip_medium", "tip_large")
+
+    private fun isEnglishLang(): Boolean = AlarmScheduler.getSavedLanguage(this) == "en"
+
+    private fun cleanupTempCacheDirs() {
+        try {
+            listOf("exports", "private_videos").forEach { dirName ->
+                val dir = File(cacheDir, dirName)
+                if (dir.exists() && dir.isDirectory) {
+                    dir.listFiles()?.forEach { f ->
+                        try {
+                            f.delete()
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -99,7 +132,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     ) { result ->
         val callback = filePathCallback
         filePathCallback = null
-        if (callback == null) return@registerForActivityResult
+        val capturedFile = pendingCaptureFile
+        pendingCaptureFile = null
+        if (callback == null) {
+            try {
+                capturedFile?.delete()
+            } catch (_: Exception) {
+            }
+            pendingCaptureUri = null
+            return@registerForActivityResult
+        }
 
         if (result.resultCode == Activity.RESULT_OK) {
             val dataUri = result.data?.data
@@ -114,6 +156,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
             callback.onReceiveValue(uris)
         } else {
+            try {
+                capturedFile?.delete()
+            } catch (_: Exception) {
+            }
             callback.onReceiveValue(null)
         }
         pendingCaptureUri = null
@@ -123,21 +169,44 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        cleanupTempCacheDirs()
         NotificationHelper.ensureChannels(this)
-        MedicineReminderManager.onConfirmationsUpdated = {
-            triggerMedicineSyncInJs()
-        }
+        MedicineReminderManager.onConfirmationsUpdated = confirmationsCallback
 
-        if (intent?.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MORNING, false) == true) {
-            pendingOpenMorningAlarm = true
-            enableLockScreenWake()
-        }
         if (intent?.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false) == true) {
             pendingOpenMedicineTab = true
         }
 
-        webView = WebView(this)
-        setContentView(webView)
+        val initialDark = AppAppearanceHelper.resolveCurrentIsDark(this)
+        val initialBgColor = Color.parseColor(if (initialDark) "#171F1C" else "#E6F0EC")
+
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(initialBgColor)
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        webView = WebView(this).apply {
+            setBackgroundColor(initialBgColor)
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        rootContainer.addView(webView)
+        setContentView(rootContainer)
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(rootContainer)
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -146,8 +215,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
-            allowFileAccess = true
+            allowFileAccess = false
+            allowContentAccess = false
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
         }
@@ -167,7 +236,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 request: WebResourceRequest
             ): Boolean {
                 val uri = request.url
-                val scheme = uri.scheme?.lowercase() ?: return false
+                val scheme = uri.scheme?.lowercase() ?: return true
                 if (scheme == "tel" || scheme == "sms" || scheme == "smsto" || scheme == "mailto") {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -175,17 +244,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     }
                     return true
                 }
-                return false
+                val isAppAsset = scheme == "https" &&
+                    uri.host.equals("appassets.androidplatform.net", ignoreCase = true) &&
+                    (uri.path?.startsWith("/assets/") == true)
+                return !isAppAsset
             }
 
             override fun onPageFinished(view: WebView, url: String) {
                 super.onPageFinished(view, url)
                 pageLoaded = true
                 AlarmScheduler.consumeAlarmLockRequired(this@MainActivity)
-                if (pendingOpenMorningAlarm) {
-                    pendingOpenMorningAlarm = false
-                    triggerMorningAlarmView()
-                }
                 if (pendingOpenMedicineTab) {
                     pendingOpenMedicineTab = false
                     triggerOpenMedicineTab()
@@ -207,6 +275,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 this@MainActivity.filePathCallback?.onReceiveValue(null)
                 this@MainActivity.filePathCallback = filePathCallback
                 pendingCaptureUri = null
+                pendingCaptureFile = null
 
                 val acceptTypes = fileChooserParams?.acceptTypes ?: emptyArray()
                 val wantsVideo = acceptTypes.any { it.contains("video", ignoreCase = true) }
@@ -222,6 +291,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                             videoFile
                         )
                         pendingCaptureUri = uri
+                        pendingCaptureFile = videoFile
                         val captureIntent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
                             putExtra(MediaStore.EXTRA_OUTPUT, uri)
                             addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -237,12 +307,14 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = mimeType
                         }
-                        fileChooserLauncher.launch(Intent.createChooser(pickIntent, "Seleziona file"))
+                        val chooserTitle = if (isEnglishLang()) "Select file" else "Seleziona file"
+                        fileChooserLauncher.launch(Intent.createChooser(pickIntent, chooserTitle))
                     }
                     true
                 } catch (_: Exception) {
                     this@MainActivity.filePathCallback = null
                     pendingCaptureUri = null
+                    pendingCaptureFile = null
                     false
                 }
             }
@@ -263,12 +335,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         })
 
-        val initialDark = AppAppearanceHelper.resolveCurrentIsDark(this)
-        AppAppearanceHelper.applySystemBars(
-            this,
-            Color.parseColor(if (initialDark) "#171F1C" else "#E6F0EC"),
-            initialDark
-        )
+        AppAppearanceHelper.applySystemBars(this, initialBgColor, initialDark)
         setupBillingClient()
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
@@ -282,8 +349,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         super.onResume()
         val exactNow = isExactAlarmPermissionGranted()
         if (lastKnownExactAlarmsGranted == false && exactNow) {
-            MedDebugLog.d(this, "ON_RESUME_EXACT_PERM_GAINED rescheduling")
-            MedicineReminderManager.rescheduleAllFuture(this)
+            MedDebugLog.d(this, "ON_RESUME_EXACT_PERM_GAINED rescheduling all")
+            AlarmScheduler.rescheduleAllFromPrefs(this, isBoot = false)
         }
         lastKnownExactAlarmsGranted = exactNow
 
@@ -318,13 +385,20 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     override fun onDestroy() {
         super.onDestroy()
-        MedicineReminderManager.onConfirmationsUpdated = null
+        if (MedicineReminderManager.onConfirmationsUpdated === confirmationsCallback) {
+            MedicineReminderManager.onConfirmationsUpdated = null
+        }
         try {
             billingClient?.endConnection()
         } catch (_: Exception) {
         }
         billingClient = null
         isBillingConnected = false
+        try {
+            activePrintWebView?.destroy()
+        } catch (_: Exception) {
+        }
+        activePrintWebView = null
     }
 
     private fun setupBillingClient() {
@@ -332,9 +406,16 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             queryTipProducts()
             return
         }
+        try {
+            billingClient?.endConnection()
+        } catch (_: Exception) {
+        }
+        val pendingParams = PendingPurchasesParams.newBuilder()
+            .enableOneTimeProducts()
+            .build()
         val client = BillingClient.newBuilder(this)
             .setListener(this)
-            .enablePendingPurchases()
+            .enablePendingPurchases(pendingParams)
             .build()
         billingClient = client
 
@@ -418,6 +499,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
+        val en = isEnglishLang()
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 if (!purchases.isNullOrEmpty()) {
@@ -425,21 +507,33 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                         handleTipPurchase(purchase, notifyJs = true)
                     }
                 } else {
-                    notifyTipResultToJs(false, "Nessun acquisto completato.")
+                    notifyTipResultToJs(
+                        false,
+                        if (en) "No purchase completed." else "Nessun acquisto completato."
+                    )
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
-                notifyTipResultToJs(false, "Acquisto annullato.")
+                notifyTipResultToJs(
+                    false,
+                    if (en) "Purchase canceled." else "Acquisto annullato."
+                )
             }
             else -> {
-                val msg = billingResult.debugMessage.ifBlank { "Impossibile completare il contributo al momento." }
-                notifyTipResultToJs(false, msg)
+                notifyTipResultToJs(
+                    false,
+                    if (en) "Unable to complete the contribution right now." else "Impossibile completare il contributo al momento."
+                )
             }
         }
     }
 
     private fun handleTipPurchase(purchase: Purchase, notifyJs: Boolean) {
         val client = billingClient ?: return
+        val en = isEnglishLang()
+        val thankYou = if (en) "Thank you so much for your support! 💛" else "Grazie di cuore per il tuo supporto! 💛"
+        val errorMsg = if (en) "Unable to finalize the contribution right now." else "Impossibile finalizzare il contributo al momento."
+
         if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
             val consumeParams = ConsumeParams.newBuilder()
                 .setPurchaseToken(purchase.purchaseToken)
@@ -447,21 +541,31 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             client.consumeAsync(consumeParams) { consumeResult, _ ->
                 if (consumeResult.responseCode == BillingClient.BillingResponseCode.OK) {
                     if (notifyJs) {
-                        notifyTipResultToJs(true, "Grazie di cuore per il tuo supporto! 💛")
+                        notifyTipResultToJs(true, thankYou)
                     }
                 } else if (!purchase.isAcknowledged) {
                     val ackParams = AcknowledgePurchaseParams.newBuilder()
                         .setPurchaseToken(purchase.purchaseToken)
                         .build()
                     client.acknowledgePurchase(ackParams) { ackResult ->
-                        if (notifyJs && ackResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                            notifyTipResultToJs(true, "Grazie di cuore per il tuo supporto! 💛")
+                        if (notifyJs) {
+                            if (ackResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                                notifyTipResultToJs(true, thankYou)
+                            } else {
+                                notifyTipResultToJs(false, errorMsg)
+                            }
                         }
                     }
+                } else if (notifyJs) {
+                    notifyTipResultToJs(false, errorMsg)
                 }
             }
         } else if (purchase.purchaseState == Purchase.PurchaseState.PENDING && notifyJs) {
-            notifyTipResultToJs(false, "Pagamento in sospeso: verrà completato non appena confermato da Google Play.")
+            notifyTipResultToJs(
+                false,
+                if (en) "Payment pending: it will be completed once confirmed by Google Play."
+                else "Pagamento in sospeso: verrà completato non appena confermato da Google Play."
+            )
         }
     }
 
@@ -477,20 +581,29 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun launchTipPurchaseInternal(productId: String) {
+        val en = isEnglishLang()
         if (!tipProductIds.contains(productId)) {
-            notifyTipResultToJs(false, "Prodotto di supporto non valido.")
+            notifyTipResultToJs(false, if (en) "Invalid support item." else "Prodotto di supporto non valido.")
             return
         }
         val client = billingClient
         val details = productDetailsMap[productId]
         if (client == null || !isBillingConnected) {
             setupBillingClient()
-            notifyTipResultToJs(false, "Google Play non ancora pronto o non disponibile su questo dispositivo.")
+            notifyTipResultToJs(
+                false,
+                if (en) "Google Play is not ready or not available on this device."
+                else "Google Play non ancora pronto o non disponibile su questo dispositivo."
+            )
             return
         }
         if (details == null) {
             queryTipProducts()
-            notifyTipResultToJs(false, "Prodotto non ancora disponibile su Google Play (verifica la configurazione in Play Console).")
+            notifyTipResultToJs(
+                false,
+                if (en) "Item not yet available on Google Play."
+                else "Prodotto non ancora disponibile su Google Play (verifica la configurazione in Play Console)."
+            )
             return
         }
 
@@ -504,21 +617,17 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         val result = client.launchBillingFlow(this, billingFlowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            notifyTipResultToJs(false, "Impossibile avviare la finestra di pagamento Google Play.")
+            notifyTipResultToJs(
+                false,
+                if (en) "Unable to open the Google Play payment sheet."
+                else "Impossibile avviare la finestra di pagamento Google Play."
+            )
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MORNING, false)) {
-            enableLockScreenWake()
-            if (pageLoaded) {
-                triggerMorningAlarmView()
-            } else {
-                pendingOpenMorningAlarm = true
-            }
-        }
         if (intent.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false)) {
             if (pageLoaded) {
                 triggerOpenMedicineTab()
@@ -528,19 +637,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
         if (pageLoaded) {
             triggerMedicineSyncInJs()
-        }
-    }
-
-    private fun enableLockScreenWake() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        }
-    }
-
-    private fun triggerMorningAlarmView() {
-        runOnUiThread {
-            webView.evaluateJavascript("window.onNativeMorningAlarm && window.onNativeMorningAlarm();", null)
         }
     }
 
@@ -590,25 +686,32 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun resolveRingtoneTitle(uriStr: String): String {
+        val en = isEnglishLang()
         if (uriStr.isBlank()) {
             return try {
                 val defUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 val title = if (defUri != null) RingtoneManager.getRingtone(this, defUri)?.getTitle(this) else null
-                if (!title.isNullOrBlank()) "Predefinita ($title)" else "Predefinita di sistema"
+                if (!title.isNullOrBlank()) {
+                    if (en) "Default ($title)" else "Predefinita ($title)"
+                } else {
+                    if (en) "System default" else "Predefinita di sistema"
+                }
             } catch (_: Exception) {
-                "Predefinita di sistema"
+                if (en) "System default" else "Predefinita di sistema"
             }
         }
         return try {
             val uri = Uri.parse(uriStr)
-            RingtoneManager.getRingtone(this, uri)?.getTitle(this)?.takeIf { it.isNotBlank() } ?: "Suoneria personalizzata"
+            RingtoneManager.getRingtone(this, uri)?.getTitle(this)?.takeIf { it.isNotBlank() }
+                ?: if (en) "Custom ringtone" else "Suoneria personalizzata"
         } catch (_: Exception) {
-            "Suoneria personalizzata"
+            if (en) "Custom ringtone" else "Suoneria personalizzata"
         }
     }
 
     private fun launchMedicineRingtonePicker(currentUriStr: String) {
         try {
+            val en = isEnglishLang()
             val existingUri = if (currentUriStr.isNotBlank()) {
                 Uri.parse(currentUriStr)
             } else {
@@ -618,7 +721,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
                 putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
                 putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Suoneria promemoria medicinali")
+                putExtra(
+                    RingtoneManager.EXTRA_RINGTONE_TITLE,
+                    if (en) "Medicine reminder ringtone" else "Suoneria promemoria medicinali"
+                )
                 putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
             }
             ringtonePickerLauncher.launch(intent)
@@ -735,6 +841,20 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         fun isNativeApp(): Boolean = true
 
         @JavascriptInterface
+        fun setPrivacyScreenSecure(enabled: Boolean) {
+            runOnUiThread {
+                try {
+                    if (enabled) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun launchTipPurchase(productId: String) {
             runOnUiThread {
                 launchTipPurchaseInternal(productId)
@@ -754,6 +874,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun authenticateBiometric(purpose: String) {
             runOnUiThread {
+                val en = isEnglishLang()
                 val executor = ContextCompat.getMainExecutor(this@MainActivity)
                 val callback = object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -781,17 +902,23 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 }
 
                 val prompt = BiometricPrompt(this@MainActivity, executor, callback)
-                val title = if (purpose == "enroll") "Attiva impronta o volto" else "Spazio protetto"
-                val subtitle = if (purpose == "enroll") {
-                    "Conferma con impronta digitale o volto per abilitare lo sblocco rapido"
-                } else {
-                    "Usa impronta digitale o volto per entrare"
+                val title = when {
+                    purpose == "enroll" && en -> "Enable fingerprint or face"
+                    purpose == "enroll" -> "Attiva impronta o volto"
+                    en -> "Protected space"
+                    else -> "Spazio protetto"
+                }
+                val subtitle = when {
+                    purpose == "enroll" && en -> "Confirm with fingerprint or face to enable quick unlock"
+                    purpose == "enroll" -> "Conferma con impronta digitale o volto per abilitare lo sblocco rapido"
+                    en -> "Use fingerprint or face to unlock"
+                    else -> "Usa impronta digitale o volto per entrare"
                 }
 
                 val promptInfo = BiometricPrompt.PromptInfo.Builder()
                     .setTitle(title)
                     .setSubtitle(subtitle)
-                    .setNegativeButtonText("Usa il PIN")
+                    .setNegativeButtonText(if (en) "Use PIN" else "Usa il PIN")
                     .setAllowedAuthenticators(
                         BiometricManager.Authenticators.BIOMETRIC_STRONG or
                             BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -829,8 +956,18 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun scheduleAlarm(hour: Int, minute: Int, userName: String) {
             runOnUiThread {
-                requestNotificationPermissionInternal(allowSettingsRedirect = false)
-                ensureExactAlarmPermissionHint()
+                val action = requestNotificationPermissionInternal(allowSettingsRedirect = false)
+                if (action == NotificationPermissionAction.ALREADY_GRANTED) {
+                    ensureExactAlarmPermissionHint()
+                }
+                AlarmScheduler.saveAndScheduleMorningAlarm(this@MainActivity, hour, minute, userName)
+                pushAlarmPermissionStatusToJs()
+            }
+        }
+
+        @JavascriptInterface
+        fun syncAlarmSchedule(hour: Int, minute: Int, userName: String) {
+            runOnUiThread {
                 AlarmScheduler.saveAndScheduleMorningAlarm(this@MainActivity, hour, minute, userName)
                 pushAlarmPermissionStatusToJs()
             }
@@ -879,20 +1016,30 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun shareText(text: String) {
             runOnUiThread {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, text)
+                try {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    val title = if (isEnglishLang()) "Share" else "Condividi"
+                    startActivity(Intent.createChooser(shareIntent, title))
+                } catch (_: Exception) {
                 }
-                startActivity(Intent.createChooser(shareIntent, "Condividi"))
             }
         }
 
         @JavascriptInterface
         fun exportFile(filename: String, content: String, mimeType: String): Boolean {
             return try {
-                val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val baseName = File(filename).name.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                    .trimStart('.')
+                    .ifBlank { "export.txt" }
+                val uniqueName = "${System.currentTimeMillis()}_$baseName"
                 val exportDir = File(cacheDir, "exports").apply { mkdirs() }
-                val outFile = File(exportDir, safeName)
+                val outFile = File(exportDir, uniqueName)
+                if (!outFile.canonicalPath.startsWith(exportDir.canonicalPath + File.separator)) {
+                    return false
+                }
                 outFile.writeText(content, Charsets.UTF_8)
 
                 val uri = FileProvider.getUriForFile(
@@ -900,13 +1047,58 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     "${applicationContext.packageName}.fileprovider",
                     outFile
                 )
+                val chooserPrefix = if (isEnglishLang()) "Save or share" else "Salva o condividi"
                 runOnUiThread {
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = mimeType.substringBefore(";").ifBlank { "*/*" }
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    try {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = mimeType.substringBefore(";").ifBlank { "*/*" }
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(intent, "$chooserPrefix $baseName"))
+                    } catch (_: Exception) {
                     }
-                    startActivity(Intent.createChooser(intent, "Salva o condividi $safeName"))
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun printHtml(html: String, jobName: String): Boolean {
+            val safeTitle = jobName.replace(Regex("[\\r\\n]+"), " ").trim().ifBlank { "Un Passo Alla Volta" }
+            return try {
+                runOnUiThread {
+                    try {
+                        val printWebView = WebView(this@MainActivity)
+                        activePrintWebView = printWebView
+                        printWebView.settings.apply {
+                            javaScriptEnabled = false
+                            allowFileAccess = false
+                            allowContentAccess = false
+                        }
+                        printWebView.webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView, url: String) {
+                                try {
+                                    val pm = getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                                    if (pm != null) {
+                                        val adapter = view.createPrintDocumentAdapter(safeTitle)
+                                        pm.print(safeTitle, adapter, PrintAttributes.Builder().build())
+                                    }
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                        printWebView.loadDataWithBaseURL(
+                            "https://appassets.androidplatform.net/assets/",
+                            html,
+                            "text/html",
+                            "UTF-8",
+                            null
+                        )
+                    } catch (_: Exception) {
+                    }
                 }
                 true
             } catch (_: Exception) {
@@ -932,7 +1124,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncConfigAndReschedule done")
                 } catch (t: Throwable) {
                     MedDebugLog.e(this@MainActivity, "BRIDGE_UI_ERROR syncMedicineSchedule", t)
-                    throw t
                 }
             }
         }
@@ -955,7 +1146,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncTherapiesAndRescheduleV2 done")
                 } catch (t: Throwable) {
                     MedDebugLog.e(this@MainActivity, "BRIDGE_UI_ERROR syncMedicineTherapiesV2", t)
-                    throw t
                 }
             }
         }
@@ -1056,7 +1246,11 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     includeAlarmChannel = false
                 )
                 if (action == NotificationPermissionAction.ALREADY_GRANTED) {
-                    ensureExactAlarmPermissionHint()
+                    if (!NotificationHelper.isMedicineChannelEnabled(this@MainActivity)) {
+                        openAppNotificationSettings(NotificationHelper.getActiveMedicineChannelId(this@MainActivity))
+                    } else {
+                        ensureExactAlarmPermissionHint()
+                    }
                 }
                 pushMedicinePermissionStatusToJs()
             }
@@ -1089,6 +1283,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             runOnUiThread {
                 try {
                     val parsed = Color.parseColor(bgHex)
+                    rootContainer.setBackgroundColor(parsed)
+                    webView.setBackgroundColor(parsed)
                     AppAppearanceHelper.applySystemBars(this@MainActivity, parsed, isDark)
                 } catch (_: Exception) {
                 }
@@ -1098,6 +1294,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun syncMorningAlarmMeta(lang: String, phrasesJson: String) {
             AlarmScheduler.saveMorningPhrasesMeta(this@MainActivity, lang, phrasesJson)
+            NotificationHelper.ensureChannels(this@MainActivity)
         }
 
         @JavascriptInterface

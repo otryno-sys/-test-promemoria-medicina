@@ -64,31 +64,34 @@ class AlarmReceiver : BroadcastReceiver() {
             }
 
             ACTION_MOOD_MORNING -> {
+                val en = AlarmScheduler.getSavedLanguage(context) == "en"
                 NotificationHelper.showMoodNotification(
                     context,
                     2001,
-                    "Un piccolo pensiero per te",
-                    "Come ti senti questa mattina? Tocca se ti va di annotarlo."
+                    if (en) "A gentle thought for you" else "Un piccolo pensiero per te",
+                    if (en) "How are you feeling this morning? Tap if you feel like noting it down." else "Come ti senti questa mattina? Tocca se ti va di annotarlo."
                 )
                 AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
             }
 
             ACTION_MOOD_AFTERNOON -> {
+                val en = AlarmScheduler.getSavedLanguage(context) == "en"
                 NotificationHelper.showMoodNotification(
                     context,
                     2002,
-                    "Pausa pomeriggio",
-                    "Come sta andando il pomeriggio? Un piccolo check senza fretta."
+                    if (en) "Afternoon pause" else "Pausa pomeriggio",
+                    if (en) "How is your afternoon going? A gentle check-in with no rush." else "Come sta andando il pomeriggio? Un piccolo check senza fretta."
                 )
                 AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
             }
 
             ACTION_MOOD_EVENING -> {
+                val en = AlarmScheduler.getSavedLanguage(context) == "en"
                 NotificationHelper.showMoodNotification(
                     context,
                     2003,
-                    "Prima di dormire",
-                    "Come ti senti stasera? Annota un pensiero prima di riposare."
+                    if (en) "Before sleep" else "Prima di dormire",
+                    if (en) "How are you feeling tonight? Jot down a thought before resting." else "Come ti senti stasera? Annota un pensiero prima di riposare."
                 )
                 AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
             }
@@ -110,7 +113,6 @@ class AlarmReceiver : BroadcastReceiver() {
                     MedicineReminderManager.handleAlarmTrigger(context, intent)
                 } catch (t: Throwable) {
                     MedDebugLog.e(context, "RECEIVER_MEDICINE_ERROR medId=$medId dateKey=$dk doseIndex=$idx", t)
-                    throw t
                 }
             }
 

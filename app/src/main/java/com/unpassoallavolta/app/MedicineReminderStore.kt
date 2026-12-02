@@ -497,19 +497,18 @@ object MedicineReminderStore {
             migratedAnything = true
         }
 
-        // Always merge any legacy v1 responses into v2 idempotently (preserving syncedToJs == false!)
-        val legacyResponses = loadResponsesInternal(context, zoneId)
-        if (legacyResponses.isNotEmpty()) {
-            val currentV2 = loadResponsesV2Locked(context, zoneId)
-            val merged = MedicineReminderEngine.migrateLegacyResponsesToV2(legacyResponses, currentV2)
-            if (merged != currentV2) {
-                saveResponsesV2Locked(context, merged)
-                migratedAnything = true
-            }
-        }
-
-        // Migrate delivered occurrence keys and active notification IDs once if not yet marked done
+        // Migrate legacy responses, delivered occurrence keys, and active notification IDs ONCE
         if (!sp.getBoolean(KEY_MIGRATION_V2_DONE, false)) {
+            val legacyResponses = loadResponsesInternal(context, zoneId)
+            if (legacyResponses.isNotEmpty()) {
+                val currentV2 = loadResponsesV2Locked(context, zoneId)
+                val merged = MedicineReminderEngine.migrateLegacyResponsesToV2(legacyResponses, currentV2)
+                if (merged != currentV2) {
+                    saveResponsesV2Locked(context, merged)
+                    migratedAnything = true
+                }
+            }
+
             val nowMs = System.currentTimeMillis()
             val legacyDelivered = loadDeliveredInternal(context, nowMs)
             if (legacyDelivered.isNotEmpty()) {
@@ -542,7 +541,7 @@ object MedicineReminderStore {
 
             val legacyActive = loadActiveNotifsInternal(context)
             if (legacyActive.isNotEmpty()) {
-                val curActiveV2 = loadActiveNotifsV2Locked(context).toMutableMap()
+                val curActiveV2 = loadActiveNotifInfoV2Locked(context).toMutableMap()
                 var actChanged = false
                 legacyActive.forEach { (oldKey, notifId) ->
                     val parts = oldKey.split("#")
@@ -555,14 +554,14 @@ object MedicineReminderStore {
                                 doseIdx
                             )
                             if (!curActiveV2.containsKey(newKey)) {
-                                curActiveV2[newKey] = notifId
+                                curActiveV2[newKey] = ActiveNotificationInfoV2(notifId = notifId)
                                 actChanged = true
                             }
                         }
                     }
                 }
                 if (actChanged) {
-                    saveActiveNotifsV2Locked(context, curActiveV2)
+                    saveActiveNotifInfoV2Locked(context, curActiveV2)
                     migratedAnything = true
                 }
             }
@@ -573,6 +572,12 @@ object MedicineReminderStore {
             }
         }
     }
+
+    data class ActiveNotificationInfoV2(
+        val notifId: Int,
+        val scheduledAtMillis: Long = 0L,
+        val medSlot: Int = -1
+    )
 
     fun hasV2TherapiesSaved(context: Context): Boolean {
         synchronized(lock) {
@@ -644,6 +649,14 @@ object MedicineReminderStore {
             if (status == MedicineDoseStatus.NONE) {
                 all.remove(key)
                 saveResponsesV2Locked(context, all)
+                // Also remove matching legacy v1 shadow key so cleared migrated doses never resurface
+                if (medId == MedicineReminderEngine.LEGACY_MED_ID) {
+                    val legacyAll = loadResponsesInternal(context, zoneId).toMutableMap()
+                    val legacyKey = MedicineReminderEngine.buildDoseKey(dateKey, doseIndex)
+                    if (legacyAll.remove(legacyKey) != null) {
+                        saveResponsesInternal(context, legacyAll)
+                    }
+                }
                 return null
             }
             val incoming = DoseResponseRecordV2(
@@ -717,6 +730,18 @@ object MedicineReminderStore {
             val current = loadResponsesV2Locked(context, zoneId)
             val merged = mergeManualStatesPureV2(current, dateKey, statesByMedId, nowMillis)
             saveResponsesV2Locked(context, merged)
+            val legacyDoses = statesByMedId[MedicineReminderEngine.LEGACY_MED_ID]
+            if (legacyDoses != null && legacyDoses.values.any { it == MedicineDoseStatus.NONE }) {
+                val legacyAll = loadResponsesInternal(context, zoneId).toMutableMap()
+                var legacyChanged = false
+                legacyDoses.forEach { (idx, st) ->
+                    if (st == MedicineDoseStatus.NONE) {
+                        val lKey = MedicineReminderEngine.buildDoseKey(dateKey, idx)
+                        if (legacyAll.remove(lKey) != null) legacyChanged = true
+                    }
+                }
+                if (legacyChanged) saveResponsesInternal(context, legacyAll)
+            }
         }
     }
 
@@ -820,34 +845,67 @@ object MedicineReminderStore {
         }
     }
 
-    fun trackActiveNotificationV2(context: Context, doseKey: String, notifId: Int) {
+    fun trackActiveNotificationV2(
+        context: Context,
+        doseKey: String,
+        notifId: Int,
+        scheduledAtMillis: Long = 0L,
+        medSlot: Int = -1
+    ) {
         synchronized(lock) {
-            val map = loadActiveNotifsV2Locked(context).toMutableMap()
-            map[doseKey] = notifId
-            saveActiveNotifsV2Locked(context, map)
+            val map = loadActiveNotifInfoV2Locked(context).toMutableMap()
+            map[doseKey] = ActiveNotificationInfoV2(
+                notifId = notifId,
+                scheduledAtMillis = scheduledAtMillis,
+                medSlot = medSlot
+            )
+            saveActiveNotifInfoV2Locked(context, map)
         }
     }
 
     fun consumeActiveNotificationIdV2(context: Context, doseKey: String): Int? {
         synchronized(lock) {
-            val map = loadActiveNotifsV2Locked(context).toMutableMap()
+            val map = loadActiveNotifInfoV2Locked(context).toMutableMap()
             val removed = map.remove(doseKey)
             if (removed != null) {
-                saveActiveNotifsV2Locked(context, map)
+                saveActiveNotifInfoV2Locked(context, map)
             }
-            return removed
+            return removed?.notifId
         }
     }
 
     fun getAllActiveNotificationIdsV2(context: Context): Map<String, Int> {
         synchronized(lock) {
-            return loadActiveNotifsV2Locked(context)
+            return loadActiveNotifInfoV2Locked(context).mapValues { it.value.notifId }
+        }
+    }
+
+    fun getAllActiveNotificationInfoV2(context: Context): Map<String, ActiveNotificationInfoV2> {
+        synchronized(lock) {
+            return loadActiveNotifInfoV2Locked(context)
         }
     }
 
     fun clearAllActiveNotificationsV2(context: Context) {
         synchronized(lock) {
-            saveActiveNotifsV2Locked(context, emptyMap())
+            saveActiveNotifInfoV2Locked(context, emptyMap())
+        }
+    }
+
+    /**
+     * Pure JVM-testable retention filter: keeps recent responses AND strictly preserves
+     * any unsynced confirmation (`!rec.syncedToJs`) regardless of age so offline confirmations
+     * are never silently dropped before reaching JS.
+     */
+    fun retainResponsesV2Pure(
+        parsed: Map<String, DoseResponseRecordV2>,
+        today: LocalDate
+    ): Map<String, DoseResponseRecordV2> {
+        val cutoff = today.minusDays(RESPONSE_RETENTION_DAYS)
+        return parsed.filterValues { rec ->
+            if (!rec.syncedToJs) return@filterValues true
+            val d = MedicineReminderEngine.parseDateOrNull(rec.dateKey)
+            d == null || !d.isBefore(cutoff)
         }
     }
 
@@ -857,11 +915,7 @@ object MedicineReminderStore {
     ): Map<String, DoseResponseRecordV2> {
         val raw = prefs(context).getString(KEY_RESPONSES_V2_JSON, null) ?: return emptyMap()
         val parsed = responsesFromJsonStringV2(raw)
-        val cutoff = LocalDate.now(zoneId).minusDays(RESPONSE_RETENTION_DAYS)
-        return parsed.filterValues { rec ->
-            val d = MedicineReminderEngine.parseDateOrNull(rec.dateKey)
-            d == null || !d.isBefore(cutoff)
-        }
+        return retainResponsesV2Pure(parsed, LocalDate.now(zoneId))
     }
 
     private fun saveResponsesV2Locked(
@@ -898,25 +952,46 @@ object MedicineReminderStore {
         prefs(context).edit().putString(KEY_DELIVERED_V2_JSON, obj.toString()).commit()
     }
 
-    private fun loadActiveNotifsV2Locked(context: Context): Map<String, Int> {
+    private fun loadActiveNotifInfoV2Locked(context: Context): Map<String, ActiveNotificationInfoV2> {
         val raw = prefs(context).getString(KEY_ACTIVE_NOTIFS_V2_JSON, null) ?: return emptyMap()
-        val result = mutableMapOf<String, Int>()
+        val result = mutableMapOf<String, ActiveNotificationInfoV2>()
         try {
             val obj = JSONObject(raw)
             val keys = obj.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
-                val id = obj.optInt(k, -1)
-                if (id >= 0) result[k] = id
+                val childObj = obj.optJSONObject(k)
+                if (childObj != null) {
+                    val id = childObj.optInt("notifId", -1)
+                    if (id >= 0) {
+                        result[k] = ActiveNotificationInfoV2(
+                            notifId = id,
+                            scheduledAtMillis = childObj.optLong("scheduledAtMillis", 0L),
+                            medSlot = childObj.optInt("medSlot", -1)
+                        )
+                    }
+                } else {
+                    val id = obj.optInt(k, -1)
+                    if (id >= 0) {
+                        result[k] = ActiveNotificationInfoV2(notifId = id)
+                    }
+                }
             }
         } catch (_: Exception) {
         }
         return result
     }
 
-    private fun saveActiveNotifsV2Locked(context: Context, map: Map<String, Int>) {
+    private fun saveActiveNotifInfoV2Locked(context: Context, map: Map<String, ActiveNotificationInfoV2>) {
         val obj = JSONObject()
-        map.forEach { (k, v) -> obj.put(k, v) }
+        map.forEach { (k, info) ->
+            val child = JSONObject().apply {
+                put("notifId", info.notifId)
+                put("scheduledAtMillis", info.scheduledAtMillis)
+                put("medSlot", info.medSlot)
+            }
+            obj.put(k, child)
+        }
         prefs(context).edit().putString(KEY_ACTIVE_NOTIFS_V2_JSON, obj.toString()).commit()
     }
 
@@ -958,19 +1033,19 @@ object MedicineReminderStore {
         }
     }
 
-    fun therapiesFromJsonStringV2(
+    fun parseTherapiesFromJsonStringV2OrNull(
         jsonStr: String,
         fallbackAnchorDate: String,
         context: Context? = null
-    ): MedicineTherapiesConfig {
+    ): MedicineTherapiesConfig? {
         return try {
             val obj = JSONObject(jsonStr)
             val audioObj = obj.optJSONObject("audio")
             val audio = MedicineAudioConfig(
-                soundEnabled = audioObj?.optBoolean("soundEnabled", obj.optBoolean("soundEnabled", true)) ?: true,
-                vibrationEnabled = audioObj?.optBoolean("vibrationEnabled", obj.optBoolean("vibrationEnabled", true)) ?: true,
-                ringtoneUri = audioObj?.optString("ringtoneUri", obj.optString("ringtoneUri", "")) ?: "",
-                ringtoneTitle = audioObj?.optString("ringtoneTitle", obj.optString("ringtoneTitle", "")) ?: ""
+                soundEnabled = if (audioObj != null) audioObj.optBoolean("soundEnabled", true) else obj.optBoolean("soundEnabled", true),
+                vibrationEnabled = if (audioObj != null) audioObj.optBoolean("vibrationEnabled", true) else obj.optBoolean("vibrationEnabled", true),
+                ringtoneUri = if (audioObj != null) audioObj.optString("ringtoneUri", "") else obj.optString("ringtoneUri", ""),
+                ringtoneTitle = if (audioObj != null) audioObj.optString("ringtoneTitle", "") else obj.optString("ringtoneTitle", "")
             )
             val meds = mutableListOf<MedicineTherapyItem>()
             val medsArr = obj.optJSONArray("medicines")
@@ -1016,8 +1091,17 @@ object MedicineReminderStore {
             ).sanitized(fallbackAnchorDate)
         } catch (ex: Exception) {
             MedDebugLog.e(context, "STORE_THERAPIES_V2_PARSE_ERROR", ex)
-            MedicineTherapiesConfig(version = 2, enabled = false, medicines = emptyList()).sanitized(fallbackAnchorDate)
+            null
         }
+    }
+
+    fun therapiesFromJsonStringV2(
+        jsonStr: String,
+        fallbackAnchorDate: String,
+        context: Context? = null
+    ): MedicineTherapiesConfig {
+        return parseTherapiesFromJsonStringV2OrNull(jsonStr, fallbackAnchorDate, context)
+            ?: MedicineTherapiesConfig(version = 2, enabled = false, medicines = emptyList()).sanitized(fallbackAnchorDate)
     }
 
     fun recordToJsonV2(rec: DoseResponseRecordV2): JSONObject {

@@ -523,4 +523,47 @@ class AppAppearanceAndAlarmTest {
         assertEquals(1002, NotificationHelper.REQ_MORNING_STOP_ACTION)
         assertEquals(1003, NotificationHelper.REQ_MORNING_DELETE)
     }
+
+    @Test
+    fun computeNextTriggerMillis_handlesLateNightMidnightRolloverWithout48hSkip() {
+        val tz = java.util.TimeZone.getTimeZone("UTC")
+        fun calMillis(year: Int, monthZero: Int, day: Int, h: Int, m: Int, s: Int = 0): Long {
+            return java.util.Calendar.getInstance(tz).apply {
+                set(year, monthZero, day, h, m, s)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+
+        // 1) Late-night 23:55 alarm fires delayed past midnight at 00:02 on Dec 2 with forceNextDay=true
+        //    -> MUST schedule Dec 2 23:55 (NOT Dec 3 23:55!)
+        val nowAfterMidnight = calMillis(2026, java.util.Calendar.DECEMBER, 2, 0, 2, 0)
+        val expectedSameEvening = calMillis(2026, java.util.Calendar.DECEMBER, 2, 23, 55, 0)
+        assertEquals(
+            expectedSameEvening,
+            AlarmScheduler.computeNextTriggerMillis(23, 55, forceNextDay = true, nowMillis = nowAfterMidnight, timeZone = tz)
+        )
+
+        // 2) Morning 08:00 alarm fires 5 seconds early at 07:59:55 on Dec 2 with forceNextDay=true
+        //    -> MUST schedule Dec 3 08:00 (not 5s later!)
+        val nowEarlyMorning = calMillis(2026, java.util.Calendar.DECEMBER, 2, 7, 59, 55)
+        val expectedTomorrowMorning = calMillis(2026, java.util.Calendar.DECEMBER, 3, 8, 0, 0)
+        assertEquals(
+            expectedTomorrowMorning,
+            AlarmScheduler.computeNextTriggerMillis(8, 0, forceNextDay = true, nowMillis = nowEarlyMorning, timeZone = tz)
+        )
+
+        // 3) Normal fresh scheduling at 07:59:55 with forceNextDay=false -> today 08:00
+        val expectedTodayMorning = calMillis(2026, java.util.Calendar.DECEMBER, 2, 8, 0, 0)
+        assertEquals(
+            expectedTodayMorning,
+            AlarmScheduler.computeNextTriggerMillis(8, 0, forceNextDay = false, nowMillis = nowEarlyMorning, timeZone = tz)
+        )
+
+        // 4) Normal firing at 08:00:05 with forceNextDay=true -> tomorrow 08:00
+        val nowOnTime = calMillis(2026, java.util.Calendar.DECEMBER, 2, 8, 0, 5)
+        assertEquals(
+            expectedTomorrowMorning,
+            AlarmScheduler.computeNextTriggerMillis(8, 0, forceNextDay = true, nowMillis = nowOnTime, timeZone = tz)
+        )
+    }
 }

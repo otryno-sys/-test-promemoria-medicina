@@ -475,9 +475,34 @@ object NotificationHelper {
         )
     }
 
+    fun getActiveMedicineChannelId(context: Context): String {
+        val v2Audio = MedicineReminderStore.loadTherapiesV2(context).toLegacyAudioShadow()
+        return ensureMedicineChannel(context, v2Audio)
+    }
+
+    fun isMedicineChannelEnabled(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        return try {
+            val channelId = getActiveMedicineChannelId(context)
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val ch = nm.getNotificationChannel(channelId) ?: return false
+            if (ch.importance == NotificationManager.IMPORTANCE_NONE) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val groupId = ch.group
+                if (!groupId.isNullOrBlank() && nm.getNotificationChannelGroup(groupId)?.isBlocked == true) {
+                    return false
+                }
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val en = AlarmScheduler.getSavedLanguage(context) == "en"
 
             // Remove legacy v1 alarm channel that played duplicate sound alongside AlarmSoundPlayer
             try {
@@ -489,10 +514,14 @@ object NotificationHelper {
 
             val alarmChannel = NotificationChannel(
                 CHANNEL_ALARM,
-                "Sveglia Buongiorno",
+                if (en) "Morning Alarm" else "Sveglia Buongiorno",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Sveglia mattutina gentile di Un Passo Alla Volta"
+                description = if (en) {
+                    "Gentle morning alarm for Un Passo Alla Volta"
+                } else {
+                    "Sveglia mattutina gentile di Un Passo Alla Volta"
+                }
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 enableVibration(true)
                 // Audio is played once via AlarmSoundPlayer (USAGE_ALARM) to prevent double ringing
@@ -501,10 +530,14 @@ object NotificationHelper {
 
             val moodChannel = NotificationChannel(
                 CHANNEL_MOOD,
-                "Promemoria Umore",
+                if (en) "Mood Reminders" else "Promemoria Umore",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Promemoria gentili per annotare come ti senti"
+                description = if (en) {
+                    "Gentle reminders to note how you feel"
+                } else {
+                    "Promemoria gentili per annotare come ti senti"
+                }
             }
 
             nm.createNotificationChannel(alarmChannel)
@@ -558,6 +591,13 @@ object NotificationHelper {
         val channelId = computeMedicineChannelId(config)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val en = AlarmScheduler.getSavedLanguage(context) == "en"
+            val chName = if (en) "Medicine Reminders" else "Promemoria Medicinali"
+            val chDesc = if (en) {
+                "Medication reminders with Taken / Not taken confirmation"
+            } else {
+                "Promemoria per l'assunzione dei medicinali con conferma Assunta / Non assunta"
+            }
             val existing = nm.getNotificationChannel(channelId)
             if (existing == null) {
                 // Remove obsolete medicine channels when sound/vibration/ringtone settings change
@@ -578,10 +618,10 @@ object NotificationHelper {
                 val soundUri = resolveMedicineSoundUri(config)
                 val channel = NotificationChannel(
                     channelId,
-                    "Promemoria Medicinali",
+                    chName,
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Promemoria per l'assunzione dei medicinali con conferma Assunta / Non assunta"
+                    description = chDesc
                     lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                     enableVibration(config.vibrationEnabled)
                     if (config.vibrationEnabled) {
@@ -602,6 +642,15 @@ object NotificationHelper {
                     }
                 }
                 nm.createNotificationChannel(channel)
+            } else if (existing.name?.toString() != chName || existing.description != chDesc) {
+                // Keep localized channel name/description in sync without changing channel settings
+                try {
+                    val updated = NotificationChannel(channelId, chName, existing.importance).apply {
+                        description = chDesc
+                    }
+                    nm.createNotificationChannel(updated)
+                } catch (_: Exception) {
+                }
             }
             MedicineReminderStore.setLastChannelId(context, channelId)
         }
@@ -614,125 +663,135 @@ object NotificationHelper {
         dose: ScheduledDose,
         notifId: Int,
         remainingMillis: Long
-    ) {
+    ): Boolean {
         if (remainingMillis <= 0L) {
             MedDebugLog.w(
                 context,
                 "NOTIF_SKIP_NON_POSITIVE_REMAINING notifId=$notifId doseKey=${dose.doseKey} remainingMs=$remainingMillis"
             )
-            return
+            return false
         }
-        val channelId = ensureMedicineChannel(context, config)
-        val slotOffset = (notifId - 3000).coerceAtLeast(0)
+        return try {
+            val en = AlarmScheduler.getSavedLanguage(context) == "en"
+            val channelId = ensureMedicineChannel(context, config)
+            val slotOffset = (notifId - 3000).coerceAtLeast(0)
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, true)
-        }
-        val openPending = PendingIntent.getActivity(
-            context,
-            4000 + slotOffset,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, true)
+            }
+            val openPending = PendingIntent.getActivity(
+                context,
+                4000 + slotOffset,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
-        val yesIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
-            putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
-            putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
-            putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
-            putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
-            putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.YES.wireValue)
-        }
-        val yesPending = PendingIntent.getBroadcast(
-            context,
-            4100 + slotOffset,
-            yesIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+            val yesIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
+                putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
+                putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
+                putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
+                putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
+                putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.YES.wireValue)
+            }
+            val yesPending = PendingIntent.getBroadcast(
+                context,
+                4100 + slotOffset,
+                yesIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
-        val noIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
-            putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
-            putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
-            putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
-            putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
-            putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.NO.wireValue)
-        }
-        val noPending = PendingIntent.getBroadcast(
-            context,
-            4200 + slotOffset,
-            noIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+            val noIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
+                putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
+                putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
+                putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
+                putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
+                putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.NO.wireValue)
+            }
+            val noPending = PendingIntent.getBroadcast(
+                context,
+                4200 + slotOffset,
+                noIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
-        val title = if (dose.totalDosesForDay > 1) {
-            "Promemoria medicina · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
-        } else {
-            "Promemoria medicina (${dose.timeHHMM})"
-        }
-        val body = "Hai assunto questa dose? Scegli SÌ o NO (valida per 30 minuti)."
+            val title = if (dose.totalDosesForDay > 1) {
+                if (en) "Medicine reminder · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
+                else "Promemoria medicina · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
+            } else {
+                if (en) "Medicine reminder (${dose.timeHHMM})"
+                else "Promemoria medicina (${dose.timeHHMM})"
+            }
+            val body = if (en) {
+                "Did you take this dose? Choose YES or NO (valid for 30 minutes)."
+            } else {
+                "Hai assunto questa dose? Scegli SÌ o NO (valida per 30 minuti)."
+            }
 
-        val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notif_leaf)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
-            .setTimeoutAfter(remainingMillis)
-            .setContentIntent(openPending)
-            .addAction(0, "SÌ", yesPending)
-            .addAction(0, "NO", noPending)
+            val builder = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notif_leaf)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setTimeoutAfter(remainingMillis)
+                .setContentIntent(openPending)
+                .addAction(0, if (en) "YES" else "SÌ", yesPending)
+                .addAction(0, "NO", noPending)
 
-        val soundUri = resolveMedicineSoundUri(config)
-        if (soundUri != null) {
-            builder.setSound(soundUri)
-        } else {
-            builder.setSound(null)
-        }
-        if (config.vibrationEnabled) {
-            builder.setVibrate(MEDICINE_VIBRATION_PATTERN)
-        } else {
-            builder.setVibrate(longArrayOf(0L))
-        }
-        if (!config.soundEnabled && !config.vibrationEnabled) {
-            builder.setSilent(true)
-        }
+            val soundUri = resolveMedicineSoundUri(config)
+            if (soundUri != null) {
+                builder.setSound(soundUri)
+            } else {
+                builder.setSound(null)
+            }
+            if (config.vibrationEnabled) {
+                builder.setVibrate(MEDICINE_VIBRATION_PATTERN)
+            } else {
+                builder.setVibrate(longArrayOf(0L))
+            }
+            if (!config.soundEnabled && !config.vibrationEnabled) {
+                builder.setSilent(true)
+            }
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val appNotifsEnabled = nm.areNotificationsEnabled()
-        val channelImportance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            nm.getNotificationChannel(channelId)?.importance ?: -1
-        } else {
-            -1
-        }
-        MedDebugLog.d(
-            context,
-            "NOTIF_POST_ATTEMPT notifId=$notifId doseKey=${dose.doseKey} channelId=$channelId remainingMs=$remainingMillis appNotifsEnabled=$appNotifsEnabled channelImportance=$channelImportance"
-        )
-        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val appNotifsEnabled = nm.areNotificationsEnabled()
+            val channelImportance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.getNotificationChannel(channelId)?.importance ?: -1
+            } else {
+                -1
+            }
+            MedDebugLog.d(
+                context,
+                "NOTIF_POST_ATTEMPT notifId=$notifId doseKey=${dose.doseKey} channelId=$channelId remainingMs=$remainingMillis appNotifsEnabled=$appNotifsEnabled channelImportance=$channelImportance"
+            )
             nm.notify(notifId, builder.build())
             MedDebugLog.d(context, "NOTIF_POST_OK notifId=$notifId channelId=$channelId")
+            true
         } catch (t: Throwable) {
-            MedDebugLog.e(context, "NOTIF_POST_ERROR notifId=$notifId channelId=$channelId", t)
-            throw t
+            MedDebugLog.e(context, "NOTIF_POST_ERROR notifId=$notifId", t)
+            false
         }
     }
 
     fun cancelNotification(context: Context, notifId: Int) {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(notifId)
+        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(notifId)
+        } catch (_: Throwable) {
+        }
     }
 
     /**
      * Shows a v2 per-medicine notification with strict lock-screen privacy:
      * - Private view (unlocked): shows medicine name, dose index (if multidose), time, and
-     *   independent "Assunta" / "Non assunta" actions.
-     * - Public view (lock screen): generic "Promemoria medicina" / "Sblocca per confermare la dose"
-     *   with ZERO medicine name or dose details.
+     *   independent "Assunta"/"Taken" & "Non assunta"/"Not taken" actions.
+     * - Public view (lock screen): generic localized reminder text with ZERO medicine name or dose details.
      */
     fun showMedicineReminderNotificationV2(
         context: Context,
@@ -740,140 +799,146 @@ object NotificationHelper {
         dose: ScheduledDoseV2,
         notifId: Int,
         remainingMillis: Long
-    ) {
+    ): Boolean {
         if (remainingMillis <= 0L) {
             MedDebugLog.w(
                 context,
                 "NOTIF_V2_SKIP_NON_POSITIVE_REMAINING notifId=$notifId medId=${dose.medId} slot=${dose.medSlot} doseIdx=${dose.doseIndex} remainingMs=$remainingMillis"
             )
-            return
+            return false
         }
-        val audioShadow = MedicineScheduleConfig(
-            soundEnabled = audio.soundEnabled,
-            vibrationEnabled = audio.vibrationEnabled,
-            ringtoneUri = audio.ringtoneUri,
-            ringtoneTitle = audio.ringtoneTitle
-        )
-        val channelId = ensureMedicineChannel(context, audioShadow)
+        return try {
+            val en = AlarmScheduler.getSavedLanguage(context) == "en"
+            val audioShadow = MedicineScheduleConfig(
+                soundEnabled = audio.soundEnabled,
+                vibrationEnabled = audio.vibrationEnabled,
+                ringtoneUri = audio.ringtoneUri,
+                ringtoneTitle = audio.ringtoneTitle
+            )
+            val channelId = ensureMedicineChannel(context, audioShadow)
 
-        val openReq = MedicineReminderEngine.computeOpenRequestCodeV2(dose.dateKey, dose.medSlot, dose.doseIndex)
-        val yesReq = MedicineReminderEngine.computeYesRequestCodeV2(dose.dateKey, dose.medSlot, dose.doseIndex)
-        val noReq = MedicineReminderEngine.computeNoRequestCodeV2(dose.dateKey, dose.medSlot, dose.doseIndex)
+            val openReq = MedicineReminderEngine.computeOpenRequestCodeV2(dose.dateKey, dose.medSlot, dose.doseIndex)
+            val yesReq = MedicineReminderEngine.computeYesRequestCodeV2(dose.dateKey, dose.medSlot, dose.doseIndex)
+            val noReq = MedicineReminderEngine.computeNoRequestCodeV2(dose.dateKey, dose.medSlot, dose.doseIndex)
 
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, true)
-        }
-        val openPending = PendingIntent.getActivity(
-            context,
-            openReq,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, true)
+            }
+            val openPending = PendingIntent.getActivity(
+                context,
+                openReq,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
-        val yesIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
-            putExtra(MedicineReminderManager.EXTRA_MED_ID, dose.medId)
-            putExtra(MedicineReminderManager.EXTRA_MED_SLOT, dose.medSlot)
-            putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
-            putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
-            putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
-            putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
-            putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.YES.wireValue)
-        }
-        val yesPending = PendingIntent.getBroadcast(
-            context,
-            yesReq,
-            yesIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+            val yesIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
+                putExtra(MedicineReminderManager.EXTRA_MED_ID, dose.medId)
+                putExtra(MedicineReminderManager.EXTRA_MED_SLOT, dose.medSlot)
+                putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
+                putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
+                putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
+                putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
+                putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.YES.wireValue)
+            }
+            val yesPending = PendingIntent.getBroadcast(
+                context,
+                yesReq,
+                yesIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
-        val noIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
-            putExtra(MedicineReminderManager.EXTRA_MED_ID, dose.medId)
-            putExtra(MedicineReminderManager.EXTRA_MED_SLOT, dose.medSlot)
-            putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
-            putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
-            putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
-            putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
-            putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.NO.wireValue)
-        }
-        val noPending = PendingIntent.getBroadcast(
-            context,
-            noReq,
-            noIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+            val noIntent = Intent(context, AlarmReceiver::class.java).apply {
+                action = AlarmReceiver.ACTION_MEDICINE_CONFIRM
+                putExtra(MedicineReminderManager.EXTRA_MED_ID, dose.medId)
+                putExtra(MedicineReminderManager.EXTRA_MED_SLOT, dose.medSlot)
+                putExtra(MedicineReminderManager.EXTRA_DATE_KEY, dose.dateKey)
+                putExtra(MedicineReminderManager.EXTRA_DOSE_INDEX, dose.doseIndex)
+                putExtra(MedicineReminderManager.EXTRA_SCHEDULED_MILLIS, dose.scheduledAtMillis)
+                putExtra(MedicineReminderManager.EXTRA_NOTIF_ID, notifId)
+                putExtra(MedicineReminderManager.EXTRA_RESPONSE, MedicineDoseStatus.NO.wireValue)
+            }
+            val noPending = PendingIntent.getBroadcast(
+                context,
+                noReq,
+                noIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
 
-        // Generic lock-screen public version (NEVER exposes medicine name)
-        val publicNotification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notif_leaf)
-            .setContentTitle("Promemoria medicina")
-            .setContentText("Sblocca per confermare la dose")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
-            .setTimeoutAfter(remainingMillis)
-            .setContentIntent(openPending)
-            .build()
+            // Generic lock-screen public version (NEVER exposes medicine name)
+            val publicNotification = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notif_leaf)
+                .setContentTitle(if (en) "Medicine reminder" else "Promemoria medicina")
+                .setContentText(if (en) "Unlock to confirm your dose" else "Sblocca per confermare la dose")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setTimeoutAfter(remainingMillis)
+                .setContentIntent(openPending)
+                .build()
 
-        val title = if (dose.totalDosesForMed > 1) {
-            "${dose.medName} · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
-        } else {
-            "${dose.medName} (${dose.timeHHMM})"
-        }
-        val body = "Hai assunto questa dose? Conferma Assunta o Non assunta (valida 30 min)."
+            val title = if (dose.totalDosesForMed > 1) {
+                "${dose.medName} · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
+            } else {
+                "${dose.medName} (${dose.timeHHMM})"
+            }
+            val body = if (en) {
+                "Did you take this dose? Confirm Taken or Not taken (valid 30 min)."
+            } else {
+                "Hai assunto questa dose? Conferma Assunta o Non assunta (valida 30 min)."
+            }
 
-        val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notif_leaf)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(publicNotification)
-            .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
-            .setTimeoutAfter(remainingMillis)
-            .setContentIntent(openPending)
-            .addAction(0, "Assunta", yesPending)
-            .addAction(0, "Non assunta", noPending)
+            val builder = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notif_leaf)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicNotification)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setTimeoutAfter(remainingMillis)
+                .setContentIntent(openPending)
+                .addAction(0, if (en) "Taken" else "Assunta", yesPending)
+                .addAction(0, if (en) "Not taken" else "Non assunta", noPending)
 
-        val soundUri = resolveMedicineSoundUri(audioShadow)
-        if (soundUri != null) {
-            builder.setSound(soundUri)
-        } else {
-            builder.setSound(null)
-        }
-        if (audioShadow.vibrationEnabled) {
-            builder.setVibrate(MEDICINE_VIBRATION_PATTERN)
-        } else {
-            builder.setVibrate(longArrayOf(0L))
-        }
-        if (!audioShadow.soundEnabled && !audioShadow.vibrationEnabled) {
-            builder.setSilent(true)
-        }
+            val soundUri = resolveMedicineSoundUri(audioShadow)
+            if (soundUri != null) {
+                builder.setSound(soundUri)
+            } else {
+                builder.setSound(null)
+            }
+            if (audioShadow.vibrationEnabled) {
+                builder.setVibrate(MEDICINE_VIBRATION_PATTERN)
+            } else {
+                builder.setVibrate(longArrayOf(0L))
+            }
+            if (!audioShadow.soundEnabled && !audioShadow.vibrationEnabled) {
+                builder.setSilent(true)
+            }
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val appNotifsEnabled = nm.areNotificationsEnabled()
-        val channelImportance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            nm.getNotificationChannel(channelId)?.importance ?: -1
-        } else {
-            -1
-        }
-        MedDebugLog.d(
-            context,
-            "NOTIF_V2_POST_ATTEMPT notifId=$notifId medId=${dose.medId} slot=${dose.medSlot} doseIdx=${dose.doseIndex} dateKey=${dose.dateKey} channelId=$channelId remainingMs=$remainingMillis appNotifsEnabled=$appNotifsEnabled channelImportance=$channelImportance"
-        )
-        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val appNotifsEnabled = nm.areNotificationsEnabled()
+            val channelImportance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.getNotificationChannel(channelId)?.importance ?: -1
+            } else {
+                -1
+            }
+            MedDebugLog.d(
+                context,
+                "NOTIF_V2_POST_ATTEMPT notifId=$notifId medId=${dose.medId} slot=${dose.medSlot} doseIdx=${dose.doseIndex} dateKey=${dose.dateKey} channelId=$channelId remainingMs=$remainingMillis appNotifsEnabled=$appNotifsEnabled channelImportance=$channelImportance"
+            )
             nm.notify(notifId, builder.build())
             MedDebugLog.d(context, "NOTIF_V2_POST_OK notifId=$notifId medId=${dose.medId} slot=${dose.medSlot} doseIdx=${dose.doseIndex}")
+            true
         } catch (t: Throwable) {
             MedDebugLog.e(context, "NOTIF_V2_POST_ERROR notifId=$notifId medId=${dose.medId}", t)
-            throw t
+            false
         }
     }
 
@@ -943,6 +1008,7 @@ object NotificationHelper {
     fun showMorningAlarmNotification(context: Context, userName: String, phrase: String = ""): Boolean {
         return try {
             ensureChannels(context)
+            val en = AlarmScheduler.getSavedLanguage(context) == "en"
 
             val resolvedPhrase = phrase.ifBlank { AlarmScheduler.getCurrentOrFallbackMorningPhrase(context) }
 
@@ -984,8 +1050,17 @@ object NotificationHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val title = if (userName.isNotBlank()) "Buongiorno, $userName!" else "Buongiorno!"
-            val body = "Tocca per spegnere la sveglia e leggere il pensiero di oggi."
+            val title = when {
+                en && userName.isNotBlank() -> "Good morning, $userName!"
+                en -> "Good morning!"
+                userName.isNotBlank() -> "Buongiorno, $userName!"
+                else -> "Buongiorno!"
+            }
+            val body = if (en) {
+                "Tap to turn off the alarm and read today's thought."
+            } else {
+                "Tocca per spegnere la sveglia e leggere il pensiero di oggi."
+            }
 
             val notif = NotificationCompat.Builder(context, CHANNEL_ALARM)
                 .setSmallIcon(R.drawable.ic_notif_leaf)
@@ -1001,7 +1076,7 @@ object NotificationHelper {
                 .setContentIntent(openPending)
                 .setFullScreenIntent(openPending, true)
                 .setDeleteIntent(deletePending)
-                .addAction(0, "Spegni sveglia", stopPending)
+                .addAction(0, if (en) "Turn off alarm" else "Spegni sveglia", stopPending)
                 .build()
 
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -1021,27 +1096,30 @@ object NotificationHelper {
     }
 
     fun showMoodNotification(context: Context, notifId: Int, title: String, body: String) {
-        ensureChannels(context)
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        try {
+            ensureChannels(context)
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val openPending = PendingIntent.getActivity(
+                context,
+                notifId,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val notif = NotificationCompat.Builder(context, CHANNEL_MOOD)
+                .setSmallIcon(R.drawable.ic_notif_leaf)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(openPending)
+                .build()
+
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(notifId, notif)
+        } catch (_: Throwable) {
         }
-        val openPending = PendingIntent.getActivity(
-            context,
-            notifId,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notif = NotificationCompat.Builder(context, CHANNEL_MOOD)
-            .setSmallIcon(R.drawable.ic_notif_leaf)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(openPending)
-            .build()
-
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(notifId, notif)
     }
 }
