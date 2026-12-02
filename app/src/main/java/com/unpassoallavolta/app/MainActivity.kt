@@ -4,10 +4,13 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
@@ -15,10 +18,13 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
@@ -62,6 +68,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
+    private lateinit var privacyCurtain: View
     private var activePrintWebView: WebView? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingCaptureUri: Uri? = null
@@ -69,6 +76,29 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var pageLoaded = false
     private var pendingOpenMedicineTab = false
     private var lastKnownExactAlarmsGranted: Boolean? = null
+
+    private var appLockConfig: AppLockConfig = AppLockConfig()
+    private var isSessionUnlocked: Boolean = false
+    private var lockPending: Boolean = false
+    private var lockOverlayReadyInJs: Boolean = false
+    private var pendingAutoBiometricOnFocus: Boolean = false
+    private var backgroundSinceElapsedMs: Long? = null
+    private var screenTurnedOffDuringBackground: Boolean = false
+    private var transientFlowActive: Boolean = false
+    private var transientFlowStartedAtElapsedMs: Long? = null
+    private var transientFlowHasCallback: Boolean = false
+    private var screenStateReceiverRegistered: Boolean = false
+
+    private val screenStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                runOnUiThread {
+                    handleScreenTurnedOff()
+                }
+            }
+        }
+    }
+
     private val confirmationsCallback: () -> Unit = {
         triggerMedicineSyncInJs()
     }
@@ -80,6 +110,62 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private val tipProductIds = listOf("tip_small", "tip_medium", "tip_large")
 
     private fun isEnglishLang(): Boolean = AlarmScheduler.getSavedLanguage(this) == "en"
+
+    private fun isDeviceScreenOffOrLocked(): Boolean {
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            val notInteractive = pm != null && !pm.isInteractive
+            val keyguardLocked = km != null && km.isKeyguardLocked
+            notInteractive || keyguardLocked
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun markTransientInternalFlow(hasCallback: Boolean) {
+        transientFlowActive = true
+        transientFlowStartedAtElapsedMs = SystemClock.elapsedRealtime()
+        transientFlowHasCallback = hasCallback
+    }
+
+    private fun clearTransientInternalFlow() {
+        transientFlowActive = false
+        transientFlowStartedAtElapsedMs = null
+        transientFlowHasCallback = false
+    }
+
+    private fun showPrivacyCurtain() {
+        if (::privacyCurtain.isInitialized) {
+            privacyCurtain.visibility = View.VISIBLE
+            privacyCurtain.bringToFront()
+        }
+    }
+
+    private fun hidePrivacyCurtain() {
+        if (::privacyCurtain.isInitialized) {
+            privacyCurtain.visibility = View.GONE
+        }
+    }
+
+    private fun handleScreenTurnedOff() {
+        screenTurnedOffDuringBackground = true
+        clearTransientInternalFlow()
+        if (backgroundSinceElapsedMs == null) {
+            backgroundSinceElapsedMs = SystemClock.elapsedRealtime()
+        }
+        if (AppLockPolicy.shouldLockImmediatelyOnScreenOff(appLockConfig)) {
+            lockPending = true
+            isSessionUnlocked = false
+            lockOverlayReadyInJs = false
+        }
+        if (AppLockPolicy.shouldShieldOnBackground(appLockConfig, screenOffOrLocked = true, transientFlowActive = false)) {
+            showPrivacyCurtain()
+            if (pageLoaded && lockPending) {
+                triggerAppLockInJs(autoBiometric = false, reason = AppLockReason.SCREEN_OFF.wireValue)
+            }
+        }
+    }
 
     private fun cleanupTempCacheDirs() {
         try {
@@ -101,6 +187,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
+        clearTransientInternalFlow()
         if (NotificationHelper.checkMorningAlarmNotificationReadiness(this).canDeliver) {
             AlarmScheduler.clearMorningAlarmBlocked(this)
         }
@@ -112,6 +199,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private val ringtonePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        clearTransientInternalFlow()
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
         val data = result.data ?: return@registerForActivityResult
         val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -130,6 +218,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        clearTransientInternalFlow()
         val callback = filePathCallback
         filePathCallback = null
         val capturedFile = pendingCaptureFile
@@ -172,6 +261,26 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         cleanupTempCacheDirs()
         NotificationHelper.ensureChannels(this)
         MedicineReminderManager.onConfirmationsUpdated = confirmationsCallback
+        appLockConfig = AppLockPolicy.loadConfig(this)
+        isSessionUnlocked = !appLockConfig.pinConfigured
+        lockPending = appLockConfig.pinConfigured
+        lockOverlayReadyInJs = false
+
+        if (appLockConfig.pinConfigured) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+
+        try {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(screenStateReceiver, filter)
+            }
+            screenStateReceiverRegistered = true
+        } catch (_: Exception) {
+            screenStateReceiverRegistered = false
+        }
 
         if (intent?.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false) == true) {
             pendingOpenMedicineTab = true
@@ -194,7 +303,18 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
+        privacyCurtain = View(this).apply {
+            setBackgroundColor(initialBgColor)
+            isClickable = true
+            isFocusable = true
+            visibility = if (appLockConfig.pinConfigured) View.VISIBLE else View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
         rootContainer.addView(webView)
+        rootContainer.addView(privacyCurtain)
         setContentView(rootContainer)
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
@@ -254,9 +374,19 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 super.onPageFinished(view, url)
                 pageLoaded = true
                 AlarmScheduler.consumeAlarmLockRequired(this@MainActivity)
-                if (pendingOpenMedicineTab) {
+                if (pendingOpenMedicineTab && isSessionUnlocked && !lockPending) {
                     pendingOpenMedicineTab = false
                     triggerOpenMedicineTab()
+                }
+                if (!appLockConfig.pinConfigured) {
+                    hidePrivacyCurtain()
+                } else if (lockPending && !lockOverlayReadyInJs) {
+                    // Defensive re-trigger if initPinProtection did not already signal overlay ready
+                    view.postDelayed({
+                        if (lockPending && !lockOverlayReadyInJs && !isFinishing && !isDestroyed) {
+                            triggerAppLockInJs(autoBiometric = !isDeviceScreenOffOrLocked(), reason = AppLockReason.COLD_START.wireValue)
+                        }
+                    }, 400L)
                 }
                 pushTipPricesToJs()
                 triggerMedicineSyncInJs()
@@ -296,6 +426,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                             putExtra(MediaStore.EXTRA_OUTPUT, uri)
                             addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
+                        markTransientInternalFlow(hasCallback = true)
                         fileChooserLauncher.launch(captureIntent)
                     } else {
                         val mimeType = when {
@@ -308,10 +439,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                             type = mimeType
                         }
                         val chooserTitle = if (isEnglishLang()) "Select file" else "Seleziona file"
+                        markTransientInternalFlow(hasCallback = true)
                         fileChooserLauncher.launch(Intent.createChooser(pickIntent, chooserTitle))
                     }
                     true
                 } catch (_: Exception) {
+                    clearTransientInternalFlow()
                     this@MainActivity.filePathCallback = null
                     pendingCaptureUri = null
                     pendingCaptureFile = null
@@ -322,6 +455,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (lockPending && !lockOverlayReadyInJs) {
+                    return
+                }
                 webView.evaluateJavascript(
                     "(window.handleAndroidBackButton ? window.handleAndroidBackButton() : 'exit')"
                 ) { result ->
@@ -345,6 +481,54 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         pushSystemNightModeToJs()
     }
 
+    override fun onPause() {
+        super.onPause()
+        if (isDeviceScreenOffOrLocked()) {
+            handleScreenTurnedOff()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val screenOffOrLocked = isDeviceScreenOffOrLocked()
+        if (screenOffOrLocked) {
+            screenTurnedOffDuringBackground = true
+            clearTransientInternalFlow()
+        }
+        if (backgroundSinceElapsedMs == null) {
+            backgroundSinceElapsedMs = SystemClock.elapsedRealtime()
+        }
+        if (screenOffOrLocked && AppLockPolicy.shouldLockImmediatelyOnScreenOff(appLockConfig)) {
+            lockPending = true
+            isSessionUnlocked = false
+            lockOverlayReadyInJs = false
+        }
+        if (AppLockPolicy.shouldShieldOnBackground(appLockConfig, screenOffOrLocked, transientFlowActive)) {
+            showPrivacyCurtain()
+            if (pageLoaded && appLockConfig.pinConfigured && (lockPending || (appLockConfig.timeoutSeconds <= 0L && !transientFlowActive))) {
+                lockPending = true
+                isSessionUnlocked = false
+                lockOverlayReadyInJs = false
+                val reason = if (screenOffOrLocked) AppLockReason.SCREEN_OFF.wireValue else AppLockReason.IMMEDIATE_RETURN.wireValue
+                triggerAppLockInJs(autoBiometric = false, reason = reason)
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            if (isDeviceScreenOffOrLocked()) {
+                handleScreenTurnedOff()
+            }
+            return
+        }
+        if (pendingAutoBiometricOnFocus && lockPending && pageLoaded && !isDeviceScreenOffOrLocked()) {
+            pendingAutoBiometricOnFocus = false
+            triggerAppLockInJs(autoBiometric = true, reason = "focus_after_keyguard")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         val exactNow = isExactAlarmPermissionGranted()
@@ -363,10 +547,59 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         } else {
             setupBillingClient()
         }
-        if (pageLoaded) {
-            if (AlarmScheduler.consumeAlarmLockRequired(this)) {
-                triggerAppLockInJs()
+
+        val alarmReq = AlarmScheduler.consumeAlarmLockRequired(this)
+        val decision = AppLockPolicy.evaluateResumeLock(
+            config = appLockConfig,
+            sessionUnlocked = isSessionUnlocked,
+            lockPending = lockPending,
+            alarmLockRequired = alarmReq,
+            backgroundSinceElapsedMs = backgroundSinceElapsedMs,
+            nowElapsedMs = SystemClock.elapsedRealtime(),
+            screenTurnedOffDuringBackground = screenTurnedOffDuringBackground,
+            transientFlowActive = transientFlowActive,
+            transientFlowStartedAtElapsedMs = transientFlowStartedAtElapsedMs,
+            transientFlowHasCallback = transientFlowHasCallback
+        )
+
+        backgroundSinceElapsedMs = null
+        screenTurnedOffDuringBackground = false
+        if (!transientFlowHasCallback || decision.shouldLock) {
+            clearTransientInternalFlow()
+        } else {
+            // Defensively clear callback transient flag after resume frame settles
+            webView.post {
+                if (!isFinishing && !isDestroyed) {
+                    clearTransientInternalFlow()
+                }
             }
+        }
+
+        if (decision.shouldLock) {
+            lockPending = true
+            isSessionUnlocked = false
+            if (!lockOverlayReadyInJs) {
+                showPrivacyCurtain()
+            }
+            if (pageLoaded) {
+                val keyguardStillLocked = isDeviceScreenOffOrLocked()
+                if (keyguardStillLocked) {
+                    pendingAutoBiometricOnFocus = true
+                    triggerAppLockInJs(autoBiometric = false, reason = decision.reason.wireValue)
+                } else {
+                    pendingAutoBiometricOnFocus = false
+                    triggerAppLockInJs(autoBiometric = true, reason = decision.reason.wireValue)
+                }
+            }
+        } else {
+            hidePrivacyCurtain()
+            if (pageLoaded && pendingOpenMedicineTab && isSessionUnlocked) {
+                pendingOpenMedicineTab = false
+                triggerOpenMedicineTab()
+            }
+        }
+
+        if (pageLoaded) {
             triggerMedicineSyncInJs()
             pushMedicinePermissionStatusToJs()
             pushAlarmPermissionStatusToJs()
@@ -385,6 +618,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (screenStateReceiverRegistered) {
+            try {
+                unregisterReceiver(screenStateReceiver)
+            } catch (_: Exception) {
+            }
+            screenStateReceiverRegistered = false
+        }
         if (MedicineReminderManager.onConfirmationsUpdated === confirmationsCallback) {
             MedicineReminderManager.onConfirmationsUpdated = null
         }
@@ -615,8 +855,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             .setProductDetailsParamsList(listOf(productDetailsParams))
             .build()
 
+        markTransientInternalFlow(hasCallback = false)
         val result = client.launchBillingFlow(this, billingFlowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+            clearTransientInternalFlow()
             notifyTipResultToJs(
                 false,
                 if (en) "Unable to open the Google Play payment sheet."
@@ -629,11 +871,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false)) {
-            if (pageLoaded) {
-                triggerOpenMedicineTab()
-            } else {
-                pendingOpenMedicineTab = true
-            }
+            // Defer tab switch until onResume verifies auto-lock (or until notifyAppUnlocked after auth)
+            pendingOpenMedicineTab = true
         }
         if (pageLoaded) {
             triggerMedicineSyncInJs()
@@ -727,8 +966,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 )
                 putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
             }
+            markTransientInternalFlow(hasCallback = true)
             ringtonePickerLauncher.launch(intent)
         } catch (_: Exception) {
+            clearTransientInternalFlow()
         }
     }
 
@@ -762,9 +1003,11 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                     putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
                 }
+                markTransientInternalFlow(hasCallback = false)
                 startActivity(chIntent)
                 return
             } catch (_: Exception) {
+                clearTransientInternalFlow()
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -772,17 +1015,21 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 val appNotifIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 }
+                markTransientInternalFlow(hasCallback = false)
                 startActivity(appNotifIntent)
                 return
             } catch (_: Exception) {
+                clearTransientInternalFlow()
             }
         }
         try {
             val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
             }
+            markTransientInternalFlow(hasCallback = false)
             startActivity(fallback)
         } catch (_: Exception) {
+            clearTransientInternalFlow()
         }
     }
 
@@ -796,6 +1043,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             NotificationPermissionAction.REQUEST_SYSTEM_PROMPT -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     AlarmScheduler.markNotificationPermissionRequested(this)
+                    markTransientInternalFlow(hasCallback = true)
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
@@ -828,8 +1076,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
                         data = Uri.parse("package:$packageName")
                     }
+                    markTransientInternalFlow(hasCallback = false)
                     startActivity(intent)
                 } catch (_: Exception) {
+                    clearTransientInternalFlow()
                 }
             }
         }
@@ -841,8 +1091,73 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         fun isNativeApp(): Boolean = true
 
         @JavascriptInterface
-        fun setPrivacyScreenSecure(enabled: Boolean) {
+        fun syncAutoLockConfig(pinConfigured: Boolean, timeoutSeconds: Int, lockOnScreenOff: Boolean) {
+            val cleanTimeout = AppLockPolicy.sanitizeTimeoutSeconds(timeoutSeconds.toLong())
+            AppLockPolicy.saveConfig(this@MainActivity, pinConfigured, cleanTimeout, lockOnScreenOff)
             runOnUiThread {
+                appLockConfig = AppLockConfig(
+                    pinConfigured = pinConfigured,
+                    timeoutSeconds = cleanTimeout,
+                    lockOnScreenOff = lockOnScreenOff
+                )
+                try {
+                    if (pinConfigured) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        lockPending = false
+                        isSessionUnlocked = true
+                        lockOverlayReadyInJs = false
+                        pendingAutoBiometricOnFocus = false
+                        hidePrivacyCurtain()
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun notifyLockOverlayReady() {
+            runOnUiThread {
+                lockPending = true
+                isSessionUnlocked = false
+                lockOverlayReadyInJs = true
+                hidePrivacyCurtain()
+            }
+        }
+
+        @JavascriptInterface
+        fun notifyAppLocked() {
+            runOnUiThread {
+                lockPending = true
+                isSessionUnlocked = false
+                lockOverlayReadyInJs = true
+                hidePrivacyCurtain()
+            }
+        }
+
+        @JavascriptInterface
+        fun notifyAppUnlocked() {
+            runOnUiThread {
+                lockPending = false
+                isSessionUnlocked = true
+                lockOverlayReadyInJs = false
+                pendingAutoBiometricOnFocus = false
+                backgroundSinceElapsedMs = null
+                screenTurnedOffDuringBackground = false
+                hidePrivacyCurtain()
+                if (pendingOpenMedicineTab && pageLoaded) {
+                    pendingOpenMedicineTab = false
+                    triggerOpenMedicineTab()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setPrivacyScreenSecure(enabled: Boolean) {
+            AppLockPolicy.savePinConfigured(this@MainActivity, enabled)
+            runOnUiThread {
+                appLockConfig = appLockConfig.copy(pinConfigured = enabled)
                 try {
                     if (enabled) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -879,6 +1194,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 val callback = object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         super.onAuthenticationSucceeded(result)
+                        clearTransientInternalFlow()
                         val p = JSONObject.quote(purpose)
                         webView.evaluateJavascript(
                             "window.onNativeBiometricResult && window.onNativeBiometricResult(true, $p, '');",
@@ -888,6 +1204,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                         super.onAuthenticationError(errorCode, errString)
+                        clearTransientInternalFlow()
                         val p = JSONObject.quote(purpose)
                         val m = JSONObject.quote(errString.toString())
                         webView.evaluateJavascript(
@@ -925,6 +1242,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     )
                     .build()
 
+                markTransientInternalFlow(hasCallback = true)
                 prompt.authenticate(promptInfo)
             }
         }
@@ -1022,8 +1340,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                         putExtra(Intent.EXTRA_TEXT, text)
                     }
                     val title = if (isEnglishLang()) "Share" else "Condividi"
+                    markTransientInternalFlow(hasCallback = false)
                     startActivity(Intent.createChooser(shareIntent, title))
                 } catch (_: Exception) {
+                    clearTransientInternalFlow()
                 }
             }
         }
@@ -1055,8 +1375,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                             putExtra(Intent.EXTRA_STREAM, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
+                        markTransientInternalFlow(hasCallback = false)
                         startActivity(Intent.createChooser(intent, "$chooserPrefix $baseName"))
                     } catch (_: Exception) {
+                        clearTransientInternalFlow()
                     }
                 }
                 true
@@ -1083,10 +1405,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                                 try {
                                     val pm = getSystemService(Context.PRINT_SERVICE) as? PrintManager
                                     if (pm != null) {
+                                        markTransientInternalFlow(hasCallback = false)
                                         val adapter = view.createPrintDocumentAdapter(safeTitle)
                                         pm.print(safeTitle, adapter, PrintAttributes.Builder().build())
                                     }
                                 } catch (_: Exception) {
+                                    clearTransientInternalFlow()
                                 }
                             }
                         }
@@ -1285,6 +1609,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     val parsed = Color.parseColor(bgHex)
                     rootContainer.setBackgroundColor(parsed)
                     webView.setBackgroundColor(parsed)
+                    if (::privacyCurtain.isInitialized) {
+                        privacyCurtain.setBackgroundColor(parsed)
+                    }
                     AppAppearanceHelper.applySystemBars(this@MainActivity, parsed, isDark)
                 } catch (_: Exception) {
                 }
@@ -1340,17 +1667,21 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
                     data = Uri.parse("package:$packageName")
                 }
+                markTransientInternalFlow(hasCallback = false)
                 startActivity(intent)
                 return
             } catch (_: Exception) {
+                clearTransientInternalFlow()
             }
         }
         try {
             val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.parse("package:$packageName")
             }
+            markTransientInternalFlow(hasCallback = false)
             startActivity(fallback)
         } catch (_: Exception) {
+            clearTransientInternalFlow()
         }
     }
 
@@ -1379,11 +1710,13 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
-    private fun triggerAppLockInJs() {
+    private fun triggerAppLockInJs(autoBiometric: Boolean = true, reason: String = "native") {
+        val qReason = JSONObject.quote(reason)
+        val bioFlag = if (autoBiometric) "true" else "false"
         runOnUiThread {
             if (pageLoaded) {
                 webView.evaluateJavascript(
-                    "window.lockAppNow && window.lockAppNow();",
+                    "window.lockAppNow && window.lockAppNow({ autoBiometric: $bioFlag, reason: $qReason });",
                     null
                 )
             }
