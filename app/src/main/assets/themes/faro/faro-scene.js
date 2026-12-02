@@ -21,12 +21,14 @@
 
   const VISUAL_THEME_KEY = 'visual_theme_id_v1';
   const FARO_SKY_MODE_KEY = 'faro_sky_mode_v1';
+  const FARO_NAV_BAR_KEY = 'faro_nav_bar_mode_v1';
   const FARO_LOC_MODE_KEY = 'faro_location_mode_v1';
   const FARO_CITY_KEY = 'faro_city_v1';
   const FARO_GPS_KEY = 'faro_gps_snapshot_v1'; // Riservato Fase 3, mai esportato nel backup
 
   const VALID_VISUAL_THEMES = ['radice', 'faro'];
   const VALID_SKY_MODES = ['always_day', 'always_night', 'follow_phone', 'follow_day'];
+  const VALID_NAV_BAR_MODES = ['show', 'hide'];
   const VALID_PHASES = ['dawn', 'day', 'dusk', 'night'];
   const UPDATE_INTERVAL_MS = 60000;
 
@@ -935,6 +937,50 @@
     const metaTheme = doc.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', state.barBgHex);
     hostHooks.syncSystemBars(state.barBgHex, state.isDarkUi);
+    syncNavBarDOM();
+  }
+
+  function getNavBarMode() {
+    const ls = getStorage();
+    if (!ls) return 'show';
+    const raw = String(ls.getItem(FARO_NAV_BAR_KEY) || 'show').trim().toLowerCase();
+    return VALID_NAV_BAR_MODES.includes(raw) ? raw : 'show';
+  }
+
+  function isNavBarHidden() {
+    return Boolean(isFaroRendered() && getNavBarMode() === 'hide');
+  }
+
+  function syncNavBarDOM() {
+    const doc = getDoc();
+    if (!doc || !doc.documentElement) return;
+    const rootEl = doc.documentElement;
+    if (isNavBarHidden()) {
+      rootEl.setAttribute('data-faro-nav-hidden', 'true');
+    } else if (typeof rootEl.removeAttribute === 'function') {
+      rootEl.removeAttribute('data-faro-nav-hidden');
+    }
+  }
+
+  function setNavBarMode(mode, options) {
+    const opts = (options && typeof options === 'object') ? options : {};
+    const clean = VALID_NAV_BAR_MODES.includes(mode) ? mode : 'show';
+    hostHooks.safeSetStorage(FARO_NAV_BAR_KEY, clean);
+    syncNavBarDOM();
+    renderSettingsUI();
+    if (opts.silent !== true) {
+      const en = hostHooks.getLang() === 'en';
+      hostHooks.showToast(
+        clean === 'hide'
+          ? (en ? 'Navigation bar hidden — swipe or tap bottom-right to show' : 'Barra nascosta — scorri tra le schede o tocca in basso a destra')
+          : (en ? 'Navigation bar visible' : 'Barra di navigazione visibile')
+      );
+    }
+    return clean;
+  }
+
+  function showNavBarFromFloatingButton() {
+    return setNavBarMode('show');
   }
 
   function clearFaroDOMAttributes() {
@@ -944,6 +990,9 @@
     rootEl.setAttribute('data-visual-theme', 'radice');
     rootEl.removeAttribute('data-sky-phase');
     rootEl.removeAttribute('data-faro-welcome');
+    if (typeof rootEl.removeAttribute === 'function') {
+      rootEl.removeAttribute('data-faro-nav-hidden');
+    }
     rootEl.classList.remove('faro-paused');
   }
 
@@ -1230,6 +1279,29 @@
       searchInp.placeholder = en ? 'Search city (e.g. Rome, London, Tokyo...)' : 'Cerca città (es. Roma, Milano, Córdoba, Tokyo...)';
     }
 
+    const navTitle = doc.getElementById('lbl-faro-nav-title');
+    if (navTitle) navTitle.textContent = en ? '🧭 Navigation bar' : '🧭 Barra di navigazione';
+
+    const navMode = getNavBarMode();
+    const navLabels = en
+      ? { show: '👁️ Show bar', hide: '🙈 Hide bar' }
+      : { show: '👁️ Mostra barra', hide: '🙈 Nascondi barra' };
+    const navGrid = doc.getElementById('faro-nav-mode-grid');
+    if (navGrid && typeof navGrid.querySelectorAll === 'function') {
+      navGrid.querySelectorAll('.faro-sky-btn').forEach((btn) => {
+        const m = btn.dataset.navmode;
+        if (navLabels[m]) btn.textContent = navLabels[m];
+        const act = m === navMode;
+        btn.classList.toggle('active', act);
+        btn.setAttribute('aria-checked', act ? 'true' : 'false');
+      });
+    }
+
+    const recallBtn = doc.getElementById('faro-nav-recall-btn');
+    if (recallBtn) {
+      recallBtn.setAttribute('aria-label', en ? 'Show navigation bar' : 'Mostra barra di navigazione');
+    }
+
     renderAstroStatusPill(lastComputedSnapshot);
     renderPreviewBar();
   }
@@ -1275,12 +1347,14 @@
   function getBackupExportFields() {
     const visualThemeId = getSavedVisualThemeId();
     const faroSkyMode = getSkyMode();
+    const faroNavBarMode = getNavBarMode();
     const locMode = getLocationMode();
     const savedCity = getSavedCity();
     const exportCity = (locMode === 'city' && savedCity) ? sanitizeCityObject(savedCity) : null;
     return {
       visualThemeId,
       faroSkyMode,
+      faroNavBarMode,
       faroLocationMode: exportCity ? 'city' : 'none',
       faroCity: exportCity
     };
@@ -1293,6 +1367,9 @@
     }
     if (typeof profileObj.faroSkyMode === 'string' && VALID_SKY_MODES.includes(profileObj.faroSkyMode)) {
       hostHooks.safeSetStorage(FARO_SKY_MODE_KEY, profileObj.faroSkyMode);
+    }
+    if (typeof profileObj.faroNavBarMode === 'string' && VALID_NAV_BAR_MODES.includes(profileObj.faroNavBarMode)) {
+      hostHooks.safeSetStorage(FARO_NAV_BAR_KEY, profileObj.faroNavBarMode);
     }
     if (profileObj.faroLocationMode === 'city' && profileObj.faroCity) {
       const cleanCity = sanitizeCityObject(profileObj.faroCity);
@@ -1315,6 +1392,7 @@
     if (hooks && typeof hooks === 'object') {
       hostHooks = { ...hostHooks, ...hooks };
     }
+    lastEffectiveThemeId = null;
     applyCurrentVisualTheme();
     renderSettingsUI();
   }
@@ -1343,6 +1421,8 @@
       savedVisualThemeId: getSavedVisualThemeId(),
       effectiveVisualThemeId: getEffectiveVisualThemeId(),
       skyMode: getSkyMode(),
+      navBarMode: getNavBarMode(),
+      isNavBarHidden: isNavBarHidden(),
       locationMode: getLocationMode(),
       isPreviewActive: isPreviewActive(),
       isPaused: isPausedState,
@@ -1359,6 +1439,7 @@
     UPDATE_INTERVAL_MS,
     VISUAL_THEME_KEY,
     FARO_SKY_MODE_KEY,
+    FARO_NAV_BAR_KEY,
     FARO_LOC_MODE_KEY,
     FARO_CITY_KEY,
     FARO_GPS_KEY,
@@ -1374,6 +1455,10 @@
     isFaroRendered,
     getSkyMode,
     setSkyMode,
+    getNavBarMode,
+    setNavBarMode,
+    isNavBarHidden,
+    showNavBarFromFloatingButton,
     getLocationMode,
     getSavedCity,
     resolveActiveLocation,

@@ -700,6 +700,58 @@ html[data-visual-theme="faro"][data-faro-welcome="true"] .bottom-tab-btn.active 
   color: var(--faro-glass-title);
 }
 
+/* Barra di navigazione nascondibile + pulsante flottante di richiamo (esclusivo Il Faro) */
+.faro-nav-recall-btn {
+  display: none;
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 905;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--faro-glass-border, rgba(255, 255, 255, 0.28));
+  background: var(--faro-glass-bg, rgba(10, 20, 36, 0.36));
+  color: var(--faro-glass-text, #F4F8FD);
+  box-shadow: var(--faro-glass-shadow, 0 6px 20px rgba(0, 0, 0, 0.18));
+  backdrop-filter: blur(var(--faro-glass-blur, 8px));
+  -webkit-backdrop-filter: blur(var(--faro-glass-blur, 8px));
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.25s ease, background 0.6s ease, color 0.4s ease;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .faro-nav-recall-btn {
+    background: var(--faro-glass-bg-fallback, rgba(10, 20, 36, 0.68));
+  }
+}
+
+.faro-nav-recall-btn:active {
+  transform: scale(0.93);
+}
+
+html[data-visual-theme="faro"][data-faro-nav-hidden="true"] .bottom-tab-bar {
+  display: none !important;
+}
+
+html[data-visual-theme="faro"][data-faro-nav-hidden="true"] .app-container {
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+
+html[data-visual-theme="faro"][data-faro-nav-hidden="true"] #home-tab-0 {
+  min-height: calc(100dvh - 18px - env(safe-area-inset-bottom));
+  padding-bottom: 10px;
+}
+
+html[data-visual-theme="faro"][data-faro-nav-hidden="true"] .faro-nav-recall-btn {
+  display: inline-flex;
+}
+
 html[data-visual-theme="faro"][data-theme="light"] .btn-primary,
 html[data-visual-theme="faro"][data-theme="light"] .appearance-opt-btn.active,
 html[data-visual-theme="faro"][data-theme="light"] .med-mode-btn.selected,

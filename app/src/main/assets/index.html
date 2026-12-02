@@ -3862,6 +3862,14 @@
         <span>Percorso</span>
       </button>
     </nav>
+
+    <!-- PULSANTE FLOTTANTE DISCRETO PER RICHIAMARE LA BARRA (ESCLUSIVO TEMA IL FARO) -->
+    <button type="button" id="faro-nav-recall-btn" class="faro-nav-recall-btn" data-no-swipe="true" aria-label="Mostra barra di navigazione" onclick="window.FaroTheme && window.FaroTheme.showNavBarFromFloatingButton()">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <polyline points="6 14 12 8 18 14"></polyline>
+        <line x1="6" y1="18" x2="18" y2="18"></line>
+      </svg>
+    </button>
   </div>
 
   <!-- IMPOSTAZIONI (🍁) -->
@@ -3952,6 +3960,14 @@
             <div id="faro-city-results" class="faro-city-results" style="display: none;"></div>
             <div>
               <button type="button" id="btn-faro-city-clear" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.FaroTheme && window.FaroTheme.clearSelectedCity()">Rimuovi città</button>
+            </div>
+          </div>
+
+          <div id="faro-nav-pref-box" class="faro-city-box">
+            <div id="lbl-faro-nav-title" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">🧭 Barra di navigazione</div>
+            <div id="faro-nav-mode-grid" class="faro-sky-grid" role="radiogroup" aria-label="Barra di navigazione">
+              <button type="button" class="faro-sky-btn active" role="radio" aria-checked="true" data-navmode="show" onclick="window.FaroTheme && window.FaroTheme.setNavBarMode('show')">👁️ Mostra barra</button>
+              <button type="button" class="faro-sky-btn" role="radio" aria-checked="false" data-navmode="hide" onclick="window.FaroTheme && window.FaroTheme.setNavBarMode('hide')">🙈 Nascondi barra</button>
             </div>
           </div>
         </div>

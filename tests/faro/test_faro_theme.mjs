@@ -226,6 +226,14 @@ function bootFullAppWithFaro(initialStorage = {}, options = {}) {
   });
   skyGrid.querySelectorAll = () => skyBtns;
 
+  const navGrid = getOrCreateEl('faro-nav-mode-grid');
+  const navBtns = ['show', 'hide'].map(m => {
+    const b = makeElement(`btn-nav-${m}`, 'button');
+    b.dataset.navmode = m;
+    return b;
+  });
+  navGrid.querySelectorAll = () => navBtns;
+
   const document = {
     documentElement: docEl,
     body: bodyEl,
@@ -253,8 +261,9 @@ function bootFullAppWithFaro(initialStorage = {}, options = {}) {
       if (!docListeners.has(ev)) docListeners.set(ev, []);
       docListeners.get(ev).push(fn);
     },
-    dispatchEvent(evName) {
-      (docListeners.get(evName) || []).forEach(fn => fn({ type: evName }));
+    dispatchEvent(evName, payload) {
+      const evObj = Object.assign({ type: evName }, payload || {});
+      (docListeners.get(evName) || []).forEach(fn => fn(evObj));
     }
   };
 
@@ -979,6 +988,97 @@ await runTest('T11 — Zero isolamento stacking context su stage (fascio screen 
   app.ctx.window.FaroTheme.setVisualTheme('radice');
   app.ctx.switchHomeTab(0, true);
   assert.equal(app.document.getElementById('home-tab-1').classList.contains('active'), true, 'La Radice stays strictly on tabs 1..4');
+});
+
+// ---------------------------------------------------------------------------
+// T12: Barra di navigazione nascondibile (esclusiva Il Faro), persistenza,
+//      swipe con barra nascosta, pulsante flottante 44x44 e integrità La Radice
+// ---------------------------------------------------------------------------
+await runTest('T12 — Barra nascondibile (default visibile, persistenza, swipe attivo, pulsante flottante 44x44, La Radice intatta)', () => {
+  // 1) Markup HTML e CSS richiesti presenti e accessibili
+  assert.ok(indexHtml.includes('id="faro-nav-mode-grid"'), 'Nav bar radio setting must exist in Faro settings');
+  assert.ok(indexHtml.includes('id="faro-nav-recall-btn"'), 'Floating recall button must exist in #view-home');
+  assert.ok(indexHtml.includes('data-no-swipe="true"'), 'Floating recall button excludes accidental swipe');
+
+  const recallMatch = faroCss.match(/\.faro-nav-recall-btn\s*\{([^}]*)\}/);
+  assert.ok(recallMatch, 'Expected .faro-nav-recall-btn CSS rule');
+  assert.ok(/display\s*:\s*none\b/.test(recallMatch[1]), 'Recall button MUST be hidden by default (invisible in La Radice)');
+  assert.ok(/min-width\s*:\s*44px/.test(recallMatch[1]) && /min-height\s*:\s*44px/.test(recallMatch[1]), 'Recall button MUST be >= 44x44 px');
+  assert.ok(/env\(safe-area-inset-bottom/.test(recallMatch[1]), 'Recall button MUST respect Android bottom safe area');
+  assert.ok(/var\(--faro-glass-bg/.test(recallMatch[1]), 'Recall button MUST adapt to the 4 atmospheres via glass tokens');
+  assert.ok(/html\[data-visual-theme="faro"\]\[data-faro-nav-hidden="true"\]\s+\.bottom-tab-bar\s*\{[^}]*display\s*:\s*none\s*!important/.test(faroCss), 'Hidden state MUST hide .bottom-tab-bar completely');
+  assert.ok(/html\[data-visual-theme="faro"\]\[data-faro-nav-hidden="true"\]\s+\.app-container\s*\{[^}]*padding-bottom\s*:\s*calc\(14px/.test(faroCss), 'Hidden state MUST return freed bottom space to landscape/content');
+  assert.ok(/html\[data-visual-theme="faro"\]\[data-faro-nav-hidden="true"\]\s+\.faro-nav-recall-btn\s*\{[^}]*display\s*:\s*inline-flex/.test(faroCss), 'Hidden state MUST reveal floating recall button');
+
+  // 2) Valore predefinito visibile (show)
+  const app = bootFullAppWithFaro({ app_pin_configured_v1: 'skipped' });
+  const F = app.ctx.window.FaroTheme;
+  assert.equal(F.getNavBarMode(), 'show', 'Default nav bar mode MUST be show');
+  assert.equal(F.isNavBarHidden(), false);
+  assert.equal(app.docEl.getAttribute('data-faro-nav-hidden'), null);
+
+  // Attiva Il Faro -> barra visibile per default
+  F.setVisualTheme('faro');
+  assert.equal(F.isNavBarHidden(), false);
+  assert.equal(app.docEl.getAttribute('data-faro-nav-hidden'), null);
+
+  // 3) Nascondi barra -> persiste e imposta data-faro-nav-hidden="true"
+  F.setNavBarMode('hide');
+  assert.equal(app.store.get('faro_nav_bar_mode_v1'), 'hide', 'Hide choice MUST persist to localStorage');
+  assert.equal(F.isNavBarHidden(), true);
+  assert.equal(app.docEl.getAttribute('data-faro-nav-hidden'), 'true');
+
+  // 4) Riavvio app simulato con profilo esistente -> si apre su Home Tab 0 con barra nascosta!
+  const appRestart = bootFullAppWithFaro({
+    app_pin_configured_v1: 'skipped',
+    coach_tour_seen_v1: 'true',
+    user_profile_v1: JSON.stringify({ name: 'Elena', bdayDay: '05', bdayMonth: '04', gender: 'f' }),
+    visual_theme_id_v1: 'faro',
+    faro_nav_bar_mode_v1: 'hide'
+  });
+  appRestart.document.getElementById('view-home').classList.add('active');
+  const F2 = appRestart.ctx.window.FaroTheme;
+  assert.equal(F2.getNavBarMode(), 'hide');
+  assert.equal(F2.isNavBarHidden(), true);
+  assert.equal(appRestart.docEl.getAttribute('data-faro-nav-hidden'), 'true');
+  assert.equal(appRestart.document.getElementById('home-tab-0').classList.contains('active'), true);
+
+  // 5) Swipe orizzontale continua a funzionare tra le 5 schermate con barra nascosta!
+  const swipeTarget = { closest: () => null };
+  function simulateSwipe(fromX, toX) {
+    appRestart.document.dispatchEvent('touchstart', { touches: [{ clientX: fromX, clientY: 320 }], target: swipeTarget });
+    appRestart.document.dispatchEvent('touchend', { changedTouches: [{ clientX: toX, clientY: 324 }], target: swipeTarget });
+  }
+  simulateSwipe(300, 120); // Tab 0 -> Tab 1
+  assert.equal(appRestart.document.getElementById('home-tab-1').classList.contains('active'), true, 'Swipe left works with hidden bar (0 -> 1)');
+  simulateSwipe(300, 120); // Tab 1 -> Tab 2
+  assert.equal(appRestart.document.getElementById('home-tab-2').classList.contains('active'), true, 'Swipe left works with hidden bar (1 -> 2)');
+  simulateSwipe(120, 300); // Tab 2 -> Tab 1
+  assert.equal(appRestart.document.getElementById('home-tab-1').classList.contains('active'), true, 'Swipe right works with hidden bar (2 -> 1)');
+  simulateSwipe(120, 300); // Tab 1 -> Tab 0
+  assert.equal(appRestart.document.getElementById('home-tab-0').classList.contains('active'), true, 'Swipe right works with hidden bar (1 -> 0)');
+
+  // Deep-link e tasto Indietro invariati con barra nascosta
+  appRestart.ctx.switchHomeTab(2, true);
+  assert.equal(appRestart.document.getElementById('home-tab-2').classList.contains('active'), true);
+  assert.equal(appRestart.ctx.window.handleAndroidBackButton(), 'handled');
+  assert.equal(appRestart.document.getElementById('home-tab-0').classList.contains('active'), true);
+
+  // 6) Tocco sul pulsante flottante -> la barra ricompare immediatamente!
+  F2.showNavBarFromFloatingButton();
+  assert.equal(F2.getNavBarMode(), 'show', 'Floating button restores nav bar mode to show');
+  assert.equal(F2.isNavBarHidden(), false);
+  assert.equal(appRestart.docEl.getAttribute('data-faro-nav-hidden'), null, 'Floating button clears hidden attribute immediately');
+  assert.equal(appRestart.store.get('faro_nav_bar_mode_v1'), 'show');
+
+  // 7) Integrità completa di La Radice: anche con faro_nav_bar_mode_v1='hide', La Radice non nasconde mai la sua barra!
+  F2.setNavBarMode('hide', { silent: true });
+  assert.equal(appRestart.docEl.getAttribute('data-faro-nav-hidden'), 'true');
+  F2.setVisualTheme('radice');
+  assert.equal(appRestart.docEl.getAttribute('data-visual-theme'), 'radice');
+  assert.equal(appRestart.docEl.getAttribute('data-faro-nav-hidden'), null, 'La Radice MUST NEVER hide its bottom bar');
+  assert.equal(F2.isNavBarHidden(), false, 'isNavBarHidden MUST be false in La Radice');
+  assert.equal(appRestart.store.get('faro_nav_bar_mode_v1'), 'hide', 'Faro nav preference preserved independently while in La Radice');
 });
 
 console.log(`\nRISULTATO FASE 2B: ${passed} PASS, ${failed} FAIL (${passed + failed} totali)`);
