@@ -888,14 +888,15 @@ await runTest('T9 — Schermata di Accoglienza (5 schermate esclusive Il Faro), 
 // ---------------------------------------------------------------------------
 // T10: Integrità asset WebP su disco, budget dimensioni e contrasto vetro reale
 // ---------------------------------------------------------------------------
-await runTest('T10 — Integrità dei 6 asset WebP fotorealistici, budget dimensioni (< 1.5 MB) e contrasto vetro', () => {
+await runTest('T10 — Integrità dei 7 asset WebP fotorealistici, budget dimensioni (< 1.5 MB) e contrasto vetro', () => {
   const expectedFiles = [
     'faro-landscape-alba.webp',
     'faro-landscape-giorno.webp',
     'faro-landscape-tramonto.webp',
     'faro-landscape-notte.webp',
     'faro-milkyway.webp',
-    'faro-beams.webp'
+    'faro-beams.webp',
+    'faro-beams-notte.webp'
   ];
 
   let totalBytes = 0;
@@ -932,7 +933,7 @@ await runTest('T10 — Integrità dei 6 asset WebP fotorealistici, budget dimens
 // T11: Intervento 1 (nessun isolamento stage per mix-blend-mode: screen)
 //      e Intervento 2 (barra 5 colonne compatta esclusiva Il Faro + swipe intatto)
 // ---------------------------------------------------------------------------
-await runTest('T11 — Zero isolamento stacking context su stage (fascio screen pulito) + barra 5 colonne esclusiva Il Faro', () => {
+await runTest('T11 — Zero isolamento stacking context su stage (fascio screen pulito) + fasci notte/crepuscolo + barra 5 colonne', () => {
   // 1) Verifica che .faro-landscape-stage NON crei alcun contesto di sovrapposizione isolato
   const stageBlocks = [...faroCss.matchAll(/\.faro-landscape-stage\s*\{([^}]*)\}/g)].map(m => m[1]);
   assert.ok(stageBlocks.length >= 2, 'Expected base and responsive .faro-landscape-stage CSS rules');
@@ -944,12 +945,19 @@ await runTest('T11 — Zero isolamento stacking context su stage (fascio screen 
     assert.ok(!/\bfilter\s*:/i.test(blk), '.faro-landscape-stage MUST NOT set filter');
   }
 
-  // Verifica gerarchia z-index e blend diretto sullo strato scena
+  // Verifica gerarchia z-index, foschia orizzonte solo notte e cross-fade fasci caldi/notturni
   const landImgMatch = faroCss.match(/\.faro-landscape-img\s*\{([^}]*)\}/);
   assert.ok(landImgMatch && /\bz-index\s*:\s*4\b/.test(landImgMatch[1]), '.faro-landscape-img MUST have z-index: 4');
+  const mistSkyMatch = faroCss.match(/\.faro-horizon-mist-sky\s*\{([^}]*)\}/);
+  assert.ok(mistSkyMatch && /\bz-index\s*:\s*3\b/.test(mistSkyMatch[1]) && /\bopacity\s*:\s*0\b/.test(mistSkyMatch[1]), '.faro-horizon-mist-sky MUST sit at z-index: 3 and default to opacity: 0');
+  const seamMatch = faroCss.match(/\.faro-horizon-seam\s*\{([^}]*)\}/);
+  assert.ok(seamMatch && /\bz-index\s*:\s*4\b/.test(seamMatch[1]) && /\bopacity\s*:\s*0\b/.test(seamMatch[1]), '.faro-horizon-seam MUST sit at z-index: 4 and default to opacity: 0');
   const beamsMatch = faroCss.match(/\.faro-beams-wrap\s*\{([^}]*)\}/);
   assert.ok(beamsMatch && /\bz-index\s*:\s*5\b/.test(beamsMatch[1]), '.faro-beams-wrap MUST have z-index: 5');
   assert.ok(/\bmix-blend-mode\s*:\s*screen\b/.test(beamsMatch[1]), '.faro-beams-wrap MUST preserve mix-blend-mode: screen');
+  assert.ok(/\.faro-beams-img-night\s*\{[^}]*opacity\s*:\s*0/.test(faroCss), '.faro-beams-img-night MUST default to opacity: 0 outside night');
+  assert.ok(/html\[data-visual-theme="faro"\]\[data-sky-phase="night"\]\s+\.faro-beams-img-night\s*\{[^}]*opacity\s*:\s*1/.test(faroCss), '.faro-beams-img-night MUST activate in night');
+  assert.ok(/html\[data-visual-theme="faro"\]\[data-sky-phase="night"\]\s+\.faro-beams-img-warm\s*\{[^}]*opacity\s*:\s*0/.test(faroCss), '.faro-beams-img-warm MUST cross-fade out in night');
   const lanternMatch = faroCss.match(/\.faro-path-lantern-glow\s*\{([^}]*)\}/);
   assert.ok(lanternMatch && /\bz-index\s*:\s*6\b/.test(lanternMatch[1]), '.faro-path-lantern-glow MUST have z-index: 6');
   assert.ok(/\bmix-blend-mode\s*:\s*screen\b/.test(lanternMatch[1]), '.faro-path-lantern-glow MUST preserve mix-blend-mode: screen');

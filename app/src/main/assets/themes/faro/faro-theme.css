@@ -74,14 +74,13 @@ html[data-visual-theme="faro"] .photo-frame-layer {
   transition: background 2.2s ease;
 }
 
-/* L1 — Via Lattea e campo stellare (solo Notte, blend screen) */
+/* L1 — Via Lattea e campo stellare (solo Notte, blend screen, 1080x1560 isotropo) */
 .faro-milkyway-layer {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  height: auto;
-  min-height: 58%;
+  height: 64%;
   object-fit: cover;
   object-position: top center;
   z-index: 1;
@@ -160,6 +159,30 @@ html[data-visual-theme="faro"] .photo-frame-layer {
   }
 }
 
+/* L1b — Foschia atmosferica cielo d'orizzonte (solo Notte, dietro L3, 14% di stage_h) */
+.faro-horizon-mist-sky {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 14.47%;
+  height: 14%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.2s ease;
+  background: linear-gradient(
+    180deg,
+    rgba(34, 68, 102, 0) 0%,
+    rgba(34, 68, 102, 0.14) 36%,
+    rgba(36, 71, 104, 0.44) 72%,
+    rgba(38, 73, 105, 0.78) 100%
+  );
+}
+
+html[data-visual-theme="faro"][data-sky-phase="night"] .faro-horizon-mist-sky {
+  opacity: 1;
+}
+
 /* L3 — Paesaggio fotografico scontornato (z-index: 4 diretto sullo strato immagine) */
 .faro-landscape-img {
   position: absolute;
@@ -179,6 +202,45 @@ html[data-visual-theme="faro"] .photo-frame-layer {
   opacity: 1;
 }
 
+/* L3b — Micro-bruma linea marina d'orizzonte (solo Notte, 4% di stage_h, solo mare sinistro x < 71%) */
+.faro-horizon-seam {
+  position: absolute;
+  left: 0;
+  top: 25.67%;
+  width: 71%;
+  height: 4%;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.2s ease;
+  background: linear-gradient(
+    90deg,
+    rgba(34, 68, 101, 0.34) 0%,
+    rgba(42, 74, 105, 0.32) 68%,
+    rgba(48, 79, 108, 0) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.65) 32%,
+    #000000 50%,
+    rgba(0, 0, 0, 0.65) 68%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.65) 32%,
+    #000000 50%,
+    rgba(0, 0, 0, 0.65) 68%,
+    transparent 100%
+  );
+}
+
+html[data-visual-theme="faro"][data-sky-phase="night"] .faro-horizon-seam {
+  opacity: 1;
+}
+
 /* L4 — Doppio fascio del faro (Ieri sul mare + Domani verso terra), ancorato al centro ottico della lanterna */
 .faro-beams-wrap {
   position: absolute;
@@ -193,14 +255,40 @@ html[data-visual-theme="faro"] .photo-frame-layer {
   pointer-events: none;
 }
 
+.faro-beams-breathe {
+  position: relative;
+  width: 100%;
+  animation: faroBeamBreathe 9s ease-in-out infinite;
+  will-change: opacity;
+}
+
 .faro-beams-img {
   width: 100%;
   height: auto;
   display: block;
-  animation: faroBeamBreathe 9s ease-in-out infinite;
-  will-change: opacity;
   user-select: none;
   -webkit-user-drag: none;
+  transition: opacity 2.0s ease;
+}
+
+/* Fasci caldi originali preservati per Alba e Tramonto; cross-fade morbido verso fasci notturni semitrasparenti */
+.faro-beams-img-warm {
+  opacity: 1;
+}
+
+.faro-beams-img-night {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+html[data-visual-theme="faro"][data-sky-phase="night"] .faro-beams-img-warm {
+  opacity: 0;
+}
+
+html[data-visual-theme="faro"][data-sky-phase="night"] .faro-beams-img-night {
+  opacity: 1;
 }
 
 @keyframes faroBeamBreathe {
@@ -253,12 +341,14 @@ html[data-visual-theme="faro"][data-faro-welcome="true"] .faro-ui-scrim {
 }
 
 /* Sospensione automatica animazioni in background, con blocco PIN o reduced-motion */
+html.faro-paused .faro-beams-breathe,
 html.faro-paused .faro-beams-img,
 html.faro-paused .faro-path-lantern-glow {
   animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .faro-beams-breathe,
   .faro-beams-img,
   .faro-path-lantern-glow {
     animation: none !important;
@@ -267,7 +357,10 @@ html.faro-paused .faro-path-lantern-glow {
   .faro-moon-actor,
   .faro-landscape-img,
   .faro-milkyway-layer,
-  .faro-beams-wrap {
+  .faro-horizon-mist-sky,
+  .faro-horizon-seam,
+  .faro-beams-wrap,
+  .faro-beams-img {
     transition-duration: 0.25s !important;
   }
 }
@@ -412,9 +505,9 @@ html[data-visual-theme="faro"][data-sky-phase="dusk"] {
    ============================================================================ */
 html[data-visual-theme="faro"][data-sky-phase="night"] {
   color-scheme: dark;
-  --faro-sky-top: #091426;
-  --faro-sky-mid: #132B4A;
-  --faro-sky-horizon: #243E5E;
+  --faro-sky-top: #060B15;
+  --faro-sky-mid: #0B1426;
+  --faro-sky-horizon: #142540;
   --faro-scrim-bg: linear-gradient(180deg, rgba(6, 12, 24, 0.22) 0%, rgba(6, 12, 24, 0.36) 100%);
   --faro-moon-blend: normal;
 

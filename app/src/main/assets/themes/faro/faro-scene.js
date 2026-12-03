@@ -42,6 +42,7 @@
   };
   const MILKYWAY_ASSET = ASSET_BASE + 'faro-milkyway.webp';
   const BEAMS_ASSET = ASSET_BASE + 'faro-beams.webp';
+  const BEAMS_NIGHT_ASSET = ASSET_BASE + 'faro-beams-notte.webp';
 
   // Geometria esatta misurata sugli asset 1080x1320 (orizzonte marino a 27.67% dall'alto dello stage)
   const STAGE_ASPECT = 1080 / 1320;
@@ -59,7 +60,7 @@
     dawn:  { top: '#6C84B2', mid: '#D8ADAA', horizon: '#F9D4B2' },
     day:   { top: '#2B8AE0', mid: '#6CB8EE', horizon: '#CEEBF9' },
     dusk:  { top: '#2C3F67', mid: '#9C6C80', horizon: '#F0985C' },
-    night: { top: '#091426', mid: '#132B4A', horizon: '#243E5E' }
+    night: { top: '#060B15', mid: '#0B1426', horizon: '#142540' }
   };
 
   // Fallback offline se l'utente non ha selezionato una città (non blocca mai l'uso)
@@ -527,10 +528,15 @@
         </div>
       </div>
       <div id="faro-landscape-stage" class="faro-landscape-stage">
+        <div id="faro-horizon-mist-sky" class="faro-horizon-mist-sky"></div>
         <img id="faro-land-a" class="faro-landscape-img" alt="" decoding="async" />
         <img id="faro-land-b" class="faro-landscape-img" alt="" decoding="async" />
+        <div id="faro-horizon-seam" class="faro-horizon-seam"></div>
         <div id="faro-beam-wrap" class="faro-beams-wrap">
-          <img id="faro-beams-img" class="faro-beams-img" alt="" decoding="async" />
+          <div class="faro-beams-breathe">
+            <img id="faro-beams-img" class="faro-beams-img faro-beams-img-warm" alt="" decoding="async" />
+            <img id="faro-beams-img-night" class="faro-beams-img faro-beams-img-night" alt="" decoding="async" />
+          </div>
         </div>
         <div id="faro-path-lantern-glow" class="faro-path-lantern-glow"></div>
       </div>
@@ -577,6 +583,7 @@
 
       const mwImg = doc.getElementById('faro-milkyway-img');
       const beamsImg = doc.getElementById('faro-beams-img');
+      const beamsNightImg = doc.getElementById('faro-beams-img-night');
       const landA = doc.getElementById('faro-land-a');
       const landB = doc.getElementById('faro-land-b');
 
@@ -587,6 +594,10 @@
       if (beamsImg) {
         attachImageFallback(beamsImg);
         beamsImg.setAttribute('src', BEAMS_ASSET);
+      }
+      if (beamsNightImg) {
+        attachImageFallback(beamsNightImg);
+        beamsNightImg.setAttribute('src', BEAMS_NIGHT_ASSET);
       }
       if (landA) attachImageFallback(landA);
       if (landB) attachImageFallback(landB);
@@ -1447,6 +1458,7 @@
     LANDSCAPE_ASSETS,
     MILKYWAY_ASSET,
     BEAMS_ASSET,
+    BEAMS_NIGHT_ASSET,
     init,
     getSavedVisualThemeId,
     getEffectiveVisualThemeId,
