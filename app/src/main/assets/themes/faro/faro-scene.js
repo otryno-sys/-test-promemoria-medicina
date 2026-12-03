@@ -15,6 +15,13 @@
   }
   if (root) {
     root.FaroTheme = api;
+    // Callback nativi (bridge controllato: nessuna API geolocation della WebView)
+    root.onNativeFaroLocationResult = function (payload) {
+      try { api.handleNativeLocationResult(payload); } catch (_) {}
+    };
+    root.onNativeAppForeground = function () {
+      try { api.onNativeAppForeground(); } catch (_) {}
+    };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (root) {
   'use strict';
@@ -24,7 +31,13 @@
   const FARO_NAV_BAR_KEY = 'faro_nav_bar_mode_v1';
   const FARO_LOC_MODE_KEY = 'faro_location_mode_v1';
   const FARO_CITY_KEY = 'faro_city_v1';
-  const FARO_GPS_KEY = 'faro_gps_snapshot_v1'; // Riservato Fase 3, mai esportato nel backup
+  // Snapshot GPS: SOLO locale al dispositivo, MAI incluso in backup/esportazioni
+  const FARO_GPS_KEY = 'faro_gps_snapshot_v1';
+  const VALID_LOCATION_MODES = ['none', 'city', 'gps_once', 'gps_auto_24h'];
+  const GPS_INTERVAL_MS = 24 * 60 * 60 * 1000;
+  const GPS_RETRY_BACKOFF_MS = 10 * 60 * 1000;
+  const GPS_INFLIGHT_STALE_MS = 120 * 1000;
+  const GPS_ATTEMPT_THROTTLE_MS = 30 * 1000;
 
   const VALID_VISUAL_THEMES = ['radice', 'faro'];
   const VALID_SKY_MODES = ['always_day', 'always_night', 'follow_phone', 'follow_day'];
@@ -77,6 +90,10 @@
   let activeLandscapePhase = null;
   let lastEffectiveThemeId = null;
   let lastComputedSnapshot = null;
+  let gpsInFlightSinceMs = 0;
+  let gpsLastAttemptMs = 0;
+  let gpsLastFailureMs = 0;
+  let gpsLastError = null; // { error, permission, locationEnabled } solo in memoria
   let hostHooks = {
     getLang: () => 'it',
     isSystemDark: () => false,
@@ -301,7 +318,54 @@
     const ls = getStorage();
     if (!ls) return 'none';
     const raw = String(ls.getItem(FARO_LOC_MODE_KEY) || 'none').trim().toLowerCase();
-    return (raw === 'city' || raw === 'gps') ? raw : 'none';
+    if (raw === 'gps') return 'gps_once'; // valore legacy
+    return VALID_LOCATION_MODES.includes(raw) ? raw : 'none';
+  }
+
+  function isGpsMode(mode) {
+    return mode === 'gps_once' || mode === 'gps_auto_24h';
+  }
+
+  function sanitizeGpsSnapshot(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const lat = Number(raw.lat);
+    const lon = Number(raw.lon);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90) return null;
+    if (!Number.isFinite(lon) || lon < -180 || lon > 180) return null;
+    if (lat === 0 && lon === 0) return null;
+    const updatedAtMs = Number(raw.updatedAtMs !== undefined ? raw.updatedAtMs : raw.updatedAt);
+    if (!Number.isFinite(updatedAtMs) || updatedAtMs <= 0) return null;
+    const acc = Number(raw.accuracyM);
+    const provider = ['gps', 'network', 'fused'].includes(raw.provider) ? raw.provider : 'other';
+    return {
+      lat,
+      lon,
+      accuracyM: Number.isFinite(acc) && acc >= 0 ? acc : null,
+      precision: raw.precision === 'fine' ? 'fine' : 'coarse',
+      provider,
+      updatedAtMs
+    };
+  }
+
+  function getGpsSnapshot() {
+    const ls = getStorage();
+    if (!ls) return null;
+    const rawStr = ls.getItem(FARO_GPS_KEY);
+    if (!rawStr) return null;
+    try {
+      return sanitizeGpsSnapshot(JSON.parse(rawStr));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getDeviceTimeZone() {
+    const astro = getAstro();
+    try {
+      const sysTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (sysTz && (!astro || astro.isValidTimeZone(sysTz))) return sysTz;
+    } catch (_) {}
+    return DEFAULT_FALLBACK_COORDS.tz;
   }
 
   function sanitizeCityObject(raw) {
@@ -352,14 +416,34 @@
         city: savedCity
       };
     }
-    const astro = getAstro();
-    let fallbackTz = DEFAULT_FALLBACK_COORDS.tz;
-    try {
-      const sysTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (astro && astro.isValidTimeZone(sysTz)) {
-        fallbackTz = sysTz;
+    if (isGpsMode(locMode)) {
+      const gps = getGpsSnapshot();
+      if (gps) {
+        const enG = hostHooks.getLang() === 'en';
+        const approx = gps.precision !== 'fine';
+        return {
+          source: 'gps',
+          label: enG
+            ? (approx ? 'GPS location (approximate)' : 'GPS location (precise)')
+            : (approx ? 'Posizione GPS (approssimativa)' : 'Posizione GPS (precisa)'),
+          lat: gps.lat,
+          lon: gps.lon,
+          tz: getDeviceTimeZone(),
+          city: null
+        };
       }
-    } catch (_) {}
+      if (savedCity) {
+        return {
+          source: 'city',
+          label: getCities() ? getCities().formatCityLabel(savedCity, hostHooks.getLang()) : savedCity.name,
+          lat: savedCity.lat,
+          lon: savedCity.lon,
+          tz: savedCity.tz,
+          city: savedCity
+        };
+      }
+    }
+    const fallbackTz = getDeviceTimeZone();
     return {
       source: 'default',
       label: hostHooks.getLang() === 'en' ? 'Default solar curve (no location set)' : 'Curva solare predefinita (nessuna località)',
@@ -377,6 +461,7 @@
     if (!found) return null;
     const clean = sanitizeCityObject(found);
     if (!clean) return null;
+    dropGpsData();
     hostHooks.safeSetStorage(FARO_CITY_KEY, JSON.stringify(clean));
     hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, 'city');
     const searchInp = getDoc() && getDoc().getElementById('faro-city-search');
@@ -402,6 +487,290 @@
     renderSettingsUI();
     const en = hostHooks.getLang() === 'en';
     hostHooks.showToast(en ? 'City removed (using default curve)' : 'Città rimossa (curva predefinita attiva)');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Posizione GPS facoltativa (una tantum / ogni 24 ore) — rilevamenti SINGOLI,
+  // solo in primo piano e ad app sbloccata. Nessun tracciamento in background.
+  // ---------------------------------------------------------------------------
+  function getBridge() {
+    const b = root && root.AndroidBridge;
+    return (b && typeof b.requestFaroLocation === 'function') ? b : null;
+  }
+
+  function dropGpsData() {
+    hostHooks.safeRemoveStorage(FARO_GPS_KEY);
+    gpsLastError = null;
+    gpsInFlightSinceMs = 0;
+    gpsLastFailureMs = 0;
+    const b = root && root.AndroidBridge;
+    if (b && typeof b.cancelFaroLocation === 'function') {
+      try { b.cancelFaroLocation(); } catch (_) {}
+    }
+  }
+
+  function isGpsInFlight(nowMs) {
+    if (!gpsInFlightSinceMs) return false;
+    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    if (now - gpsInFlightSinceMs > GPS_INFLIGHT_STALE_MS) {
+      gpsInFlightSinceMs = 0;
+      return false;
+    }
+    return true;
+  }
+
+  function isAutoGpsDue(lastFixMs, nowMs) {
+    if (!Number.isFinite(lastFixMs) || lastFixMs <= 0) return true;
+    if (lastFixMs > nowMs + 5 * 60 * 1000) return true; // orologio spostato: ricalcola
+    return nowMs - lastFixMs >= GPS_INTERVAL_MS;
+  }
+
+  function requestGpsInternal(reason, nowMs) {
+    const mode = getLocationMode();
+    if (!isGpsMode(mode)) return false;
+    if (hostHooks.isLocked()) return false;
+    const bridge = getBridge();
+    if (!bridge) {
+      gpsLastError = { error: 'unavailable', permission: 'unknown', locationEnabled: true };
+      renderLocationUI();
+      return false;
+    }
+    if (isGpsInFlight(nowMs)) return false;
+    const snap = getGpsSnapshot();
+    gpsInFlightSinceMs = nowMs;
+    gpsLastAttemptMs = nowMs;
+    try {
+      bridge.requestFaroLocation(reason, snap ? snap.updatedAtMs : 0);
+    } catch (_) {
+      gpsInFlightSinceMs = 0;
+      gpsLastError = { error: 'error', permission: 'unknown', locationEnabled: true };
+    }
+    renderLocationUI();
+    return true;
+  }
+
+  /** Su richiesta esplicita dell'utente (pulsante "Rileva posizione ora"). */
+  function requestGpsNow(nowInput) {
+    const nowMs = Number.isFinite(nowInput) ? nowInput : Date.now();
+    return requestGpsInternal('manual', nowMs);
+  }
+
+  /**
+   * Modalità GPS ogni 24 ore: chiamata solo quando l'app si apre / torna in primo piano
+   * o viene sbloccata. Nessun timer, nessun lavoro in background.
+   */
+  function maybeRefreshAutoGps24h(nowInput) {
+    const nowMs = Number.isFinite(nowInput) ? nowInput : Date.now();
+    if (getLocationMode() !== 'gps_auto_24h') return false;
+    if (getSavedVisualThemeId() !== 'faro' || getSkyMode() !== 'follow_day') return false;
+    const doc = getDoc();
+    if (doc && doc.hidden) return false;
+    if (hostHooks.isLocked()) return false;
+    const snap = getGpsSnapshot();
+    if (!isAutoGpsDue(snap ? snap.updatedAtMs : 0, nowMs)) return false;
+    if (gpsLastFailureMs && nowMs >= gpsLastFailureMs && nowMs - gpsLastFailureMs < GPS_RETRY_BACKOFF_MS) return false;
+    if (gpsLastAttemptMs && nowMs >= gpsLastAttemptMs && nowMs - gpsLastAttemptMs < GPS_ATTEMPT_THROTTLE_MS) return false;
+    return requestGpsInternal('auto_24h', nowMs);
+  }
+
+  function onNativeAppForeground() {
+    return maybeRefreshAutoGps24h();
+  }
+
+  function handleNativeLocationResult(payload) {
+    let p = payload;
+    if (typeof p === 'string') {
+      try { p = JSON.parse(p); } catch (_) { return false; }
+    }
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+    gpsInFlightSinceMs = 0;
+    const mode = getLocationMode();
+    if (!isGpsMode(mode)) {
+      // Risposta tardiva dopo revoca / cambio modalità: le coordinate vengono scartate
+      renderLocationUI();
+      return false;
+    }
+    if (p.ok === true) {
+      const snap = sanitizeGpsSnapshot({
+        lat: p.lat,
+        lon: p.lon,
+        accuracyM: p.accuracyM,
+        precision: p.precision,
+        provider: p.provider,
+        updatedAtMs: Date.now()
+      });
+      if (!snap) {
+        gpsLastError = { error: 'error', permission: String(p.permission || ''), locationEnabled: true };
+        gpsLastFailureMs = Date.now();
+        renderLocationUI();
+        return false;
+      }
+      hostHooks.safeSetStorage(FARO_GPS_KEY, JSON.stringify(snap));
+      gpsLastError = null;
+      gpsLastFailureMs = 0;
+      refreshNow();
+      renderSettingsUI();
+      return true;
+    }
+    const errCode = typeof p.error === 'string' ? p.error.slice(0, 40) : 'error';
+    gpsLastError = {
+      error: errCode,
+      permission: typeof p.permission === 'string' ? p.permission.slice(0, 30) : '',
+      locationEnabled: p.locationEnabled !== false
+    };
+    if (errCode !== 'cancelled' && errCode !== 'app_locked' && errCode !== 'too_soon' && errCode !== 'not_foreground') {
+      gpsLastFailureMs = Date.now();
+    }
+    // Errore: l'ultima posizione valida resta intatta
+    renderSettingsUI();
+    return false;
+  }
+
+  function chooseLocationMode(mode) {
+    if (!VALID_LOCATION_MODES.includes(mode) || mode === 'none') return false;
+    const current = getLocationMode();
+    if (mode === 'city') {
+      dropGpsData();
+      hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, getSavedCity() ? 'city' : 'none');
+      refreshNow();
+      renderSettingsUI();
+      return true;
+    }
+    if (hostHooks.isLocked()) return false;
+    hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, mode);
+    gpsLastError = null;
+    gpsLastFailureMs = 0;
+    refreshNow();
+    renderSettingsUI();
+    if (current === mode && getGpsSnapshot()) return true;
+    // Scelta esplicita dell'utente: primo rilevamento (con eventuale richiesta permesso)
+    requestGpsInternal('manual', Date.now());
+    return true;
+  }
+
+  function revokeGpsConsent() {
+    dropGpsData();
+    if (isGpsMode(getLocationMode())) {
+      hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, getSavedCity() ? 'city' : 'none');
+    }
+    refreshNow();
+    renderSettingsUI();
+    const en = hostHooks.getLang() === 'en';
+    hostHooks.showToast(en ? 'GPS consent revoked and coordinates deleted' : 'Consenso GPS revocato e coordinate cancellate');
+    return true;
+  }
+
+  function openLocationSettings() {
+    const b = root && root.AndroidBridge;
+    if (b && typeof b.openFaroLocationSettings === 'function') {
+      try { b.openFaroLocationSettings(); } catch (_) {}
+    }
+  }
+
+  function openAppPermissionSettings() {
+    const b = root && root.AndroidBridge;
+    if (b && typeof b.openFaroAppSettings === 'function') {
+      try { b.openFaroAppSettings(); } catch (_) {}
+    }
+  }
+
+  function formatGpsDate(ms) {
+    try {
+      const lang = hostHooks.getLang() === 'en' ? 'en-GB' : 'it-IT';
+      return new Date(ms).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
+    } catch (_) {
+      return new Date(ms).toISOString();
+    }
+  }
+
+  function describeGpsError(err, en) {
+    switch (err.error) {
+      case 'permission_denied':
+        return en ? 'Location permission denied.' : 'Permesso di posizione negato.';
+      case 'permission_permanently_denied':
+        return en ? 'Location permission blocked: enable it in app settings.' : 'Permesso di posizione bloccato: abilitalo dalle impostazioni dell\'app.';
+      case 'gps_disabled':
+        return en ? 'Device location services are turned off.' : 'I servizi di localizzazione del dispositivo sono disattivati.';
+      case 'provider_unavailable':
+        return en ? 'No location provider available.' : 'Nessun sistema di localizzazione disponibile.';
+      case 'timeout':
+        return en ? 'Location not available right now (timeout).' : 'Posizione non disponibile al momento (timeout).';
+      case 'app_locked':
+        return en ? 'Unlock the app to detect your location.' : 'Sblocca l\'app per rilevare la posizione.';
+      case 'unavailable':
+        return en ? 'GPS is not available in this environment.' : 'GPS non disponibile in questo ambiente.';
+      case 'cancelled':
+        return en ? 'Detection cancelled.' : 'Rilevamento annullato.';
+      default:
+        return en ? 'Unable to detect location.' : 'Impossibile rilevare la posizione.';
+    }
+  }
+
+  function renderLocationUI() {
+    const doc = getDoc();
+    if (!doc) return;
+    const en = hostHooks.getLang() === 'en';
+    const mode = getLocationMode();
+    const gpsOn = isGpsMode(mode);
+    const snap = getGpsSnapshot();
+    const err = gpsLastError;
+
+    const title = doc.getElementById('lbl-faro-loc-title');
+    if (title) title.textContent = en ? '📍 Location for the solar cycle' : '📍 Posizione per il ciclo solare';
+
+    const labels = en
+      ? { gps_once: '📡 GPS once', gps_auto_24h: '🔄 GPS every 24 hours', city: '🏙️ Manual city' }
+      : { gps_once: '📡 GPS una tantum', gps_auto_24h: '🔄 GPS ogni 24 ore', city: '🏙️ Città manuale' };
+    const activeMode = gpsOn ? mode : 'city';
+    const grid = doc.getElementById('faro-loc-mode-grid');
+    if (grid && typeof grid.querySelectorAll === 'function') {
+      grid.querySelectorAll('.faro-sky-btn').forEach((btn) => {
+        const m = btn.dataset.locmode;
+        if (labels[m]) btn.textContent = labels[m];
+        const act = m === activeMode;
+        btn.classList.toggle('active', act);
+        btn.setAttribute('aria-checked', act ? 'true' : 'false');
+      });
+    }
+
+    const st = doc.getElementById('faro-loc-status');
+    if (st) {
+      const lines = [];
+      if (gpsOn) {
+        if (snap) {
+          const kind = snap.precision === 'fine' ? (en ? 'precise' : 'precisa') : (en ? 'approximate' : 'approssimativa');
+          lines.push(en
+            ? `GPS location (${kind}) updated on ${formatGpsDate(snap.updatedAtMs)}.`
+            : `Posizione GPS (${kind}) aggiornata il ${formatGpsDate(snap.updatedAtMs)}.`);
+        } else {
+          lines.push(en ? 'No GPS position yet — using the default curve.' : 'Nessuna posizione GPS ancora — curva predefinita attiva.');
+        }
+        if (mode === 'gps_auto_24h') {
+          lines.push(en
+            ? 'Refreshes when you open the app, at most once every 24 hours. Never in background.'
+            : 'Si aggiorna quando apri l\'app, al massimo una volta ogni 24 ore. Mai in background.');
+        }
+        if (isGpsInFlight()) lines.push(en ? 'Detecting location…' : 'Rilevamento in corso…');
+        if (err) lines.push(describeGpsError(err, en) + (snap ? (en ? ' Last valid position kept.' : ' Mantenuta l\'ultima posizione valida.') : ''));
+      } else {
+        lines.push(en
+          ? 'GPS is off. Choose a GPS mode only if you want to use your position (no request is made until then).'
+          : 'GPS non attivo. Scegli una modalità GPS solo se vuoi usare la tua posizione (nessuna richiesta finché non lo fai).');
+      }
+      st.textContent = lines.join(' ');
+    }
+
+    const showBtn = (id, visible, text) => {
+      const b = doc.getElementById(id);
+      if (!b) return;
+      b.style.display = visible ? 'inline-block' : 'none';
+      if (text) b.textContent = text;
+    };
+    const permProblem = Boolean(err && (err.error === 'permission_denied' || err.error === 'permission_permanently_denied'));
+    showBtn('btn-faro-loc-detect', gpsOn, en ? 'Detect location now' : 'Rileva posizione ora');
+    showBtn('btn-faro-loc-settings', gpsOn && Boolean(err && err.error === 'gps_disabled'), en ? 'Open location settings' : 'Apri impostazioni posizione');
+    showBtn('btn-faro-loc-app-settings', gpsOn && permProblem, en ? 'Open app permissions' : 'Apri permessi app');
+    showBtn('btn-faro-loc-revoke', gpsOn || Boolean(snap), en ? 'Revoke consent and delete coordinates' : 'Revoca consenso e cancella coordinate');
   }
 
   // ---------------------------------------------------------------------------
@@ -1256,9 +1625,13 @@
       });
     }
 
+    const locBox = doc.getElementById('faro-location-box');
+    if (locBox) {
+      locBox.style.display = skyMode === 'follow_day' ? 'flex' : 'none';
+    }
     const cityBox = doc.getElementById('faro-city-box');
     if (cityBox) {
-      cityBox.style.display = skyMode === 'follow_day' ? 'flex' : 'none';
+      cityBox.style.display = (skyMode === 'follow_day' && !isGpsMode(getLocationMode())) ? 'flex' : 'none';
     }
 
     const cityTitle = doc.getElementById('lbl-faro-city-title');
@@ -1313,6 +1686,7 @@
       recallBtn.setAttribute('aria-label', en ? 'Show navigation bar' : 'Mostra barra di navigazione');
     }
 
+    renderLocationUI();
     renderAstroStatusPill(lastComputedSnapshot);
     renderPreviewBar();
   }
@@ -1385,10 +1759,13 @@
     if (profileObj.faroLocationMode === 'city' && profileObj.faroCity) {
       const cleanCity = sanitizeCityObject(profileObj.faroCity);
       if (cleanCity) {
+        dropGpsData();
         hostHooks.safeSetStorage(FARO_CITY_KEY, JSON.stringify(cleanCity));
         hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, 'city');
       }
     } else if (profileObj.faroLocationMode === 'none') {
+      // Un backup non può mai attivare il GPS: modalità e coordinate GPS non vengono importate
+      dropGpsData();
       hostHooks.safeSetStorage(FARO_LOC_MODE_KEY, 'none');
     }
     previewState = null;
@@ -1406,17 +1783,24 @@
     lastEffectiveThemeId = null;
     applyCurrentVisualTheme();
     renderSettingsUI();
+    maybeRefreshAutoGps24h();
   }
 
   function onHostLocked() {
     if (previewState) {
       cancelPreview({ silent: true });
     }
+    const b = root && root.AndroidBridge;
+    if (gpsInFlightSinceMs && b && typeof b.cancelFaroLocation === 'function') {
+      try { b.cancelFaroLocation(); } catch (_) {}
+    }
+    gpsInFlightSinceMs = 0;
     pauseUpdates();
   }
 
   function onHostUnlocked() {
     resumeUpdates();
+    maybeRefreshAutoGps24h();
   }
 
   function onHostVisibilityChange(isHidden) {
@@ -1424,6 +1808,7 @@
       pauseUpdates();
     } else {
       resumeUpdates();
+      maybeRefreshAutoGps24h();
     }
   }
 
@@ -1476,6 +1861,18 @@
     resolveActiveLocation,
     selectCityById,
     clearSelectedCity,
+    GPS_INTERVAL_MS,
+    VALID_LOCATION_MODES,
+    getGpsSnapshot,
+    chooseLocationMode,
+    requestGpsNow,
+    maybeRefreshAutoGps24h,
+    onNativeAppForeground,
+    handleNativeLocationResult,
+    revokeGpsConsent,
+    openLocationSettings,
+    openAppPermissionSettings,
+    renderLocationUI,
     setVisualTheme,
     startPreview,
     setPreviewPhase,

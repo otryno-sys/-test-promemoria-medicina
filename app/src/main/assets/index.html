@@ -3953,6 +3953,22 @@
           </div>
           <div id="faro-status-pill" class="faro-status-pill" aria-live="polite"></div>
 
+          <div id="faro-location-box" class="faro-city-box">
+            <div id="lbl-faro-loc-title" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">📍 Posizione per il ciclo solare</div>
+            <div id="faro-loc-mode-grid" class="faro-sky-grid faro-loc-grid" role="radiogroup" aria-label="Modalità posizione">
+              <button type="button" class="faro-sky-btn" role="radio" aria-checked="false" data-locmode="gps_once" onclick="window.FaroTheme && window.FaroTheme.chooseLocationMode('gps_once')">📡 GPS una tantum</button>
+              <button type="button" class="faro-sky-btn" role="radio" aria-checked="false" data-locmode="gps_auto_24h" onclick="window.FaroTheme && window.FaroTheme.chooseLocationMode('gps_auto_24h')">🔄 GPS ogni 24 ore</button>
+              <button type="button" class="faro-sky-btn active" role="radio" aria-checked="true" data-locmode="city" onclick="window.FaroTheme && window.FaroTheme.chooseLocationMode('city')">🏙️ Città manuale</button>
+            </div>
+            <div id="faro-loc-status" style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;" aria-live="polite"></div>
+            <div id="faro-loc-actions" class="faro-loc-actions">
+              <button type="button" id="btn-faro-loc-detect" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.FaroTheme && window.FaroTheme.requestGpsNow()">Rileva posizione ora</button>
+              <button type="button" id="btn-faro-loc-settings" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.FaroTheme && window.FaroTheme.openLocationSettings()">Apri impostazioni posizione</button>
+              <button type="button" id="btn-faro-loc-app-settings" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.FaroTheme && window.FaroTheme.openAppPermissionSettings()">Apri permessi app</button>
+              <button type="button" id="btn-faro-loc-revoke" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.FaroTheme && window.FaroTheme.revokeGpsConsent()">Revoca consenso e cancella coordinate</button>
+            </div>
+          </div>
+
           <div id="faro-city-box" class="faro-city-box">
             <div id="lbl-faro-city-title" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">📍 Città per il ciclo solare (facoltativa, offline)</div>
             <div id="faro-city-current" style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;">Nessuna città selezionata — curva solare predefinita attiva.</div>

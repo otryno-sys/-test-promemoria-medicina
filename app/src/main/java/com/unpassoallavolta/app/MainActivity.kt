@@ -46,6 +46,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.webkit.WebViewAssetLoader
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
@@ -88,6 +89,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var transientFlowStartedAtElapsedMs: Long? = null
     private var transientFlowHasCallback: Boolean = false
     private var screenStateReceiverRegistered: Boolean = false
+
+    // Tema Il Faro — geolocalizzazione facoltativa (solo rilevamenti singoli in primo piano)
+    private var faroLocationHelper: FaroLocationHelper? = null
+    private var pendingFaroLocationReason: FaroLocationRequestReason? = null
 
     private val screenStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -151,6 +156,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private fun handleScreenTurnedOff() {
         screenTurnedOffDuringBackground = true
         clearTransientInternalFlow()
+        cancelFaroLocationFixInternal()
         if (backgroundSinceElapsedMs == null) {
             backgroundSinceElapsedMs = SystemClock.elapsedRealtime()
         }
@@ -194,6 +200,27 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         pushMedicinePermissionStatusToJs()
         pushAlarmPermissionStatusToJs()
         MedicineReminderManager.rescheduleAllFuture(this)
+    }
+
+    private val faroLocationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        clearTransientInternalFlow()
+        val reason = pendingFaroLocationReason
+        pendingFaroLocationReason = null
+        if (reason == null) return@registerForActivityResult
+        if (isFaroLocationBlockedByLock()) {
+            dispatchFaroLocationError(FaroLocationError.APP_LOCKED, reason)
+            return@registerForActivityResult
+        }
+        if (hasFaroFineLocation() || hasFaroCoarseLocation()) {
+            startFaroLocationFix(reason)
+        } else {
+            dispatchFaroLocationError(
+                FaroLocationPolicy.errorAfterPermissionDenied(shouldShowFaroLocationRationale()),
+                reason
+            )
+        }
     }
 
     private val ringtonePickerLauncher = registerForActivityResult(
@@ -339,6 +366,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = false
             cacheMode = WebSettings.LOAD_DEFAULT
+            // La posizione del Tema Faro passa SOLO dal bridge nativo controllato.
+            setGeolocationEnabled(false)
         }
 
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
@@ -490,6 +519,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     override fun onStop() {
         super.onStop()
+        // Nessun rilevamento di posizione prosegue fuori dal primo piano
+        cancelFaroLocationFixInternal()
         val screenOffOrLocked = isDeviceScreenOffOrLocked()
         if (screenOffOrLocked) {
             screenTurnedOffDuringBackground = true
@@ -604,6 +635,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             pushMedicinePermissionStatusToJs()
             pushAlarmPermissionStatusToJs()
             pushSystemNightModeToJs()
+            if (!decision.shouldLock && !isFaroLocationBlockedByLock()) {
+                // Tema Faro: eventuale verifica 24h SOLO in primo piano e ad app sbloccata
+                pushAppForegroundToJs()
+            }
         }
     }
 
@@ -617,6 +652,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     override fun onDestroy() {
+        cancelFaroLocationFixInternal(notifyJs = false)
+        pendingFaroLocationReason = null
         super.onDestroy()
         if (screenStateReceiverRegistered) {
             try {
@@ -1085,10 +1122,239 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
+    // =========================================================================
+    // Tema Il Faro — geolocalizzazione facoltativa (rilevamenti singoli in primo piano)
+    // Le coordinate NON vengono mai salvate lato nativo: sono consegnate alla WebView, che le
+    // conserva solo in locale (faro_gps_snapshot_v1) e le esclude sempre dal backup.
+    // =========================================================================
+    private val faroNativePrefs by lazy {
+        applicationContext.getSharedPreferences("un_passo_native_prefs", Context.MODE_PRIVATE)
+    }
+
+    private fun hasFaroFineLocation(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasFaroCoarseLocation(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun shouldShowFaroLocationRationale(): Boolean {
+        return try {
+            ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.ACCESS_COARSE_LOCATION) ||
+                ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.ACCESS_FINE_LOCATION)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun hasRequestedFaroLocationBefore(): Boolean =
+        faroNativePrefs.getBoolean("faro_location_perm_requested_v1", false)
+
+    private fun markFaroLocationRequested() {
+        faroNativePrefs.edit().putBoolean("faro_location_perm_requested_v1", true).apply()
+    }
+
+    private fun resolveFaroLocationPermissionState(): FaroLocationPermissionState {
+        return FaroLocationPolicy.resolvePermissionState(
+            fineGranted = hasFaroFineLocation(),
+            coarseGranted = hasFaroCoarseLocation(),
+            hasRequestedBefore = hasRequestedFaroLocationBefore(),
+            shouldShowRationale = shouldShowFaroLocationRationale()
+        )
+    }
+
+    /** SEC-A10: nessuna richiesta, prompt o consegna di coordinate mentre l'app è bloccata. */
+    private fun isFaroLocationBlockedByLock(): Boolean {
+        return appLockConfig.pinConfigured && (lockPending || !isSessionUnlocked)
+    }
+
+    private fun isActivityInForeground(): Boolean {
+        return lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !isFinishing && !isDestroyed
+    }
+
+    private fun obtainFaroLocationHelper(): FaroLocationHelper {
+        val existing = faroLocationHelper
+        if (existing != null) return existing
+        val created = FaroLocationHelper(this)
+        faroLocationHelper = created
+        return created
+    }
+
+    private fun buildFaroLocationStateJson(): JSONObject {
+        val state = resolveFaroLocationPermissionState()
+        return JSONObject().apply {
+            put("permission", state.wireValue)
+            put("locationEnabled", faroLocationHelper?.isLocationEnabled() ?: FaroLocationHelper(this@MainActivity).isLocationEnabled())
+            put("inFlight", faroLocationHelper?.isInFlight == true || pendingFaroLocationReason != null)
+            put("sdkInt", Build.VERSION.SDK_INT)
+        }
+    }
+
+    private fun handleFaroLocationRequest(reasonRaw: String, lastFixMs: Long, allowPrompt: Boolean) {
+        val reason = FaroLocationRequestReason.fromWire(reasonRaw)
+        val decision = FaroLocationPolicy.decideRequest(
+            reason = reason,
+            appLocked = isFaroLocationBlockedByLock(),
+            inForeground = isActivityInForeground(),
+            requestInFlight = (faroLocationHelper?.isInFlight == true) || pendingFaroLocationReason != null,
+            permissionState = resolveFaroLocationPermissionState(),
+            allowPrompt = allowPrompt,
+            lastFixMs = lastFixMs,
+            nowMs = System.currentTimeMillis()
+        )
+        val safeReason = reason ?: FaroLocationRequestReason.MANUAL
+        when (decision.action) {
+            FaroLocationAction.START_FIX -> startFaroLocationFix(safeReason)
+            FaroLocationAction.REQUEST_PERMISSION -> {
+                try {
+                    pendingFaroLocationReason = safeReason
+                    markFaroLocationRequested()
+                    markTransientInternalFlow(hasCallback = true)
+                    faroLocationPermissionLauncher.launch(FaroLocationPolicy.REQUESTED_PERMISSIONS.toTypedArray())
+                } catch (_: Exception) {
+                    pendingFaroLocationReason = null
+                    clearTransientInternalFlow()
+                    dispatchFaroLocationError(FaroLocationError.ERROR, safeReason)
+                }
+            }
+            FaroLocationAction.REJECT -> dispatchFaroLocationError(decision.error ?: FaroLocationError.ERROR, safeReason)
+        }
+    }
+
+    private fun startFaroLocationFix(reason: FaroLocationRequestReason) {
+        if (isFaroLocationBlockedByLock()) {
+            dispatchFaroLocationError(FaroLocationError.APP_LOCKED, reason)
+            return
+        }
+        if (!isActivityInForeground()) {
+            dispatchFaroLocationError(FaroLocationError.NOT_FOREGROUND, reason)
+            return
+        }
+        obtainFaroLocationHelper().start(hasFaroFineLocation(), hasFaroCoarseLocation()) { outcome ->
+            when (outcome) {
+                is FaroLocationOutcome.Success -> {
+                    // Ricontrollo finale: se nel frattempo l'app si è bloccata, le coordinate vengono scartate
+                    if (isFaroLocationBlockedByLock()) {
+                        dispatchFaroLocationError(FaroLocationError.APP_LOCKED, reason)
+                    } else {
+                        dispatchFaroLocationSuccess(outcome.fix, reason)
+                    }
+                }
+                is FaroLocationOutcome.Failure -> dispatchFaroLocationError(outcome.error, reason)
+            }
+        }
+    }
+
+    private fun cancelFaroLocationFixInternal(notifyJs: Boolean = true) {
+        val helper = faroLocationHelper ?: return
+        if (!helper.isInFlight) return
+        helper.cancel(notify = notifyJs)
+    }
+
+    private fun dispatchFaroLocationSuccess(fix: FaroSanitizedFix, reason: FaroLocationRequestReason) {
+        val payload = JSONObject().apply {
+            put("ok", true)
+            put("reason", reason.wireValue)
+            put("lat", fix.lat)
+            put("lon", fix.lon)
+            if (fix.accuracyM != null) put("accuracyM", fix.accuracyM)
+            put("precision", fix.precision)
+            put("provider", fix.provider)
+            put("fixTimeMs", fix.fixTimeMs)
+            put("receivedAtMs", System.currentTimeMillis())
+            put("permission", resolveFaroLocationPermissionState().wireValue)
+        }
+        deliverFaroLocationPayload(payload)
+    }
+
+    private fun dispatchFaroLocationError(error: FaroLocationError, reason: FaroLocationRequestReason) {
+        val payload = JSONObject().apply {
+            put("ok", false)
+            put("reason", reason.wireValue)
+            put("error", error.wireValue)
+            put("permission", resolveFaroLocationPermissionState().wireValue)
+            put("locationEnabled", faroLocationHelper?.isLocationEnabled() ?: false)
+        }
+        deliverFaroLocationPayload(payload)
+    }
+
+    private fun deliverFaroLocationPayload(payload: JSONObject) {
+        val arg = JSONObject.quote(payload.toString())
+        runOnUiThread {
+            if (pageLoaded && !isFinishing && !isDestroyed) {
+                webView.evaluateJavascript(
+                    "window.onNativeFaroLocationResult && window.onNativeFaroLocationResult($arg);",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun pushAppForegroundToJs() {
+        runOnUiThread {
+            if (pageLoaded) {
+                webView.evaluateJavascript(
+                    "window.onNativeAppForeground && window.onNativeAppForeground();",
+                    null
+                )
+            }
+        }
+    }
+
+    private fun openFaroLocationSourceSettings() {
+        try {
+            markTransientInternalFlow(hasCallback = false)
+            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        } catch (_: Exception) {
+            clearTransientInternalFlow()
+        }
+    }
+
+    private fun openFaroAppDetailsSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            markTransientInternalFlow(hasCallback = false)
+            startActivity(intent)
+        } catch (_: Exception) {
+            clearTransientInternalFlow()
+        }
+    }
+
     inner class AndroidBridge {
 
         @JavascriptInterface
         fun isNativeApp(): Boolean = true
+
+        @JavascriptInterface
+        fun getFaroLocationState(): String = buildFaroLocationStateJson().toString()
+
+        /** reason: "manual" (prompt consentito) oppure "auto_24h" (mai prompt). */
+        @JavascriptInterface
+        fun requestFaroLocation(reason: String, lastFixMs: Double) {
+            val last = if (lastFixMs.isFinite()) lastFixMs.toLong() else 0L
+            runOnUiThread {
+                handleFaroLocationRequest(reason, last, allowPrompt = true)
+            }
+        }
+
+        @JavascriptInterface
+        fun cancelFaroLocation() {
+            runOnUiThread {
+                pendingFaroLocationReason = null
+                cancelFaroLocationFixInternal(notifyJs = false)
+            }
+        }
+
+        @JavascriptInterface
+        fun openFaroLocationSettings() {
+            runOnUiThread { openFaroLocationSourceSettings() }
+        }
+
+        @JavascriptInterface
+        fun openFaroAppSettings() {
+            runOnUiThread { openFaroAppDetailsSettings() }
+        }
 
         @JavascriptInterface
         fun syncAutoLockConfig(pinConfigured: Boolean, timeoutSeconds: Int, lockOnScreenOff: Boolean) {

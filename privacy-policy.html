@@ -113,7 +113,7 @@
     <div class="badge">🌿 Un Passo Alla Volta</div>
     <h1>Informativa sulla Privacy</h1>
     <div class="meta">
-      <strong>Ultimo aggiornamento / Last updated:</strong> 2 dicembre 2026<br />
+      <strong>Ultimo aggiornamento / Last updated:</strong> 3 dicembre 2026<br />
       <strong>Titolare / Sviluppatore:</strong> Otryno — Contatto: <code>otryno@gmail.com</code>
     </div>
 
@@ -145,7 +145,7 @@
     </ul>
     <ul>
       <li>I dati non vengono inviati a server esterni gestiti dallo sviluppatore.</li>
-      <li>Puoi esportare o ripristinare i tuoi dati in autonomia tramite le funzioni di backup/esportazione dell'app. I file di backup JSON o i report HTML generati vengono salvati o condivisi tramite gli strumenti che scegli tu e non includono foto/video salvati in <code>IndexedDB</code> né il PIN.</li>
+      <li>Puoi esportare o ripristinare i tuoi dati in autonomia tramite le funzioni di backup/esportazione dell'app. I file di backup JSON o i report HTML generati vengono salvati o condivisi tramite gli strumenti che scegli tu e non includono foto/video salvati in <code>IndexedDB</code>, il PIN né le coordinate GPS.</li>
       <li>L'archiviazione locale non è cifrata a livello di database personalizzato: il PIN, la chiave di recupero e la biometria proteggono l'accesso dall'interfaccia dell'app (con protezione <code>FLAG_SECURE</code> per schermate recenti e screenshot quando il PIN è attivo).</li>
     </ul>
 
@@ -167,12 +167,28 @@
       Le scorciatoie di chiamata o SMS (incluso il pulsante rapido per i numeri di emergenza — configurabili in base al proprio Paese, predefiniti 112/1522 — o per un contatto fidato salvato da te) avviano le applicazioni telefoniche o di messaggistica del dispositivo solo su tua azione esplicita. Le notifiche locali e la sveglia servono unicamente per i promemoria che imposti nell'app. Sulle schermate di blocco, le notifiche dei medicinali mostrano testo generico per tutelare la tua riservatezza.
     </p>
 
-    <h2>6. Finalità non mediche</h2>
+    <h2>6. Posizione (facoltativa, solo tema «Il Faro»)</h2>
+    <p>
+      Il tema <em>Il Faro</em> può calcolare alba e tramonto reali per il luogo in cui ti trovi. La posizione è <strong>del tutto facoltativa</strong>: l'app non la richiede finché non scegli esplicitamente una modalità GPS nelle impostazioni del tema. Puoi scegliere tra:
+    </p>
+    <ul>
+      <li><strong>GPS una tantum</strong>: un singolo rilevamento, solo quando lo richiedi tu;</li>
+      <li><strong>GPS ogni 24 ore</strong>: un rilevamento singolo quando apri l'app o torni in primo piano e sono trascorse almeno 24 ore dall'ultimo. Non esiste alcun tracciamento continuo e <strong>nessuna posizione viene rilevata in background</strong> (l'app non richiede il permesso di posizione in background);</li>
+      <li><strong>Città manuale</strong>: scegli una città da un catalogo offline, senza usare il GPS e senza alcun permesso.</li>
+    </ul>
+    <p>
+      Se scegli il GPS, Android ti chiede il permesso di posizione (approssimativa e/o precisa: puoi concedere anche solo quella approssimativa). Le coordinate sono usate solo sul dispositivo per calcolare il ciclo solare, vengono salvate solo localmente, <strong>non vengono mai inviate a server né condivise</strong> e <strong>non sono incluse nei backup/esportazioni</strong> (il backup può contenere solo la città scelta manualmente). Nessun servizio di terze parti o Google Play Services aggiuntivo è usato per la posizione.
+    </p>
+    <p>
+      Puoi in ogni momento passare alla città manuale o toccare «Revoca consenso e cancella coordinate»: le coordinate GPS salvate vengono cancellate subito. Il permesso di sistema può essere modificato dalle impostazioni Android. Se il permesso è negato o revocato, o i servizi di localizzazione sono disattivati, l'app mantiene l'ultima posizione valida (se presente) o la curva solare predefinita.
+    </p>
+
+    <h2>7. Finalità non mediche</h2>
     <p>
       <em>Un Passo Alla Volta</em> è uno strumento di organizzazione, riflessione e benessere personale. Non fornisce consulenza medica, diagnosi, prescrizioni o trattamenti sanitari e non sostituisce il parere di medici o professionisti della salute mentale. I promemoria medicinali sono un semplice ausilio organizzativo locale e non garantiscono la consegna in condizioni di risparmio energetico estremo o permessi negati.
     </p>
 
-    <h2>7. Contatti</h2>
+    <h2>8. Contatti</h2>
     <p>
       Per qualsiasi domanda relativa a questa informativa o all'applicazione puoi scrivere a <code>otryno@gmail.com</code>.
     </p>
@@ -189,6 +205,7 @@
         <li><strong>Local storage:</strong> stored exclusively on your device via WebView <code>localStorage</code>, <code>IndexedDB</code> (media), and Android <code>SharedPreferences</code> (needed for local alarms, mood notifications, and medicine reminders when the app is closed). Temporary export/video cache files are automatically cleaned on app startup.</li>
         <li><strong>PIN &amp; Biometrics:</strong> verified strictly on-device; PIN/recovery secrets are stored locally as PBKDF2-SHA256 hashes, and biometric authentication is handled solely by Android. When PIN lock is enabled, screenshot/recents protection (<code>FLAG_SECURE</code>) is activated.</li>
         <li><strong>Optional Tip Jar (Google Play Billing):</strong> the app is free and ad-free. Voluntary in-app contributions use Google Play Billing; Google processes payment and technical billing/fraud-prevention telemetry under Google's own privacy policy. The developer never sees your payment credentials.</li>
+        <li><strong>Optional location (Il Faro theme only):</strong> the app never asks for location until you explicitly choose a GPS mode in the theme settings: <em>GPS once</em> (a single fix on request), <em>GPS every 24 hours</em> (a single fix when you open the app or return to it, at most once per 24 hours; no continuous tracking and <strong>no background location</strong>, the background-location permission is never requested), or <em>Manual city</em> (offline catalogue, no permission). Android's approximate or precise location is supported. Coordinates are used only on-device to compute sunrise/sunset, stored only locally, <strong>never sent to any server</strong> and <strong>never included in backups or exports</strong> (only a manually chosen city may be). You can switch to manual city or tap “Revoke consent and delete coordinates” at any time to delete stored coordinates immediately; system permission can be changed in Android settings. If permission is denied/revoked or location services are off, the last valid position (if any) or the default solar curve is used.</li>
         <li><strong>Non-medical notice:</strong> this app is a personal organization tool and does not provide medical advice, diagnosis, or treatment.</li>
       </ul>
     </section>
