@@ -193,7 +193,8 @@ object MedicineReminderManager {
         context: Context,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault(),
-        isBoot: Boolean = false
+        isBoot: Boolean = false,
+        deliverInWindow: Boolean = isBoot
     ) {
         cancelAllTriggerAlarmsV2(context)
         cancelAllExpiryAlarmsV2(context)
@@ -234,9 +235,12 @@ object MedicineReminderManager {
             )
         }
 
-        // Only deliver if strictly inside the 30-minute window, unanswered, and eligible
-        plan.deliverNow.forEach { activeDose ->
-            deliverDoseNotificationV2(context, config.audio, activeDose, nowMillis)
+        // Only deliver in-window doses on device reboot (when OS cleared the shade).
+        // Never fire retroactive deliveries on manual clock/timezone changes or app updates.
+        if (deliverInWindow) {
+            plan.deliverNow.forEach { activeDose ->
+                deliverDoseNotificationV2(context, config.audio, activeDose, nowMillis)
+            }
         }
 
         // For non-boot events (TIME_CHANGED, TIMEZONE_CHANGED, MY_PACKAGE_REPLACED, exact-alarm change),
@@ -296,6 +300,7 @@ object MedicineReminderManager {
         var deliveredKeys = MedicineReminderStore.getDeliveredOccurrenceKeysV2(context, nowMillis)
         val slotsToRearm = linkedMapOf<Pair<String, Int>, Long>()
         var rearmedEarlyReturn = false
+        var shouldRunCoalescing = false
 
         try {
             if (med != null && medSlot in 0 until MedicineReminderEngine.MAX_ACTIVE_MEDICINES) {
@@ -324,6 +329,7 @@ object MedicineReminderManager {
                 )
                 when (evaluation) {
                     TriggerEvaluation.SHOULD_SHOW -> {
+                        shouldRunCoalescing = true
                         if (deliverDoseNotificationV2(context, config.audio, primaryDose, nowMillis)) {
                             deliveredKeys = deliveredKeys + primaryDose.occurrenceKey
                         }
@@ -350,23 +356,26 @@ object MedicineReminderManager {
                 MedDebugLog.w(context, "TRIGGER_V2_SKIP unknownOrInactive medId=$medId slot=$medSlot")
             }
 
-            // Idempotent coalescing: deliver any other active medicine doses due in the current window
-            val coalescedDue = MedicineReminderEngine.computeCoalescedDueDosesV2(
-                config = config,
-                nowMillis = nowMillis,
-                answeredDoseKeys = answeredKeys,
-                deliveredOccurrenceKeys = deliveredKeys,
-                zoneId = zoneId
-            )
-            if (coalescedDue.isNotEmpty()) {
-                MedDebugLog.d(context, "TRIGGER_V2_COALESCE count=${coalescedDue.size}")
-                coalescedDue.forEach { extraDose ->
-                    if (deliverDoseNotificationV2(context, config.audio, extraDose, nowMillis)) {
-                        deliveredKeys = deliveredKeys + extraDose.occurrenceKey
+            // Idempotent coalescing: only run when a legitimate in-window trigger fired.
+            // Expired/stale triggers (e.g. after manual clock advance) must never trigger coalesced bursts.
+            if (shouldRunCoalescing) {
+                val coalescedDue = MedicineReminderEngine.computeCoalescedDueDosesV2(
+                    config = config,
+                    nowMillis = nowMillis,
+                    answeredDoseKeys = answeredKeys,
+                    deliveredOccurrenceKeys = deliveredKeys,
+                    zoneId = zoneId
+                )
+                if (coalescedDue.isNotEmpty()) {
+                    MedDebugLog.d(context, "TRIGGER_V2_COALESCE count=${coalescedDue.size}")
+                    coalescedDue.forEach { extraDose ->
+                        if (deliverDoseNotificationV2(context, config.audio, extraDose, nowMillis)) {
+                            deliveredKeys = deliveredKeys + extraDose.occurrenceKey
+                        }
+                        val slotKey = extraDose.medId to extraDose.doseIndex
+                        val prevAfter = slotsToRearm[slotKey] ?: 0L
+                        slotsToRearm[slotKey] = maxOf(prevAfter, nowMillis, extraDose.scheduledAtMillis)
                     }
-                    val slotKey = extraDose.medId to extraDose.doseIndex
-                    val prevAfter = slotsToRearm[slotKey] ?: 0L
-                    slotsToRearm[slotKey] = maxOf(prevAfter, nowMillis, extraDose.scheduledAtMillis)
                 }
             }
         } finally {

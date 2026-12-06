@@ -16,6 +16,22 @@ data class MoodReminderTimes(
     val sera: String = AlarmScheduler.DEFAULT_MOOD_SERA
 )
 
+enum class ScheduledTriggerDecision {
+    DELIVER,
+    SKIP_DISABLED,
+    SKIP_EXPIRED,
+    SKIP_TOO_EARLY,
+    SKIP_ALREADY_DELIVERED
+}
+
+enum class RescheduleTriggerSource {
+    BOOT_COMPLETED,
+    TIME_CHANGED,
+    TIMEZONE_CHANGED,
+    PACKAGE_REPLACED,
+    EXACT_ALARM_PERMISSION_CHANGED
+}
+
 object AlarmScheduler {
     private const val PREFS_NAME = "un_passo_native_prefs"
     private const val KEY_ALARM_ENABLED = "alarm_enabled"
@@ -34,6 +50,14 @@ object AlarmScheduler {
     private const val KEY_ALARM_LAST_BLOCKED_REASON = "alarm_last_blocked_reason"
     private const val KEY_ALARM_LAST_BLOCKED_AT = "alarm_last_blocked_at"
     private const val KEY_NOTIF_PERM_REQUESTED = "notif_perm_requested"
+    private const val KEY_ALARM_SCHEDULED_MILLIS = "alarm_scheduled_millis"
+    private const val KEY_ALARM_LAST_DELIVERED_MILLIS = "alarm_last_delivered_millis"
+    private const val KEY_MOOD_SCHEDULED_PREFIX = "mood_scheduled_millis_"
+    private const val KEY_MOOD_LAST_DELIVERED_PREFIX = "mood_last_delivered_millis_"
+
+    const val EXTRA_SCHEDULED_TRIGGER_MILLIS = "scheduled_trigger_millis"
+    const val ALARM_VALIDITY_WINDOW_MILLIS: Long = 30L * 60L * 1000L
+    const val ALARM_EARLY_TOLERANCE_MILLIS: Long = 60L * 1000L
 
     const val DEFAULT_MOOD_MATTINO = "10:30"
     const val DEFAULT_MOOD_POMERIGGIO = "16:00"
@@ -88,6 +112,7 @@ object AlarmScheduler {
                     .putBoolean(KEY_ALARM_ENABLED, false)
                     .remove(KEY_ALARM_LAST_BLOCKED_REASON)
                     .remove(KEY_ALARM_LAST_BLOCKED_AT)
+                    .remove(KEY_ALARM_SCHEDULED_MILLIS)
                     .apply()
                 val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val intent = Intent(context, AlarmReceiver::class.java).apply {
@@ -228,6 +253,14 @@ object AlarmScheduler {
         scheduleMorningAlarmInternal(context, hour, minute, forceNextDay = true)
     }
 
+    fun rescheduleMorningAlarmNextFuture(context: Context) {
+        val p = prefs(context)
+        if (!p.getBoolean(KEY_ALARM_ENABLED, false)) return
+        val hour = p.getInt(KEY_ALARM_HOUR, 8)
+        val minute = p.getInt(KEY_ALARM_MINUTE, 0)
+        scheduleMorningAlarmInternal(context, hour, minute, forceNextDay = false)
+    }
+
     private fun scheduleMorningAlarmInternal(
         context: Context,
         hour: Int,
@@ -236,9 +269,11 @@ object AlarmScheduler {
     ) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val triggerAtMillis = computeNextTriggerMillis(hour, minute, forceNextDay)
+        prefs(context).edit().putLong(KEY_ALARM_SCHEDULED_MILLIS, triggerAtMillis).apply()
 
         val broadcastIntent = Intent(context, AlarmReceiver::class.java).apply {
             action = AlarmReceiver.ACTION_MORNING_ALARM
+            putExtra(EXTRA_SCHEDULED_TRIGGER_MILLIS, triggerAtMillis)
         }
         val operation = PendingIntent.getBroadcast(
             context,
@@ -246,6 +281,7 @@ object AlarmScheduler {
             broadcastIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        am.cancel(operation)
 
         val showIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -346,22 +382,45 @@ object AlarmScheduler {
     }
 
     fun rescheduleMoodSlotForTomorrow(context: Context, action: String) {
+        rescheduleMoodSlotInternal(context, action, forceNextDay = true)
+    }
+
+    fun rescheduleMoodSlotNextFuture(context: Context, action: String) {
+        rescheduleMoodSlotInternal(context, action, forceNextDay = false)
+    }
+
+    private fun rescheduleMoodSlotInternal(context: Context, action: String, forceNextDay: Boolean) {
         if (!prefs(context).getBoolean(KEY_MOOD_ENABLED, false)) return
         val saved = loadSavedMoodTimes(context)
         when (action) {
             AlarmReceiver.ACTION_MOOD_MORNING -> {
                 val (h, m) = parseHourMinute(saved.mattino, 10, 30)
-                scheduleMoodSlot(context, action, REQ_MOOD_MORNING, h, m, true)
+                scheduleMoodSlot(context, action, REQ_MOOD_MORNING, h, m, forceNextDay)
             }
             AlarmReceiver.ACTION_MOOD_AFTERNOON -> {
                 val (h, m) = parseHourMinute(saved.pomeriggio, 16, 0)
-                scheduleMoodSlot(context, action, REQ_MOOD_AFTERNOON, h, m, true)
+                scheduleMoodSlot(context, action, REQ_MOOD_AFTERNOON, h, m, forceNextDay)
             }
             AlarmReceiver.ACTION_MOOD_EVENING -> {
                 val (h, m) = parseHourMinute(saved.sera, 21, 30)
-                scheduleMoodSlot(context, action, REQ_MOOD_EVENING, h, m, true)
+                scheduleMoodSlot(context, action, REQ_MOOD_EVENING, h, m, forceNextDay)
             }
         }
+    }
+
+    fun cancelMoodSlotByAction(context: Context, action: String) {
+        when (action) {
+            AlarmReceiver.ACTION_MOOD_MORNING -> cancelMoodSlot(context, action, REQ_MOOD_MORNING)
+            AlarmReceiver.ACTION_MOOD_AFTERNOON -> cancelMoodSlot(context, action, REQ_MOOD_AFTERNOON)
+            AlarmReceiver.ACTION_MOOD_EVENING -> cancelMoodSlot(context, action, REQ_MOOD_EVENING)
+        }
+    }
+
+    private fun moodSlotKey(action: String): String = when (action) {
+        AlarmReceiver.ACTION_MOOD_MORNING -> "morning"
+        AlarmReceiver.ACTION_MOOD_AFTERNOON -> "afternoon"
+        AlarmReceiver.ACTION_MOOD_EVENING -> "evening"
+        else -> "unknown"
     }
 
     private fun scheduleMoodSlot(
@@ -374,7 +433,11 @@ object AlarmScheduler {
     ) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val triggerAtMillis = computeNextTriggerMillis(hour, minute, forceNextDay)
-        val intent = Intent(context, AlarmReceiver::class.java).apply { this.action = action }
+        prefs(context).edit().putLong(KEY_MOOD_SCHEDULED_PREFIX + moodSlotKey(action), triggerAtMillis).apply()
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            this.action = action
+            putExtra(EXTRA_SCHEDULED_TRIGGER_MILLIS, triggerAtMillis)
+        }
         val pi = PendingIntent.getBroadcast(
             context,
             reqCode,
@@ -395,6 +458,7 @@ object AlarmScheduler {
     }
 
     private fun cancelMoodSlot(context: Context, action: String, reqCode: Int) {
+        prefs(context).edit().remove(KEY_MOOD_SCHEDULED_PREFIX + moodSlotKey(action)).apply()
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AlarmReceiver::class.java).apply { this.action = action }
         val pi = PendingIntent.getBroadcast(
@@ -406,17 +470,179 @@ object AlarmScheduler {
         am.cancel(pi)
     }
 
-    fun rescheduleAllFromPrefs(context: Context, isBoot: Boolean = false) {
+    /**
+     * Pure JVM-testable policy: determines whether in-window medicine notifications
+     * may be delivered immediately during a system reschedule.
+     * Only BOOT_COMPLETED restores active notifications cleared by device reboot.
+     * Clock/timezone changes, app updates, or permission changes never fire retroactive bursts.
+     */
+    internal fun shouldDeliverInWindowMedicinesOnReschedule(source: RescheduleTriggerSource): Boolean {
+        return source == RescheduleTriggerSource.BOOT_COMPLETED
+    }
+
+    /**
+     * Pure JVM-testable staleness & deduplication gate for morning alarm and mood reminders.
+     * Prevents stale RTC_WAKEUP alarms (e.g. fired immediately after advancing the system clock
+     * by days or hours) and duplicate deliveries from triggering obsolete notifications.
+     */
+    internal fun evaluateScheduledAlarmTrigger(
+        enabled: Boolean,
+        scheduledAtMillis: Long?,
+        nowMillis: Long,
+        lastDeliveredOccurrenceMillis: Long?,
+        slotHour: Int? = null,
+        slotMinute: Int? = null,
+        timeZone: TimeZone = TimeZone.getDefault(),
+        validityWindowMillis: Long = ALARM_VALIDITY_WINDOW_MILLIS,
+        earlyToleranceMillis: Long = ALARM_EARLY_TOLERANCE_MILLIS
+    ): ScheduledTriggerDecision {
+        if (!enabled) return ScheduledTriggerDecision.SKIP_DISABLED
+        if (scheduledAtMillis != null && scheduledAtMillis > 0L) {
+            if (lastDeliveredOccurrenceMillis != null && lastDeliveredOccurrenceMillis == scheduledAtMillis) {
+                return ScheduledTriggerDecision.SKIP_ALREADY_DELIVERED
+            }
+            if (nowMillis >= scheduledAtMillis + validityWindowMillis) {
+                return ScheduledTriggerDecision.SKIP_EXPIRED
+            }
+            if (nowMillis < scheduledAtMillis - earlyToleranceMillis) {
+                return ScheduledTriggerDecision.SKIP_TOO_EARLY
+            }
+            return ScheduledTriggerDecision.DELIVER
+        }
+        // Fallback for legacy PendingIntents scheduled before EXTRA_SCHEDULED_TRIGGER_MILLIS existed:
+        // verify that current local clock is within [slot - earlyTolerance, slot + validityWindow).
+        if (slotHour != null && slotMinute != null) {
+            if (!isWithinDailySlotWindow(slotHour, slotMinute, nowMillis, timeZone, validityWindowMillis, earlyToleranceMillis)) {
+                return ScheduledTriggerDecision.SKIP_EXPIRED
+            }
+        }
+        return ScheduledTriggerDecision.DELIVER
+    }
+
+    internal fun isWithinDailySlotWindow(
+        hour: Int,
+        minute: Int,
+        nowMillis: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+        validityWindowMillis: Long = ALARM_VALIDITY_WINDOW_MILLIS,
+        earlyToleranceMillis: Long = ALARM_EARLY_TOLERANCE_MILLIS
+    ): Boolean {
+        val base = Calendar.getInstance(timeZone).apply {
+            timeInMillis = nowMillis
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        // Check yesterday, today, tomorrow to handle midnight rollover (e.g. 23:55 slot at 00:10)
+        for (dayOffset in -1..1) {
+            val candidate = (base.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, dayOffset) }.timeInMillis
+            if (nowMillis >= candidate - earlyToleranceMillis && nowMillis < candidate + validityWindowMillis) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun evaluateMorningAlarmTrigger(
+        context: Context,
+        intent: Intent,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Pair<ScheduledTriggerDecision, Long?> {
+        val p = prefs(context)
+        val enabled = p.getBoolean(KEY_ALARM_ENABLED, false)
+        val extraMs = intent.getLongExtra(EXTRA_SCHEDULED_TRIGGER_MILLIS, -1L)
+        val storedMs = p.getLong(KEY_ALARM_SCHEDULED_MILLIS, -1L)
+        val scheduledMs = when {
+            extraMs > 0L -> extraMs
+            storedMs > 0L -> storedMs
+            else -> null
+        }
+        val lastDelivered = p.getLong(KEY_ALARM_LAST_DELIVERED_MILLIS, -1L).takeIf { it > 0L }
+        val hour = p.getInt(KEY_ALARM_HOUR, 8)
+        val minute = p.getInt(KEY_ALARM_MINUTE, 0)
+        val decision = evaluateScheduledAlarmTrigger(
+            enabled = enabled,
+            scheduledAtMillis = scheduledMs,
+            nowMillis = nowMillis,
+            lastDeliveredOccurrenceMillis = lastDelivered,
+            slotHour = hour,
+            slotMinute = minute
+        )
+        return decision to scheduledMs
+    }
+
+    fun markMorningAlarmDelivered(context: Context, scheduledAtMillis: Long?, nowMillis: Long = System.currentTimeMillis()) {
+        val value = scheduledAtMillis?.takeIf { it > 0L } ?: nowMillis
+        prefs(context).edit().putLong(KEY_ALARM_LAST_DELIVERED_MILLIS, value).apply()
+    }
+
+    fun evaluateMoodTrigger(
+        context: Context,
+        action: String,
+        intent: Intent,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Pair<ScheduledTriggerDecision, Long?> {
+        val p = prefs(context)
+        val enabled = p.getBoolean(KEY_MOOD_ENABLED, false)
+        val slotKey = moodSlotKey(action)
+        val extraMs = intent.getLongExtra(EXTRA_SCHEDULED_TRIGGER_MILLIS, -1L)
+        val storedMs = p.getLong(KEY_MOOD_SCHEDULED_PREFIX + slotKey, -1L)
+        val scheduledMs = when {
+            extraMs > 0L -> extraMs
+            storedMs > 0L -> storedMs
+            else -> null
+        }
+        val lastDelivered = p.getLong(KEY_MOOD_LAST_DELIVERED_PREFIX + slotKey, -1L).takeIf { it > 0L }
+        val saved = loadSavedMoodTimes(context)
+        val (hour, minute) = when (action) {
+            AlarmReceiver.ACTION_MOOD_MORNING -> parseHourMinute(saved.mattino, 10, 30)
+            AlarmReceiver.ACTION_MOOD_AFTERNOON -> parseHourMinute(saved.pomeriggio, 16, 0)
+            AlarmReceiver.ACTION_MOOD_EVENING -> parseHourMinute(saved.sera, 21, 30)
+            else -> 10 to 30
+        }
+        val decision = evaluateScheduledAlarmTrigger(
+            enabled = enabled,
+            scheduledAtMillis = scheduledMs,
+            nowMillis = nowMillis,
+            lastDeliveredOccurrenceMillis = lastDelivered,
+            slotHour = hour,
+            slotMinute = minute
+        )
+        return decision to scheduledMs
+    }
+
+    fun markMoodSlotDelivered(context: Context, action: String, scheduledAtMillis: Long?, nowMillis: Long = System.currentTimeMillis()) {
+        val value = scheduledAtMillis?.takeIf { it > 0L } ?: nowMillis
+        prefs(context).edit().putLong(KEY_MOOD_LAST_DELIVERED_PREFIX + moodSlotKey(action), value).apply()
+    }
+
+    fun rescheduleAllFromPrefs(
+        context: Context,
+        isBoot: Boolean = false,
+        source: RescheduleTriggerSource = if (isBoot) RescheduleTriggerSource.BOOT_COMPLETED else RescheduleTriggerSource.EXACT_ALARM_PERMISSION_CHANGED
+    ) {
         val p = prefs(context)
         if (p.getBoolean(KEY_ALARM_ENABLED, false)) {
             val hour = p.getInt(KEY_ALARM_HOUR, 8)
             val minute = p.getInt(KEY_ALARM_MINUTE, 0)
             scheduleMorningAlarmInternal(context, hour, minute, forceNextDay = false)
+        } else {
+            cancelMorningAlarm(context)
         }
         if (p.getBoolean(KEY_MOOD_ENABLED, false)) {
             saveAndScheduleMoodReminders(context, true)
+        } else {
+            cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_MORNING, REQ_MOOD_MORNING)
+            cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_AFTERNOON, REQ_MOOD_AFTERNOON)
+            cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_EVENING, REQ_MOOD_EVENING)
         }
-        MedicineReminderManager.handleBootReschedule(context, isBoot = isBoot)
+        val deliverInWindow = shouldDeliverInWindowMedicinesOnReschedule(source)
+        MedicineReminderManager.handleBootReschedule(
+            context,
+            isBoot = isBoot,
+            deliverInWindow = deliverInWindow
+        )
     }
 
     /**

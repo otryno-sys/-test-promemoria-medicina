@@ -802,4 +802,154 @@ class AppAppearanceAndAlarmTest {
         assertEquals(AppLockPolicy.DEFAULT_TIMEOUT_SECONDS, AppLockPolicy.sanitizeTimeoutSeconds(-5L))
         assertEquals(AppLockPolicy.DEFAULT_TIMEOUT_SECONDS, AppLockPolicy.sanitizeTimeoutSeconds(99999L))
     }
+
+    @Test
+    fun scheduledAlarmTrigger_blocksStaleBurstAfterManualClockAdvanceBy10Days() {
+        val tz = java.util.TimeZone.getTimeZone("Europe/Rome")
+        fun calMillis(year: Int, monthZero: Int, day: Int, h: Int, m: Int, s: Int = 0): Long {
+            return java.util.Calendar.getInstance(tz).apply {
+                set(year, monthZero, day, h, m, s)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+
+        // Morning alarm and 3 mood slots scheduled for Dec 6
+        val morningSched = calMillis(2026, java.util.Calendar.DECEMBER, 6, 8, 0)
+        val moodMorningSched = calMillis(2026, java.util.Calendar.DECEMBER, 6, 10, 30)
+        val moodAfternoonSched = calMillis(2026, java.util.Calendar.DECEMBER, 6, 16, 0)
+        val moodEveningSched = calMillis(2026, java.util.Calendar.DECEMBER, 6, 21, 30)
+
+        // User advances device clock manually by +10 days to Dec 16 12:00
+        val nowAfterAdvance = calMillis(2026, java.util.Calendar.DECEMBER, 16, 12, 0)
+
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, morningSched, nowAfterAdvance, null, 8, 0, tz)
+        )
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, moodMorningSched, nowAfterAdvance, null, 10, 30, tz)
+        )
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, moodAfternoonSched, nowAfterAdvance, null, 16, 0, tz)
+        )
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, moodEveningSched, nowAfterAdvance, null, 21, 30, tz)
+        )
+
+        // Next future rescheduling (forceNextDay=false) keeps future slots regular:
+        // 08:00 & 10:30 -> Dec 17; 16:00 & 21:30 -> Dec 16
+        assertEquals(
+            calMillis(2026, java.util.Calendar.DECEMBER, 17, 8, 0),
+            AlarmScheduler.computeNextTriggerMillis(8, 0, forceNextDay = false, nowMillis = nowAfterAdvance, timeZone = tz)
+        )
+        assertEquals(
+            calMillis(2026, java.util.Calendar.DECEMBER, 16, 16, 0),
+            AlarmScheduler.computeNextTriggerMillis(16, 0, forceNextDay = false, nowMillis = nowAfterAdvance, timeZone = tz)
+        )
+    }
+
+    @Test
+    fun scheduledAlarmTrigger_handlesClockBackwardDuplicateDisabledAndRegularWindow() {
+        val tz = java.util.TimeZone.getTimeZone("UTC")
+        fun calMillis(day: Int, h: Int, m: Int, s: Int = 0): Long {
+            return java.util.Calendar.getInstance(tz).apply {
+                set(2026, java.util.Calendar.DECEMBER, day, h, m, s)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+
+        val scheduled = calMillis(10, 8, 0, 0)
+
+        // Regular firing: 30s early, exact, and +29m59s -> DELIVER
+        assertEquals(
+            ScheduledTriggerDecision.DELIVER,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, calMillis(10, 7, 59, 30), null, 8, 0, tz)
+        )
+        assertEquals(
+            ScheduledTriggerDecision.DELIVER,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, scheduled, null, 8, 0, tz)
+        )
+        assertEquals(
+            ScheduledTriggerDecision.DELIVER,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, calMillis(10, 8, 29, 59), null, 8, 0, tz)
+        )
+
+        // Exact expiry boundary (+30m) -> SKIP_EXPIRED
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, calMillis(10, 8, 30, 0), null, 8, 0, tz)
+        )
+
+        // Clock moved backward (e.g. 2 minutes before or 5 days before) -> SKIP_TOO_EARLY
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_TOO_EARLY,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, calMillis(10, 7, 58, 0), null, 8, 0, tz)
+        )
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_TOO_EARLY,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, calMillis(5, 8, 0, 0), null, 8, 0, tz)
+        )
+
+        // Already delivered same occurrence -> SKIP_ALREADY_DELIVERED
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_ALREADY_DELIVERED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduled, calMillis(10, 8, 1, 0), scheduled, 8, 0, tz)
+        )
+
+        // Disabled -> SKIP_DISABLED
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_DISABLED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(false, scheduled, scheduled, null, 8, 0, tz)
+        )
+    }
+
+    @Test
+    fun scheduledAlarmTrigger_legacyFallbackAndTimezoneChange() {
+        val rome = java.util.TimeZone.getTimeZone("Europe/Rome")
+        val ny = java.util.TimeZone.getTimeZone("America/New_York")
+        fun calMillis(tz: java.util.TimeZone, day: Int, h: Int, m: Int): Long {
+            return java.util.Calendar.getInstance(tz).apply {
+                set(2026, java.util.Calendar.DECEMBER, day, h, m, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+        }
+
+        // Legacy PendingIntent without scheduledAtMillis:
+        // At 12:00 local time, an 08:00 slot is outside [07:59, 08:30) -> SKIP_EXPIRED
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, null, calMillis(rome, 16, 12, 0), null, 8, 0, rome)
+        )
+        // At 08:15 local time, an 08:00 slot is inside [07:59, 08:30) -> DELIVER
+        assertEquals(
+            ScheduledTriggerDecision.DELIVER,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, null, calMillis(rome, 16, 8, 15), null, 8, 0, rome)
+        )
+        // Midnight rollover for 23:55 slot firing at 00:10 -> DELIVER
+        assertEquals(
+            ScheduledTriggerDecision.DELIVER,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, null, calMillis(rome, 17, 0, 10), null, 23, 55, rome)
+        )
+
+        // Timezone change: alarm scheduled for 08:00 Rome is 02:00 NY; at 10:00 NY (16:00 Rome) it is stale -> SKIP_EXPIRED
+        val scheduledRome = calMillis(rome, 10, 8, 0)
+        val nowNy = calMillis(ny, 10, 10, 0)
+        assertEquals(
+            ScheduledTriggerDecision.SKIP_EXPIRED,
+            AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduledRome, nowNy, null, 8, 0, ny)
+        )
+    }
+
+    @Test
+    fun rescheduleTriggerSource_onlyBootCompletedAllowsInWindowMedicineDelivery() {
+        assertTrue(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.BOOT_COMPLETED))
+        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.TIME_CHANGED))
+        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.TIMEZONE_CHANGED))
+        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.PACKAGE_REPLACED))
+        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.EXACT_ALARM_PERMISSION_CHANGED))
+    }
 }
+

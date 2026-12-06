@@ -2703,6 +2703,64 @@
       margin-top: 0;
     }
 
+    /* Schermata Cura: nasconde solo a livello di presentazione Aderenza terapeutica e Storico individuale */
+    #card-medicine-adherence.cura-hidden-presentation {
+      display: none !important;
+    }
+
+    /* Impostazioni: gruppi comprimibili ed espandibili coerenti con lo stile grafico esistente */
+    details.settings-accordion {
+      border: 1px solid var(--border-hairline, rgba(92,131,116,0.18));
+      border-radius: 16px;
+      background: var(--surface-subtle, rgba(92,131,116,0.05));
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    details.settings-accordion:last-of-type {
+      margin-bottom: 0;
+    }
+
+    details.settings-accordion > summary.settings-accordion-summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 14px;
+      min-height: 46px;
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--accent-dark);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    details.settings-accordion > summary.settings-accordion-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.settings-accordion > summary.settings-accordion-summary::after {
+      content: "▾";
+      font-size: 0.95rem;
+      color: var(--muted);
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    details.settings-accordion[open] > summary.settings-accordion-summary::after {
+      transform: rotate(180deg);
+    }
+
+    details.settings-accordion[open] > summary.settings-accordion-summary {
+      border-bottom: 1px solid var(--border-hairline, rgba(92,131,116,0.14));
+    }
+
+    .settings-accordion-body {
+      padding: 12px 12px 13px;
+    }
+
     .appearance-box {
       background: var(--surface-subtle);
       border: 1px solid var(--border-hairline);
@@ -3616,8 +3674,8 @@
       <div id="med-v2-today-list"></div>
     </div>
 
-    <!-- ADERENZA TERAPEUTICA E STORICO INDIVIDUALE (modulo separato) -->
-    <div id="card-medicine-adherence" class="card" style="display: none;">
+    <!-- ADERENZA TERAPEUTICA E STORICO INDIVIDUALE (modulo separato — nascosto in UI, dati e logica intatti) -->
+    <div id="card-medicine-adherence" class="card cura-hidden-presentation" style="display: none;" aria-hidden="true">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
         <p class="section-title" id="lbl-med-adherence-title" style="margin: 0;">📊 Aderenza terapeutica</p>
         <span id="lbl-med-adherence-badge" class="med-v2-counter">Separata</span>
@@ -3879,7 +3937,11 @@
       <div class="date-label" style="text-transform:none;">Sfondo, profilo, lingua, protezione e sezioni opzionali</div>
     </div>
     <div class="card">
-        <div class="settings-group-title" id="lbl-settings-group-look">Aspetto e Modalità Sera</div>
+      <details id="settings-acc-look" class="settings-accordion" open>
+        <summary class="settings-accordion-summary">
+          <span id="lbl-settings-group-look">Aspetto e Modalità Sera</span>
+        </summary>
+        <div class="settings-accordion-body">
 
         <div id="visual-theme-selector" class="visual-theme-picker" role="group" aria-label="Identità grafica">
           <div id="theme-card-radice" class="visual-theme-card active">
@@ -3987,7 +4049,14 @@
             </div>
           </div>
         </div>
-        <div class="settings-group-title" id="lbl-settings-group-profile">Profilo e sicurezza</div>
+        </div>
+      </details>
+
+      <details id="settings-acc-profile" class="settings-accordion">
+        <summary class="settings-accordion-summary">
+          <span id="lbl-settings-group-profile">Profilo e sicurezza</span>
+        </summary>
+        <div class="settings-accordion-body">
         <button class="btn-nav" style="width: 100%; margin-bottom: 8px;" onclick="editOnboardingProfile()">
           ✏️ Modifica nome o giorno del compleanno
         </button>
@@ -4026,9 +4095,17 @@
           </label>
           <p id="lbl-settings-autolock-help" style="font-size: 0.76rem; color: var(--muted); margin: 4px 0 0; line-height: 1.4;">Protegge i tuoi dati anche se l'app resta aperta in background quando lo schermo si blocca.</p>
         </div>
-        <button type="button" class="btn-nav" style="width: 100%; margin-bottom: 12px;" onclick="replayCoachTourFromSettings()">
+        <button type="button" class="btn-nav" style="width: 100%; margin-bottom: 0;" onclick="replayCoachTourFromSettings()">
           ✨ Rivedi guida rapida sullo schermo
         </button>
+        </div>
+      </details>
+
+      <details id="settings-acc-care" class="settings-accordion">
+        <summary class="settings-accordion-summary">
+          <span id="lbl-settings-group-care">Terapie, medicinali e sezioni opzionali</span>
+        </summary>
+        <div class="settings-accordion-body">
         <div style="background: rgba(92,131,116,0.08); border-radius: 14px; padding: 10px 12px;">
           <div style="font-size: 0.84rem; font-weight: 700; color: var(--accent-dark); margin-bottom: 4px;">Sezioni opzionali nel calcolo obiettivi:</div>
           <label class="export-check-row" style="padding: 7px 0; font-size: 0.88rem;">
@@ -4130,7 +4207,33 @@
           <p id="med-schedule-help" style="font-size: 0.75rem; color: var(--muted); margin: 8px 0 0; line-height: 1.4;"></p>
         </div>
       </div>
-      <div class="tip-jar-box">
+        </div>
+      </details>
+
+      <details id="settings-acc-data" class="settings-accordion">
+        <summary class="settings-accordion-summary">
+          <span id="lbl-settings-group-data">Backup, condivisione e lingua</span>
+        </summary>
+        <div class="settings-accordion-body">
+      <button class="full-btn" style="background: rgba(92,131,116,0.14); color: var(--accent-dark); margin-top: 0; padding: 12px;" onclick="openExport()">
+        💾 Esporta, backup e condivisione
+      </button>
+      <div style="background: rgba(92,131,116,0.08); border-radius: 14px; padding: 10px 12px; margin-top: 10px;">
+        <label class="field-label" for="settings-lang" style="margin: 0 0 6px; font-size: 0.84rem; color: var(--accent-dark);">🌍 Lingua / Language</label>
+        <select id="settings-lang" class="select-input" style="padding: 9px 12px; font-size: 0.9rem;" onchange="setLanguage(this.value)">
+          <option value="it">Italiano</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+        </div>
+      </details>
+
+      <details id="settings-acc-support" class="settings-accordion">
+        <summary class="settings-accordion-summary">
+          <span id="lbl-settings-group-support">Sostieni il progetto</span>
+        </summary>
+        <div class="settings-accordion-body">
+      <div class="tip-jar-box" style="margin-top: 0;">
         <div style="font-size: 0.86rem; font-weight: 700; color: #765238;">☕ Sostieni il progetto (Google Play)</div>
         <p style="font-size: 0.78rem; color: var(--muted); margin: 3px 0 0; line-height: 1.4;">
           L'app resta gratuita e senza pubblicità. Se ti è utile e ti va, puoi lasciare un piccolo contributo tramite Google Play.
@@ -4150,16 +4253,8 @@
           </button>
         </div>
       </div>
-      <button class="full-btn" style="background: rgba(92,131,116,0.14); color: var(--accent-dark); margin-top: 12px; padding: 12px;" onclick="openExport()">
-        💾 Esporta, backup e condivisione
-      </button>
-      <div style="background: rgba(92,131,116,0.08); border-radius: 14px; padding: 10px 12px; margin-top: 10px;">
-        <label class="field-label" for="settings-lang" style="margin: 0 0 6px; font-size: 0.84rem; color: var(--accent-dark);">🌍 Lingua / Language</label>
-        <select id="settings-lang" class="select-input" style="padding: 9px 12px; font-size: 0.9rem;" onchange="setLanguage(this.value)">
-          <option value="it">Italiano</option>
-          <option value="en">English</option>
-        </select>
-      </div>
+        </div>
+      </details>
     </div>
     <p style="font-size: 0.78rem; color: var(--muted); text-align: center; margin: 2px 6px 0; line-height: 1.45;">Nota: l'app non sostituisce il parere o il supporto di medici o professionisti della salute mentale.</p>
     <button class="full-btn btn-nav" onclick="showView('view-home')">⬅️ Torna alla home</button>
@@ -6249,9 +6344,10 @@
     if (key === 'future_video') {
       if (typeof a !== 'object' || typeof b !== 'object') return false;
       if (!areBlobsMetadataEquivalent(a.blob, b.blob)) return false;
-      return Number(a.recordedAtStreak) === Number(b.recordedAtStreak) &&
-        Number(a.recordedAtMilestone) === Number(b.recordedAtMilestone) &&
-        Number(a.targetMilestone) === Number(b.targetMilestone);
+      return (a.recordedAtDate || '') === (b.recordedAtDate || '') &&
+        (a.recordedAtStreak ?? null) === (b.recordedAtStreak ?? null) &&
+        (a.recordedAtMilestone ?? null) === (b.recordedAtMilestone ?? null) &&
+        (a.targetMilestone ?? null) === (b.targetMilestone ?? null);
     }
     if (isBlobLike(a) && isBlobLike(b)) {
       return areBlobsMetadataEquivalent(a, b);
@@ -6748,8 +6844,14 @@
     const helpEl = document.getElementById('lbl-appearance-help');
     const grpLook = document.getElementById('lbl-settings-group-look');
     const grpProf = document.getElementById('lbl-settings-group-profile');
+    const grpCare = document.getElementById('lbl-settings-group-care');
+    const grpData = document.getElementById('lbl-settings-group-data');
+    const grpSupport = document.getElementById('lbl-settings-group-support');
     if (grpLook) grpLook.textContent = en ? 'Appearance & Evening Mode' : 'Aspetto e Modalità Sera';
     if (grpProf) grpProf.textContent = en ? 'Profile & security' : 'Profilo e sicurezza';
+    if (grpCare) grpCare.textContent = en ? 'Therapies, medicines & optional sections' : 'Terapie, medicinali e sezioni opzionali';
+    if (grpData) grpData.textContent = en ? 'Backup, sharing & language' : 'Backup, condivisione e lingua';
+    if (grpSupport) grpSupport.textContent = en ? 'Support the project' : 'Sostieni il progetto';
     if (titleEl) titleEl.textContent = en ? '🌙 Evening Mode / Theme' : '🌙 Modalità Sera / Tema';
 
     const labels = en
@@ -6938,14 +7040,129 @@
     }
   }
 
-  // --- CAPSULA VIDEO OGNI 10 GIORNI (SOGLIA NON PERSA ALL'APERTURA SUCCESSIVA) ---
-  function getCurrentTenDayMilestone(streak) {
-    return streak >= 10 ? Math.floor(streak / 10) * 10 : 0;
+  // --- CAPSULA VIDEO: INVITO OGNI 10 GIORNI DI CALENDARIO (date locali YYYY-MM-DD) ---
+  // Primo invito: 10 giorni dopo il primo utilizzo originale (ricostruito dallo storico).
+  // Inviti successivi: 10 giorni dopo l'ultima registrazione. Nessuno streak o percentuale.
+  const CAPSULE_INTERVAL_DAYS = 10;
+  const FIRST_USE_KEY = 'first_use_date_v1';
+
+  function capsuleDayNumber(dateKey) {
+    if (typeof dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+    const [y, m, d] = dateKey.split('-').map(Number);
+    const t = Date.UTC(y, m - 1, d);
+    if (!Number.isFinite(t)) return null;
+    const chk = new Date(t);
+    if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== m - 1 || chk.getUTCDate() !== d) return null;
+    return Math.round(t / 86400000);
+  }
+
+  // Differenza in giorni di calendario (indipendente da fuso e ora legale).
+  function capsuleDaysBetween(fromKey, toKey) {
+    const a = capsuleDayNumber(fromKey);
+    const b = capsuleDayNumber(toKey);
+    return (a === null || b === null) ? null : b - a;
+  }
+
+  function getEarliestHistoryDateKey() {
+    let earliest = null;
+    const consider = (dk) => {
+      if (typeof dk !== 'string') return;
+      const trimmed = dk.trim();
+      if (capsuleDayNumber(trimmed) === null) return;
+      if (earliest === null || trimmed < earliest) earliest = trimmed;
+    };
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key) continue;
+        if (key.startsWith('day_v3_')) consider(key.slice(7));
+        else if (key.startsWith('day_v2_')) consider(key.slice(7));
+        else if (key.startsWith('day_milestones_v1_')) consider(key.slice(18));
+        else if (key.startsWith('zero_progress_message_v1_')) consider(key.slice(25));
+      }
+      const dates = safeReadStorageJSON('all_dates_v3', [], Array.isArray);
+      dates.forEach(consider);
+      consider(localStorage.getItem('last_success_date_v3'));
+
+      const trophies = safeReadStorageJSON('unlocked_trophies_v1', null, v => v && typeof v === 'object' && !Array.isArray(v));
+      if (trophies) {
+        Object.values(trophies).forEach(entry => {
+          if (entry && typeof entry === 'object') consider(entry.unlockedAt);
+        });
+      }
+
+      const therapies = safeReadStorageJSON('medicine_therapies_v2', null, v => v && typeof v === 'object' && !Array.isArray(v));
+      if (therapies && Array.isArray(therapies.medicines)) {
+        therapies.medicines.forEach(med => {
+          if (!med || typeof med !== 'object') return;
+          consider(med.createdAt);
+          if (Array.isArray(med.activeRanges)) {
+            med.activeRanges.forEach(r => { if (r && typeof r === 'object') consider(r.from); });
+          }
+        });
+      }
+
+      const diary = safeReadStorageJSON('free_diary_v1', [], Array.isArray);
+      diary.forEach(e => {
+        if (!e || typeof e !== 'object') return;
+        consider(e.dateKey);
+        consider(e.date);
+      });
+
+      const letters = safeReadStorageJSON('future_letters_v1', [], Array.isArray);
+      letters.forEach(l => {
+        if (!l || typeof l !== 'object') return;
+        consider(l.dateKey);
+        consider(l.createdAt);
+      });
+
+      const bricks = safeReadStorageJSON('my_bricks_v1', [], Array.isArray);
+      bricks.forEach(b => {
+        if (!b || typeof b !== 'object') return;
+        consider(b.dateKey);
+        consider(b.date);
+      });
+    } catch (e) {}
+    return earliest;
+  }
+
+  // Data del primo utilizzo originale: mai spostata in avanti da aggiornamenti o ripristini,
+  // e mai abbassata artificialmente se l'orologio viene spostato indietro.
+  function resolveFirstUseDate() {
+    const today = getDateKey(0);
+    const rawStored = localStorage.getItem(FIRST_USE_KEY);
+    const storedValid = capsuleDayNumber(rawStored) !== null ? rawStored : null;
+    const hist = getEarliestHistoryDateKey();
+    const validHist = (hist && hist <= today) ? hist : null;
+
+    let first;
+    if (storedValid) {
+      // Aggiorna solo se esiste una data storica reale strettamente precedente (es. ripristino backup più antico)
+      first = (validHist && validHist < storedValid) ? validHist : storedValid;
+    } else {
+      first = validHist || today;
+    }
+
+    if (first !== rawStored) safeSetStorageItem(FIRST_USE_KEY, first);
+    return first;
+  }
+
+  // true se l'invito è dovuto. Una vecchia capsula senza data affidabile non genera inviti automatici.
+  function isCapsuleInviteDue(rec) {
+    const today = getDateKey(0);
+    let base;
+    if (rec) {
+      base = capsuleDayNumber(rec.recordedAtDate) !== null ? rec.recordedAtDate : null;
+      if (!base) return false;
+    } else {
+      base = resolveFirstUseDate();
+    }
+    const diff = capsuleDaysBetween(base, today);
+    return diff !== null && diff >= CAPSULE_INTERVAL_DAYS;
   }
 
   async function refreshVideoCapsuleState() {
-    const streak = checkStreakOnLoad();
-    const milestone = getCurrentTenDayMilestone(streak);
+    resolveFirstUseDate();
     try {
       currentSavedVideoRecord = await dbGet('future_video') || null;
     } catch (e) {
@@ -6958,33 +7175,29 @@
     if (!banner || !title || !desc || !btn) return;
 
     const en = getLang() === 'en';
-    if (milestone >= 10) {
+    const rec = currentSavedVideoRecord;
+    if (isCapsuleInviteDue(rec)) {
       banner.classList.add('visible');
-      const rec = currentSavedVideoRecord;
-      const recordedAt = rec && Number.isFinite(Number(rec.recordedAtStreak)) ? Number(rec.recordedAtStreak) : -1;
-      const recordedMilestone = rec && Number.isFinite(Number(rec.recordedAtMilestone))
-        ? Number(rec.recordedAtMilestone)
-        : (recordedAt >= 0 ? Math.floor(recordedAt / 10) * 10 : -1);
-
-      if (rec && recordedMilestone >= 0 && recordedMilestone < milestone) {
-        title.textContent = en ? "🎥 Your message" : "🎥 Il tuo messaggio";
+      if (rec) {
+        title.textContent = en ? '🎥 Your message is ready' : '🎥 Il tuo messaggio è pronto';
         desc.textContent = en
-          ? `You have a video message recorded at your ${recordedAt}-day milestone!`
-          : `Hai un videomessaggio registrato al tuo ${recordedAt}° giorno di traguardo!`;
-        btn.textContent = en ? "Watch your message" : "Guarda il tuo messaggio";
-      } else if (rec && recordedMilestone === milestone) {
-        title.textContent = en ? "✅ Message for the future saved" : "✅ Messaggio per il futuro salvato";
-        desc.textContent = en
-          ? `You will watch it again when you reach ${milestone + 10} milestone days!`
-          : `Lo rivedrai quando raggiungerai i ${milestone + 10} giorni di successi!`;
-        btn.textContent = en ? "Rewatch or replace video" : "Rivedi o sostituisci il video";
+          ? 'At least 10 days have passed since your last recording. Watch it and record a new video message.'
+          : 'Sono passati almeno 10 giorni dalla tua ultima registrazione. Rivedilo e registra un nuovo videomessaggio.';
+        btn.textContent = en ? 'Watch & record new video' : 'Guarda e registra il nuovo video';
       } else {
-        title.textContent = en ? `🎥 ${milestone}-day milestone!` : `🎥 Traguardo ${milestone} giorni!`;
+        title.textContent = en ? '🎥 A message for your future self' : '🎥 Un messaggio per il tuo io futuro';
         desc.textContent = en
-          ? `Record a video message for your future self on day ${milestone + 10}.`
-          : `Registra un videomessaggio per il tuo io futuro del ${milestone + 10}° giorno.`;
-        btn.textContent = en ? "Record your video message" : "Registra il tuo videomessaggio";
+          ? 'At least 10 days have passed since you started. Whenever you like, record a short video for your future self.'
+          : 'Sono passati almeno 10 giorni dal tuo inizio. Quando vuoi, registra un breve video per il tuo io futuro.';
+        btn.textContent = en ? 'Record your video message' : 'Registra il tuo videomessaggio';
       }
+    } else if (rec) {
+      banner.classList.add('visible');
+      title.textContent = en ? '✅ Message for the future saved' : '✅ Messaggio per il futuro salvato';
+      desc.textContent = en
+        ? 'You can watch it again or replace it whenever you like.'
+        : 'Puoi rivederlo o sostituirlo quando vuoi.';
+      btn.textContent = en ? 'Rewatch or replace video' : 'Rivedi o sostituisci il video';
     } else {
       banner.classList.remove('visible');
     }
@@ -6992,8 +7205,6 @@
 
   function openVideoMilestone() {
     const en = getLang() === 'en';
-    const streak = checkStreakOnLoad();
-    const milestone = getCurrentTenDayMilestone(streak) || 10;
     const playbackSec = document.getElementById('video-playback-section');
     const recordSec = document.getElementById('video-record-section');
     const title = document.getElementById('lbl-video-title');
@@ -7006,29 +7217,20 @@
     }
 
     const rec = currentSavedVideoRecord;
-    const recordedAt = rec && Number.isFinite(Number(rec.recordedAtStreak)) ? Number(rec.recordedAtStreak) : -1;
-    const recordedMilestone = rec && Number.isFinite(Number(rec.recordedAtMilestone))
-      ? Number(rec.recordedAtMilestone)
-      : (recordedAt >= 0 ? Math.floor(recordedAt / 10) * 10 : -1);
-
-    if (rec && rec.blob && recordedMilestone >= 0 && recordedMilestone <= milestone) {
-      title.textContent = en ? "Your message" : "Il tuo messaggio";
-      subtitle.textContent = recordedMilestone < milestone
-        ? (en
-          ? `Here is what you recorded on day ${recordedAt} of your journey:`
-          : `Ecco cosa ti eri detto/a al tuo ${recordedAt}° giorno di percorso:`)
-        : (en
-          ? `Here is the message you saved for day ${milestone + 10}:`
-          : `Ecco il videomessaggio che hai salvato per il ${milestone + 10}° giorno:`);
+    if (rec && rec.blob) {
+      title.textContent = en ? 'Your message' : 'Il tuo messaggio';
+      subtitle.textContent = en
+        ? 'Here is the message you recorded for yourself:'
+        : 'Ecco il videomessaggio che avevi registrato per te:';
       currentVideoObjectUrl = URL.createObjectURL(rec.blob);
       player.src = currentVideoObjectUrl;
       playbackSec.style.display = 'block';
       recordSec.style.display = 'none';
     } else {
-      title.textContent = en ? `Message for day ${milestone + 10}` : `Messaggio per il ${milestone + 10}° giorno`;
+      title.textContent = en ? 'A message for your future self' : 'Un messaggio per il tuo io futuro';
       subtitle.textContent = en
-        ? `Record a short video of encouragement for your future self: you will watch it at ${milestone + 10} milestone days!`
-        : `Registra un breve video di incoraggiamento per il tuo io futuro: lo rivedrai al ${milestone + 10}° giorno di traguardi!`;
+        ? 'Record a short video of encouragement for your future self.'
+        : 'Registra un breve video di incoraggiamento per il tuo io futuro.';
       playbackSec.style.display = 'none';
       recordSec.style.display = 'block';
     }
@@ -7038,12 +7240,10 @@
 
   function promptRecordNextVideo() {
     const en = getLang() === 'en';
-    const streak = checkStreakOnLoad();
-    const milestone = getCurrentTenDayMilestone(streak) || 10;
-    document.getElementById('lbl-video-title').textContent = en ? `Message for day ${milestone + 10}` : `Messaggio per il ${milestone + 10}° giorno`;
+    document.getElementById('lbl-video-title').textContent = en ? 'A new message for your future self' : 'Un nuovo messaggio per il tuo io futuro';
     document.getElementById('lbl-video-subtitle').textContent = en
-      ? `Now record a new video for your future self: it will wait for you on day ${milestone + 10}!`
-      : `Ora registra un nuovo video per il tuo io futuro: ti aspetterà al ${milestone + 10}° giorno!`;
+      ? 'Now record a new video for your future self.'
+      : 'Ora registra un nuovo video per il tuo io futuro.';
     document.getElementById('video-playback-section').style.display = 'none';
     document.getElementById('video-record-section').style.display = 'block';
   }
@@ -7051,17 +7251,13 @@
   async function handleVideoSelected(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    const streak = checkStreakOnLoad();
-    const milestone = getCurrentTenDayMilestone(streak) || 10;
     try {
       await dbPut('future_video', {
         blob: file,
-        recordedAtStreak: streak,
-        recordedAtMilestone: milestone,
-        targetMilestone: milestone + 10
+        recordedAtDate: getDateKey(0)
       });
       await refreshVideoCapsuleState();
-      showToast(getLang() === 'en' ? `Video message saved for day ${milestone + 10}!` : `Videomessaggio salvato per il ${milestone + 10}° giorno!`);
+      showToast(getLang() === 'en' ? 'Video message saved!' : 'Videomessaggio salvato!');
       showView('view-home');
     } catch (e) {
       const en = getLang() === 'en';

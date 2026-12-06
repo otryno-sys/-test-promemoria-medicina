@@ -36,64 +36,92 @@ class AlarmReceiver : BroadcastReceiver() {
             }
 
             ACTION_MORNING_ALARM -> {
-                val readiness = NotificationHelper.checkMorningAlarmNotificationReadiness(context)
-                val fullScreenGranted = NotificationHelper.canUseFullScreenIntent(context)
-                if (readiness.canDeliver) {
-                    AlarmWakeLock.acquireTemporary(context)
+                val nowMs = System.currentTimeMillis()
+                val (decision, scheduledMs) = AlarmScheduler.evaluateMorningAlarmTrigger(context, intent, nowMs)
+                when (decision) {
+                    ScheduledTriggerDecision.DELIVER -> {
+                        AlarmScheduler.markMorningAlarmDelivered(context, scheduledMs, nowMs)
+                        val readiness = NotificationHelper.checkMorningAlarmNotificationReadiness(context)
+                        val fullScreenGranted = NotificationHelper.canUseFullScreenIntent(context)
+                        if (readiness.canDeliver) {
+                            AlarmWakeLock.acquireTemporary(context)
+                        }
+                        MorningAlarmPolicy.executeMorningAlarmTrigger(
+                            readiness = readiness,
+                            fullScreenGranted = fullScreenGranted,
+                            onMarkReauth = { AlarmScheduler.markAlarmTriggeredRequiringAppLock(context) },
+                            onPostNotification = {
+                                val userName = AlarmScheduler.getSavedUserName(context)
+                                val phrase = AlarmScheduler.nextMorningPhrase(context)
+                                // Post notification BEFORE starting looping audio so audio never runs orphaned
+                                NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
+                            },
+                            onStartAudio = { AlarmSoundPlayer.start(context) },
+                            onStopAudio = { AlarmSoundPlayer.stop() },
+                            onRecordBlocked = { reason ->
+                                AlarmScheduler.recordMorningAlarmBlocked(context, reason)
+                                MedDebugLog.w(context, "MORNING_ALARM_SKIPPED reason=${reason.wireValue}")
+                            },
+                            onClearBlocked = { AlarmScheduler.clearMorningAlarmBlocked(context) },
+                            onReleaseWakeLock = { AlarmWakeLock.release() },
+                            onRescheduleTomorrow = { AlarmScheduler.rescheduleMorningAlarmForTomorrow(context) }
+                        )
+                    }
+                    ScheduledTriggerDecision.SKIP_DISABLED -> {
+                        MedDebugLog.d(context, "MORNING_ALARM_IGNORED decision=SKIP_DISABLED")
+                        AlarmScheduler.cancelMorningAlarm(context)
+                    }
+                    ScheduledTriggerDecision.SKIP_EXPIRED,
+                    ScheduledTriggerDecision.SKIP_TOO_EARLY,
+                    ScheduledTriggerDecision.SKIP_ALREADY_DELIVERED -> {
+                        MedDebugLog.w(context, "MORNING_ALARM_IGNORED decision=${decision.name} scheduledMs=${scheduledMs ?: -1L} nowMs=$nowMs")
+                        AlarmScheduler.rescheduleMorningAlarmNextFuture(context)
+                    }
                 }
-                MorningAlarmPolicy.executeMorningAlarmTrigger(
-                    readiness = readiness,
-                    fullScreenGranted = fullScreenGranted,
-                    onMarkReauth = { AlarmScheduler.markAlarmTriggeredRequiringAppLock(context) },
-                    onPostNotification = {
-                        val userName = AlarmScheduler.getSavedUserName(context)
-                        val phrase = AlarmScheduler.nextMorningPhrase(context)
-                        // Post notification BEFORE starting looping audio so audio never runs orphaned
-                        NotificationHelper.showMorningAlarmNotification(context, userName, phrase)
-                    },
-                    onStartAudio = { AlarmSoundPlayer.start(context) },
-                    onStopAudio = { AlarmSoundPlayer.stop() },
-                    onRecordBlocked = { reason ->
-                        AlarmScheduler.recordMorningAlarmBlocked(context, reason)
-                        MedDebugLog.w(context, "MORNING_ALARM_SKIPPED reason=${reason.wireValue}")
-                    },
-                    onClearBlocked = { AlarmScheduler.clearMorningAlarmBlocked(context) },
-                    onReleaseWakeLock = { AlarmWakeLock.release() },
-                    onRescheduleTomorrow = { AlarmScheduler.rescheduleMorningAlarmForTomorrow(context) }
-                )
             }
 
-            ACTION_MOOD_MORNING -> {
-                val en = AlarmScheduler.getSavedLanguage(context) == "en"
-                NotificationHelper.showMoodNotification(
-                    context,
-                    2001,
-                    if (en) "A gentle thought for you" else "Un piccolo pensiero per te",
-                    if (en) "How are you feeling this morning? Tap if you feel like noting it down." else "Come ti senti questa mattina? Tocca se ti va di annotarlo."
-                )
-                AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
-            }
-
-            ACTION_MOOD_AFTERNOON -> {
-                val en = AlarmScheduler.getSavedLanguage(context) == "en"
-                NotificationHelper.showMoodNotification(
-                    context,
-                    2002,
-                    if (en) "Afternoon pause" else "Pausa pomeriggio",
-                    if (en) "How is your afternoon going? A gentle check-in with no rush." else "Come sta andando il pomeriggio? Un piccolo check senza fretta."
-                )
-                AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
-            }
-
+            ACTION_MOOD_MORNING,
+            ACTION_MOOD_AFTERNOON,
             ACTION_MOOD_EVENING -> {
-                val en = AlarmScheduler.getSavedLanguage(context) == "en"
-                NotificationHelper.showMoodNotification(
-                    context,
-                    2003,
-                    if (en) "Before sleep" else "Prima di dormire",
-                    if (en) "How are you feeling tonight? Jot down a thought before resting." else "Come ti senti stasera? Annota un pensiero prima di riposare."
-                )
-                AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
+                val nowMs = System.currentTimeMillis()
+                val (decision, scheduledMs) = AlarmScheduler.evaluateMoodTrigger(context, action, intent, nowMs)
+                when (decision) {
+                    ScheduledTriggerDecision.DELIVER -> {
+                        AlarmScheduler.markMoodSlotDelivered(context, action, scheduledMs, nowMs)
+                        val en = AlarmScheduler.getSavedLanguage(context) == "en"
+                        when (action) {
+                            ACTION_MOOD_MORNING -> NotificationHelper.showMoodNotification(
+                                context,
+                                2001,
+                                if (en) "A gentle thought for you" else "Un piccolo pensiero per te",
+                                if (en) "How are you feeling this morning? Tap if you feel like noting it down." else "Come ti senti questa mattina? Tocca se ti va di annotarlo."
+                            )
+                            ACTION_MOOD_AFTERNOON -> NotificationHelper.showMoodNotification(
+                                context,
+                                2002,
+                                if (en) "Afternoon pause" else "Pausa pomeriggio",
+                                if (en) "How is your afternoon going? A gentle check-in with no rush." else "Come sta andando il pomeriggio? Un piccolo check senza fretta."
+                            )
+                            ACTION_MOOD_EVENING -> NotificationHelper.showMoodNotification(
+                                context,
+                                2003,
+                                if (en) "Before sleep" else "Prima di dormire",
+                                if (en) "How are you feeling tonight? Jot down a thought before resting." else "Come ti senti stasera? Annota un pensiero prima di riposare."
+                            )
+                        }
+                        AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)
+                    }
+                    ScheduledTriggerDecision.SKIP_DISABLED -> {
+                        MedDebugLog.d(context, "MOOD_IGNORED action=$action decision=SKIP_DISABLED")
+                        AlarmScheduler.cancelMoodSlotByAction(context, action)
+                    }
+                    ScheduledTriggerDecision.SKIP_EXPIRED,
+                    ScheduledTriggerDecision.SKIP_TOO_EARLY,
+                    ScheduledTriggerDecision.SKIP_ALREADY_DELIVERED -> {
+                        MedDebugLog.w(context, "MOOD_IGNORED action=$action decision=${decision.name} scheduledMs=${scheduledMs ?: -1L} nowMs=$nowMs")
+                        AlarmScheduler.rescheduleMoodSlotNextFuture(context, action)
+                    }
+                }
             }
 
             ACTION_MEDICINE_ALARM -> {
