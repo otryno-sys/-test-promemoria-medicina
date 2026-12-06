@@ -163,52 +163,86 @@ test('A3: Subsequent app updates never reset or shift first_use_date_v1; clock b
   assert.equal(sb.isCapsuleInviteDue(null), true);
 });
 
-test('A4: Recording a capsule saves recordedAtDate without streak/milestone and starts a fresh 10-day cycle', async () => {
+test('A4: Recording a capsule hides card immediately, blocks all access for 9 days, keeps video saved, reopens on day 10, and restarts cycle on replacement', async () => {
   const sb = createCapsuleSandbox('2026-12-11', {
     'first_use_date_v1': '2026-12-01',
     'streak_count_v3': '0'
   });
-  await sb.handleVideoSelected({ target: { files: [{ size: 123, type: 'video/mp4' }], value: 'x' } });
-  const rec = sb.__getVideo();
-  assert.equal(rec.recordedAtDate, '2026-12-11');
-  assert.equal(rec.recordedAtStreak, undefined);
-  assert.equal(sb.isCapsuleInviteDue(rec), false);
-
-  // Day +9 (Dec 20): not due yet, banner shows saved message access
-  sb.__setToday('2026-12-20');
   await sb.refreshVideoCapsuleState();
-  assert.equal(sb.isCapsuleInviteDue(rec), false);
-  assert.match(sb.__elements['banner-video-title'].textContent, /salvato/i);
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), true);
 
-  // Day +10 (Dec 21): new invite is due and stays due on Dec 25
+  // Record first video on 2026-12-11
+  await sb.handleVideoSelected({ target: { files: [{ size: 123, type: 'video/mp4', name: 'v1.mp4' }], value: 'x' } });
+  const rec1 = sb.__getVideo();
+  assert.equal(rec1.recordedAtDate, '2026-12-11');
+  assert.equal(rec1.recordedAtStreak, undefined);
+  assert.equal(sb.isCapsuleInviteDue(rec1), false);
+  // Card must be completely hidden immediately after recording
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+  // Attempting to open milestone or prompt record during waiting window must be blocked
+  sb.openVideoMilestone();
+  assert.notEqual(sb.__getLastView(), 'view-video-capsule');
+  assert.equal(sb.__elements['capsule-video-player'].src, '');
+
+  // Check every single day of the 9-day waiting period (Dec 12 .. Dec 20)
+  for (let d = 12; d <= 20; d++) {
+    sb.__setToday(`2026-12-${String(d).padStart(2, '0')}`);
+    await sb.refreshVideoCapsuleState();
+    assert.equal(sb.isCapsuleInviteDue(rec1), false, `Must not be due on Dec ${d}`);
+    assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false, `Banner must stay hidden on Dec ${d}`);
+    // Saved video must NOT be deleted during waiting period
+    assert.equal(sb.__getVideo().blob.name, 'v1.mp4');
+  }
+
+  // Day +10 (Dec 21): invite reappears and stays available
   sb.__setToday('2026-12-21');
   await sb.refreshVideoCapsuleState();
-  assert.equal(sb.isCapsuleInviteDue(rec), true);
+  assert.equal(sb.isCapsuleInviteDue(rec1), true);
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), true);
   assert.match(sb.__elements['banner-video-title'].textContent, /pronto/i);
+  sb.openVideoMilestone();
+  assert.equal(sb.__getLastView(), 'view-video-capsule');
+  assert.equal(sb.__elements['capsule-video-player'].src, 'blob:mock');
 
-  sb.__setToday('2026-12-25');
-  assert.equal(sb.isCapsuleInviteDue(rec), true);
+  // Record replacement video on Dec 21 -> replaces old video, hides card again, restarts 10-day cycle
+  await sb.handleVideoSelected({ target: { files: [{ size: 456, type: 'video/mp4', name: 'v2.mp4' }], value: 'y' } });
+  const rec2 = sb.__getVideo();
+  assert.equal(rec2.blob.name, 'v2.mp4');
+  assert.equal(rec2.recordedAtDate, '2026-12-21');
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+  sb.__setToday('2026-12-30'); // +9 days
+  await sb.refreshVideoCapsuleState();
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+  sb.__setToday('2026-12-31'); // +10 days
+  await sb.refreshVideoCapsuleState();
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), true);
 });
 
-test('A5: Legacy capsule without reliable recordedAtDate does NOT trigger automatic invite; cycle resumes after next recording', async () => {
+test('A5: Legacy capsule without reliable recordedAtDate does NOT trigger automatic invite and stays hidden; cycle resumes after next recording', async () => {
   const legacyRec = { blob: { size: 500, type: 'video/mp4' }, recordedAtStreak: 10, recordedAtMilestone: 10 };
   const sb = createCapsuleSandbox('2026-12-25', {
     'first_use_date_v1': '2026-11-01',
     'streak_count_v3': '30'
   }, legacyRec);
   await sb.refreshVideoCapsuleState();
-  // Must NOT auto-invite
+  // Must NOT auto-invite and must NOT keep card visible
   assert.equal(sb.isCapsuleInviteDue(legacyRec), false);
-  assert.match(sb.__elements['banner-video-title'].textContent, /salvato/i);
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+  // Video record itself is preserved untouched
+  assert.equal(sb.__getVideo().blob.size, 500);
 
-  // User manually records a new video on Dec 25 -> cycle resumes from Dec 25
+  // If a new recording is saved, cycle resumes from its recordedAtDate
   await sb.handleVideoSelected({ target: { files: [{ size: 600, type: 'video/mp4' }], value: 'y' } });
   const newRec = sb.__getVideo();
   assert.equal(newRec.recordedAtDate, '2026-12-25');
   sb.__setToday('2027-01-03'); // +9 days
+  await sb.refreshVideoCapsuleState();
   assert.equal(sb.isCapsuleInviteDue(newRec), false);
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
   sb.__setToday('2027-01-04'); // +10 days across year boundary
+  await sb.refreshVideoCapsuleState();
   assert.equal(sb.isCapsuleInviteDue(newRec), true);
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), true);
 });
 
 test('A6: Calendar day math handles DST transitions and leap years accurately (YYYY-MM-DD)', () => {
@@ -231,6 +265,33 @@ test('A7: Capsule logic has zero references to streak, milestone, or completion 
   assert.ok(!block.includes('streak_count'), 'Must not read streak_count');
   assert.ok(!block.includes('getCurrentTenDayMilestone'), 'Must not use milestone helper');
   assert.ok(!block.includes('calculateDayPercentage'), 'Must not use completion percentage');
+});
+
+test('A8: Advancing date forward (leaving future history entries) and restoring current date never deletes history or wrongly shows capsule', async () => {
+  const sb = createCapsuleSandbox('2026-12-06', {
+    'first_use_date_v1': '2026-12-01',
+    'day_v3_2026-12-01': JSON.stringify({ umore: 4 }),
+    'day_v3_2026-12-20': JSON.stringify({ umore: 5 }), // leftover future entry from manual clock test
+    'all_dates_v3': JSON.stringify(['2026-12-01', '2026-12-20'])
+  });
+  await sb.refreshVideoCapsuleState();
+  // Future history entry must remain untouched
+  assert.ok(sb.__getStorage('day_v3_2026-12-20'), 'Future history key must NOT be deleted');
+  // Capsule must stay hidden on Dec 6 (only 5 days after Dec 1)
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+
+  // If user jumped to Dec 20, recorded a video, then restored clock to Dec 6:
+  sb.__setToday('2026-12-20');
+  await sb.refreshVideoCapsuleState();
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), true);
+  await sb.handleVideoSelected({ target: { files: [{ size: 321, type: 'video/mp4' }], value: 'z' } });
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+
+  sb.__setToday('2026-12-06');
+  await sb.refreshVideoCapsuleState();
+  assert.equal(sb.isCapsuleInviteDue(sb.__getVideo()), false);
+  assert.equal(sb.__elements['banner-video-capsule'].classList.contains('visible'), false);
+  assert.ok(sb.__getStorage('day_v3_2026-12-20'), 'Future history key still untouched after restore');
 });
 
 // --- BUG C TESTS: CURA PRESENTATION ---
@@ -263,7 +324,7 @@ test('C1: #card-medicine-adherence is hidden at presentation layer only, while d
 
 // --- BUG D TESTS: COLLAPSIBLE SETTINGS ---
 
-test('D1: #view-settings organizes all sections into 5 collapsible <details> groups preserving all IDs and handlers', () => {
+test('D1: #view-settings has exactly 4 closed-by-default <details> accordions, Support outside accordions, and preserves all IDs', () => {
   const settingsStart = html.indexOf('<div id="view-settings" class="view">');
   const settingsEnd = html.indexOf('<!-- 2. SCHERMATA LE MIE ANCORE -->');
   assert.ok(settingsStart > 0 && settingsEnd > settingsStart);
@@ -273,12 +334,28 @@ test('D1: #view-settings organizes all sections into 5 collapsible <details> gro
     'settings-acc-look',
     'settings-acc-profile',
     'settings-acc-care',
-    'settings-acc-data',
-    'settings-acc-support'
+    'settings-acc-data'
   ];
+  const detailsMatches = settingsHtml.match(/<details\b[^>]*>/g) || [];
+  assert.equal(detailsMatches.length, 4, `Expected exactly 4 <details> accordions, found ${detailsMatches.length}`);
+  for (const tag of detailsMatches) {
+    assert.ok(!/\bopen\b/.test(tag), `No accordion may have default open attribute: ${tag}`);
+  }
   for (const gid of expectedGroups) {
     assert.ok(settingsHtml.includes(`id="${gid}" class="settings-accordion"`), `Accordion ${gid} missing`);
   }
+  assert.ok(!settingsHtml.includes('settings-acc-support'), 'Support section must NOT be inside an accordion');
+
+  // Support (.tip-jar-box) must appear AFTER the last </details>
+  const lastDetailsClose = settingsHtml.lastIndexOf('</details>');
+  const tipJarIdx = settingsHtml.indexOf('<div class="tip-jar-box"');
+  assert.ok(tipJarIdx > lastDetailsClose && lastDetailsClose > 0, '.tip-jar-box must be outside all 4 accordions');
+
+  // showView('view-settings') must collapse all accordions
+  assert.ok(
+    html.includes("if (viewId === 'view-settings') {\n      document.querySelectorAll('#view-settings details.settings-accordion').forEach(d => {\n        d.open = false;\n      });"),
+    'showView("view-settings") must close all accordions on entry'
+  );
 
   // Verify every critical existing Settings ID is still present inside #view-settings
   const preservedIds = [
@@ -324,7 +401,7 @@ test('D1: #view-settings organizes all sections into 5 collapsible <details> gro
   }
 
   // Bilingual labels in applyAppearanceUI
-  for (const lbl of ['lbl-settings-group-care', 'lbl-settings-group-data', 'lbl-settings-group-support']) {
+  for (const lbl of ['lbl-settings-group-care', 'lbl-settings-group-data']) {
     assert.ok(html.includes(`getElementById('${lbl}')`), `i18n update for ${lbl} missing`);
   }
 });

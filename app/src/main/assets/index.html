@@ -3937,7 +3937,7 @@
       <div class="date-label" style="text-transform:none;">Sfondo, profilo, lingua, protezione e sezioni opzionali</div>
     </div>
     <div class="card">
-      <details id="settings-acc-look" class="settings-accordion" open>
+      <details id="settings-acc-look" class="settings-accordion">
         <summary class="settings-accordion-summary">
           <span id="lbl-settings-group-look">Aspetto e Modalità Sera</span>
         </summary>
@@ -4228,12 +4228,7 @@
         </div>
       </details>
 
-      <details id="settings-acc-support" class="settings-accordion">
-        <summary class="settings-accordion-summary">
-          <span id="lbl-settings-group-support">Sostieni il progetto</span>
-        </summary>
-        <div class="settings-accordion-body">
-      <div class="tip-jar-box" style="margin-top: 0;">
+      <div class="tip-jar-box" style="margin-top: 12px;">
         <div style="font-size: 0.86rem; font-weight: 700; color: #765238;">☕ Sostieni il progetto (Google Play)</div>
         <p style="font-size: 0.78rem; color: var(--muted); margin: 3px 0 0; line-height: 1.4;">
           L'app resta gratuita e senza pubblicità. Se ti è utile e ti va, puoi lasciare un piccolo contributo tramite Google Play.
@@ -4253,8 +4248,6 @@
           </button>
         </div>
       </div>
-        </div>
-      </details>
     </div>
     <p style="font-size: 0.78rem; color: var(--muted); text-align: center; margin: 2px 6px 0; line-height: 1.45;">Nota: l'app non sostituisce il parere o il supporto di medici o professionisti della salute mentale.</p>
     <button class="full-btn btn-nav" onclick="showView('view-home')">⬅️ Torna alla home</button>
@@ -6846,12 +6839,10 @@
     const grpProf = document.getElementById('lbl-settings-group-profile');
     const grpCare = document.getElementById('lbl-settings-group-care');
     const grpData = document.getElementById('lbl-settings-group-data');
-    const grpSupport = document.getElementById('lbl-settings-group-support');
     if (grpLook) grpLook.textContent = en ? 'Appearance & Evening Mode' : 'Aspetto e Modalità Sera';
     if (grpProf) grpProf.textContent = en ? 'Profile & security' : 'Profilo e sicurezza';
     if (grpCare) grpCare.textContent = en ? 'Therapies, medicines & optional sections' : 'Terapie, medicinali e sezioni opzionali';
     if (grpData) grpData.textContent = en ? 'Backup, sharing & language' : 'Backup, condivisione e lingua';
-    if (grpSupport) grpSupport.textContent = en ? 'Support the project' : 'Sostieni il progetto';
     if (titleEl) titleEl.textContent = en ? '🌙 Evening Mode / Theme' : '🌙 Modalità Sera / Tema';
 
     const labels = en
@@ -7161,6 +7152,22 @@
     return diff !== null && diff >= CAPSULE_INTERVAL_DAYS;
   }
 
+  function clearCapsulePlayerResources() {
+    if (currentVideoObjectUrl) {
+      URL.revokeObjectURL(currentVideoObjectUrl);
+      currentVideoObjectUrl = null;
+    }
+    const player = document.getElementById('capsule-video-player');
+    if (player) {
+      try { player.pause(); } catch (e) {}
+      if (typeof player.removeAttribute === 'function') player.removeAttribute('src');
+      player.src = '';
+      if (typeof player.load === 'function') {
+        try { player.load(); } catch (e) {}
+      }
+    }
+  }
+
   async function refreshVideoCapsuleState() {
     resolveFirstUseDate();
     try {
@@ -7191,19 +7198,24 @@
           : 'Sono passati almeno 10 giorni dal tuo inizio. Quando vuoi, registra un breve video per il tuo io futuro.';
         btn.textContent = en ? 'Record your video message' : 'Registra il tuo videomessaggio';
       }
-    } else if (rec) {
-      banner.classList.add('visible');
-      title.textContent = en ? '✅ Message for the future saved' : '✅ Messaggio per il futuro salvato';
-      desc.textContent = en
-        ? 'You can watch it again or replace it whenever you like.'
-        : 'Puoi rivederlo o sostituirlo quando vuoi.';
-      btn.textContent = en ? 'Rewatch or replace video' : 'Rivedi o sostituisci il video';
     } else {
+      // Nei 9 giorni successivi alla registrazione (o prima dei 10 giorni iniziali, o vecchia capsula senza data affidabile):
+      // capsula completamente nascosta e inaccessibile, senza eliminare il video salvato.
       banner.classList.remove('visible');
+      clearCapsulePlayerResources();
+      const capView = document.getElementById('view-video-capsule');
+      if (capView && capView.classList && capView.classList.contains('active')) {
+        showView('view-home');
+      }
     }
   }
 
   function openVideoMilestone() {
+    const rec = currentSavedVideoRecord;
+    if (!isCapsuleInviteDue(rec)) {
+      clearCapsulePlayerResources();
+      return;
+    }
     const en = getLang() === 'en';
     const playbackSec = document.getElementById('video-playback-section');
     const recordSec = document.getElementById('video-record-section');
@@ -7211,12 +7223,8 @@
     const subtitle = document.getElementById('lbl-video-subtitle');
     const player = document.getElementById('capsule-video-player');
 
-    if (currentVideoObjectUrl) {
-      URL.revokeObjectURL(currentVideoObjectUrl);
-      currentVideoObjectUrl = null;
-    }
+    clearCapsulePlayerResources();
 
-    const rec = currentSavedVideoRecord;
     if (rec && rec.blob) {
       title.textContent = en ? 'Your message' : 'Il tuo messaggio';
       subtitle.textContent = en
@@ -7239,6 +7247,10 @@
   }
 
   function promptRecordNextVideo() {
+    if (!isCapsuleInviteDue(currentSavedVideoRecord)) {
+      clearCapsulePlayerResources();
+      return;
+    }
     const en = getLang() === 'en';
     document.getElementById('lbl-video-title').textContent = en ? 'A new message for your future self' : 'Un nuovo messaggio per il tuo io futuro';
     document.getElementById('lbl-video-subtitle').textContent = en
@@ -7256,6 +7268,7 @@
         blob: file,
         recordedAtDate: getDateKey(0)
       });
+      clearCapsulePlayerResources();
       await refreshVideoCapsuleState();
       showToast(getLang() === 'en' ? 'Video message saved!' : 'Videomessaggio salvato!');
       showView('view-home');
@@ -7297,9 +7310,17 @@
   }
 
   function showView(viewId) {
+    if (viewId === 'view-video-capsule' && !isCapsuleInviteDue(currentSavedVideoRecord)) {
+      clearCapsulePlayerResources();
+      viewId = 'view-home';
+    }
     if (viewId !== 'view-video-capsule') {
-      const player = document.getElementById('capsule-video-player');
-      if (player) player.pause();
+      clearCapsulePlayerResources();
+    }
+    if (viewId === 'view-settings') {
+      document.querySelectorAll('#view-settings details.settings-accordion').forEach(d => {
+        d.open = false;
+      });
     }
     if (viewId !== 'view-breathing' && typeof breathRunning !== 'undefined' && breathRunning) {
       stopBreathingExercise(true);
