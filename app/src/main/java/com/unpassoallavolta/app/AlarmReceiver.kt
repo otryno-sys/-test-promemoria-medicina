@@ -88,25 +88,25 @@ class AlarmReceiver : BroadcastReceiver() {
                 when (decision) {
                     ScheduledTriggerDecision.DELIVER -> {
                         AlarmScheduler.markMoodSlotDelivered(context, action, scheduledMs, nowMs)
-                        val en = AlarmScheduler.getSavedLanguage(context) == "en"
+                        val lang = AlarmScheduler.getSavedLanguage(context)
                         when (action) {
                             ACTION_MOOD_MORNING -> NotificationHelper.showMoodNotification(
                                 context,
                                 2001,
-                                if (en) "A gentle thought for you" else "Un piccolo pensiero per te",
-                                if (en) "How are you feeling this morning? Tap if you feel like noting it down." else "Come ti senti questa mattina? Tocca se ti va di annotarlo."
+                                NativeStrings.moodMorningTitle(lang),
+                                NativeStrings.moodMorningBody(lang)
                             )
                             ACTION_MOOD_AFTERNOON -> NotificationHelper.showMoodNotification(
                                 context,
                                 2002,
-                                if (en) "Afternoon pause" else "Pausa pomeriggio",
-                                if (en) "How is your afternoon going? A gentle check-in with no rush." else "Come sta andando il pomeriggio? Un piccolo check senza fretta."
+                                NativeStrings.moodAfternoonTitle(lang),
+                                NativeStrings.moodAfternoonBody(lang)
                             )
                             ACTION_MOOD_EVENING -> NotificationHelper.showMoodNotification(
                                 context,
                                 2003,
-                                if (en) "Before sleep" else "Prima di dormire",
-                                if (en) "How are you feeling tonight? Jot down a thought before resting." else "Come ti senti stasera? Annota un pensiero prima di riposare."
+                                NativeStrings.moodEveningTitle(lang),
+                                NativeStrings.moodEveningBody(lang)
                             )
                         }
                         AlarmScheduler.rescheduleMoodSlotForTomorrow(context, action)

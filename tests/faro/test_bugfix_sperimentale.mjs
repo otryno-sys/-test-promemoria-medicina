@@ -75,6 +75,11 @@ function createCapsuleSandbox(initialToday, initialStorage = {}, initialVideo = 
       return dt.toISOString().slice(0, 10);
     },
     getLang: () => lang,
+    _tr: (itText, enFallback) => (lang === 'en' ? (enFallback || itText) : itText),
+    _tf: (itTpl, enTpl, args) => {
+      const raw = lang === 'en' ? (enTpl || itTpl) : itTpl;
+      return Array.isArray(args) ? raw.replace(/\{(\d+)\}/g, (m, i) => (Number(i) < args.length ? String(args[Number(i)]) : m)) : raw;
+    },
     safeSetStorageItem(k, v) { storageMap.set(k, String(v)); return true; },
     safeReadStorageJSON(k, fallback, validator) {
       if (!storageMap.has(k)) return fallback;

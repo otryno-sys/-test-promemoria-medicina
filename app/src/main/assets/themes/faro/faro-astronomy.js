@@ -807,14 +807,14 @@
   // Completamente indipendenti dalla fase del cielo!
   // ---------------------------------------------------------------------------
   const LUNAR_PHASE_NAMES = [
-    { key: 'new_moon', it: 'Luna nuova', en: 'New Moon' },
-    { key: 'waxing_crescent', it: 'Luna crescente', en: 'Waxing Crescent' },
-    { key: 'first_quarter', it: 'Primo quarto', en: 'First Quarter' },
-    { key: 'waxing_gibbous', it: 'Gibbosa crescente', en: 'Waxing Gibbous' },
-    { key: 'full_moon', it: 'Luna piena', en: 'Full Moon' },
-    { key: 'waning_gibbous', it: 'Gibbosa calante', en: 'Waning Gibbous' },
-    { key: 'last_quarter', it: 'Ultimo quarto', en: 'Last Quarter' },
-    { key: 'waning_crescent', it: 'Luna calante', en: 'Waning Crescent' }
+    { key: 'new_moon', it: 'Luna nuova', en: 'New Moon', es: 'Luna nueva', fr: 'Nouvelle lune', de: 'Neumond' },
+    { key: 'waxing_crescent', it: 'Luna crescente', en: 'Waxing Crescent', es: 'Luna creciente', fr: 'Premier croissant', de: 'Zunehmende Sichel' },
+    { key: 'first_quarter', it: 'Primo quarto', en: 'First Quarter', es: 'Cuarto creciente', fr: 'Premier quartier', de: 'Erstes Viertel' },
+    { key: 'waxing_gibbous', it: 'Gibbosa crescente', en: 'Waxing Gibbous', es: 'Gibosa creciente', fr: 'Gibbeuse croissante', de: 'Zunehmender Mond' },
+    { key: 'full_moon', it: 'Luna piena', en: 'Full Moon', es: 'Luna llena', fr: 'Pleine lune', de: 'Vollmond' },
+    { key: 'waning_gibbous', it: 'Gibbosa calante', en: 'Waning Gibbous', es: 'Gibosa menguante', fr: 'Gibbeuse décroissante', de: 'Abnehmender Mond' },
+    { key: 'last_quarter', it: 'Ultimo quarto', en: 'Last Quarter', es: 'Cuarto menguante', fr: 'Dernier quartier', de: 'Letztes Viertel' },
+    { key: 'waning_crescent', it: 'Luna calante', en: 'Waning Crescent', es: 'Luna menguante', fr: 'Dernier croissant', de: 'Abnehmende Sichel' }
   ];
 
   function computeLunarEphemeris(jdTT) {
@@ -1601,6 +1601,39 @@
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // Conversione azimut astronomico (rispetto al Nord geografico) -> 8 direzioni
+  // ---------------------------------------------------------------------------
+  const CARDINAL_DIRECTIONS_8 = [
+    { key: 'N',  labelIt: 'Nord',       labelEn: 'North',     phraseIt: 'Guarda verso nord.',        phraseEn: 'Look north.' },
+    { key: 'NE', labelIt: 'Nord-est',   labelEn: 'Northeast', phraseIt: 'Guarda tra nord ed est.',   phraseEn: 'Look northeast.' },
+    { key: 'E',  labelIt: 'Est',        labelEn: 'East',      phraseIt: 'Guarda verso est.',         phraseEn: 'Look east.' },
+    { key: 'SE', labelIt: 'Sud-est',    labelEn: 'Southeast', phraseIt: 'Guarda tra sud ed est.',    phraseEn: 'Look southeast.' },
+    { key: 'S',  labelIt: 'Sud',        labelEn: 'South',     phraseIt: 'Guarda verso sud.',         phraseEn: 'Look south.' },
+    { key: 'SW', labelIt: 'Sud-ovest',  labelEn: 'Southwest', phraseIt: 'Guarda tra sud e ovest.',   phraseEn: 'Look southwest.' },
+    { key: 'W',  labelIt: 'Ovest',      labelEn: 'West',      phraseIt: 'Guarda verso ovest.',       phraseEn: 'Look west.' },
+    { key: 'NW', labelIt: 'Nord-ovest', labelEn: 'Northwest', phraseIt: 'Guarda tra nord e ovest.',  phraseEn: 'Look northwest.' }
+  ];
+
+  function azimuthToCardinalDirection(azimuthDeg, lang) {
+    const raw = Number(azimuthDeg);
+    if (!Number.isFinite(raw)) return null;
+    const normalized = normalizeDeg(raw);
+    const idx = Math.floor(((normalized + 22.5) % 360) / 45) % 8;
+    const sector = CARDINAL_DIRECTIONS_8[idx];
+    const en = lang === 'en';
+    return {
+      key: sector.key,
+      azimuthDeg: normalized,
+      label: en ? sector.labelEn : sector.labelIt,
+      labelIt: sector.labelIt,
+      labelEn: sector.labelEn,
+      phrase: en ? sector.phraseEn : sector.phraseIt,
+      phraseIt: sector.phraseIt,
+      phraseEn: sector.phraseEn
+    };
+  }
+
   return {
     VERSION: '1.1.0',
     SYNODIC_MONTH_DAYS,
@@ -1628,6 +1661,7 @@
     classifySkyPhase,
     getLunarPhase,
     getLunarPosition,
+    azimuthToCardinalDirection,
     getPlanetPositions,
     galacticToEquatorialJ2000,
     getMilkyWayHorizontalPath,

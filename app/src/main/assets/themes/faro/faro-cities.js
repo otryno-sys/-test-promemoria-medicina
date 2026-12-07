@@ -514,8 +514,20 @@
    */
   function formatCityLabel(city, lang) {
     if (!city) return '';
-    const isEn = String(lang || 'it').toLowerCase() === 'en';
-    const country = isEn ? (city.countryEn || city.countryCode) : (city.countryIt || city.countryCode);
+    const code = String(lang || 'it').toLowerCase().split(/[-_]/)[0];
+    let country = '';
+    if (code === 'it') {
+      country = city.countryIt || city.countryCode;
+    } else if (code === 'en') {
+      country = city.countryEn || city.countryCode;
+    } else {
+      try {
+        if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function' && city.countryCode) {
+          country = new Intl.DisplayNames([code], { type: 'region' }).of(city.countryCode) || '';
+        }
+      } catch (_) {}
+      if (!country) country = city.countryEn || city.countryIt || city.countryCode;
+    }
     const showRegion = Boolean(city.region && (isHomonymName(city.name) || normalizeSearchText(city.region) !== normalizeSearchText(city.name)));
     if (showRegion) {
       return `${city.name} (${city.region}, ${country})`;

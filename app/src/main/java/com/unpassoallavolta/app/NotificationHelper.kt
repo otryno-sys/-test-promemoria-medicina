@@ -502,7 +502,7 @@ object NotificationHelper {
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val en = AlarmScheduler.getSavedLanguage(context) == "en"
+            val lang = AlarmScheduler.getSavedLanguage(context)
 
             // Remove legacy v1 alarm channel that played duplicate sound alongside AlarmSoundPlayer
             try {
@@ -514,14 +514,10 @@ object NotificationHelper {
 
             val alarmChannel = NotificationChannel(
                 CHANNEL_ALARM,
-                if (en) "Morning Alarm" else "Sveglia Buongiorno",
+                NativeStrings.alarmChannelName(lang),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = if (en) {
-                    "Gentle morning alarm for Un Passo Alla Volta"
-                } else {
-                    "Sveglia mattutina gentile di Un Passo Alla Volta"
-                }
+                description = NativeStrings.alarmChannelDesc(lang)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 enableVibration(true)
                 // Audio is played once via AlarmSoundPlayer (USAGE_ALARM) to prevent double ringing
@@ -530,14 +526,10 @@ object NotificationHelper {
 
             val moodChannel = NotificationChannel(
                 CHANNEL_MOOD,
-                if (en) "Mood Reminders" else "Promemoria Umore",
+                NativeStrings.moodChannelName(lang),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = if (en) {
-                    "Gentle reminders to note how you feel"
-                } else {
-                    "Promemoria gentili per annotare come ti senti"
-                }
+                description = NativeStrings.moodChannelDesc(lang)
             }
 
             nm.createNotificationChannel(alarmChannel)
@@ -591,13 +583,9 @@ object NotificationHelper {
         val channelId = computeMedicineChannelId(config)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val en = AlarmScheduler.getSavedLanguage(context) == "en"
-            val chName = if (en) "Medicine Reminders" else "Promemoria Medicinali"
-            val chDesc = if (en) {
-                "Medication reminders with Taken / Not taken confirmation"
-            } else {
-                "Promemoria per l'assunzione dei medicinali con conferma Assunta / Non assunta"
-            }
+            val lang = AlarmScheduler.getSavedLanguage(context)
+            val chName = NativeStrings.medicineChannelName(lang)
+            val chDesc = NativeStrings.medicineChannelDesc(lang)
             val existing = nm.getNotificationChannel(channelId)
             if (existing == null) {
                 // Remove obsolete medicine channels when sound/vibration/ringtone settings change
@@ -672,7 +660,7 @@ object NotificationHelper {
             return false
         }
         return try {
-            val en = AlarmScheduler.getSavedLanguage(context) == "en"
+            val lang = AlarmScheduler.getSavedLanguage(context)
             val channelId = ensureMedicineChannel(context, config)
             val slotOffset = (notifId - 3000).coerceAtLeast(0)
 
@@ -717,18 +705,8 @@ object NotificationHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val title = if (dose.totalDosesForDay > 1) {
-                if (en) "Medicine reminder · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
-                else "Promemoria medicina · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
-            } else {
-                if (en) "Medicine reminder (${dose.timeHHMM})"
-                else "Promemoria medicina (${dose.timeHHMM})"
-            }
-            val body = if (en) {
-                "Did you take this dose? Choose YES or NO (valid for 30 minutes)."
-            } else {
-                "Hai assunto questa dose? Scegli SÌ o NO (valida per 30 minuti)."
-            }
+            val title = NativeStrings.medicineDoseTitleV1(lang, dose.doseIndex + 1, dose.totalDosesForDay, dose.timeHHMM)
+            val body = NativeStrings.medicineDoseBodyV1(lang)
 
             val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notif_leaf)
@@ -741,8 +719,8 @@ object NotificationHelper {
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(remainingMillis)
                 .setContentIntent(openPending)
-                .addAction(0, if (en) "YES" else "SÌ", yesPending)
-                .addAction(0, "NO", noPending)
+                .addAction(0, NativeStrings.actionYes(lang), yesPending)
+                .addAction(0, NativeStrings.actionNo(lang), noPending)
 
             val soundUri = resolveMedicineSoundUri(config)
             if (soundUri != null) {
@@ -808,7 +786,7 @@ object NotificationHelper {
             return false
         }
         return try {
-            val en = AlarmScheduler.getSavedLanguage(context) == "en"
+            val lang = AlarmScheduler.getSavedLanguage(context)
             val audioShadow = MedicineScheduleConfig(
                 soundEnabled = audio.soundEnabled,
                 vibrationEnabled = audio.vibrationEnabled,
@@ -869,8 +847,8 @@ object NotificationHelper {
             // Generic lock-screen public version (NEVER exposes medicine name)
             val publicNotification = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notif_leaf)
-                .setContentTitle(if (en) "Medicine reminder" else "Promemoria medicina")
-                .setContentText(if (en) "Unlock to confirm your dose" else "Sblocca per confermare la dose")
+                .setContentTitle(NativeStrings.medicineReminderTitle(lang))
+                .setContentText(NativeStrings.medicineUnlockToConfirm(lang))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -880,16 +858,8 @@ object NotificationHelper {
                 .setContentIntent(openPending)
                 .build()
 
-            val title = if (dose.totalDosesForMed > 1) {
-                "${dose.medName} · Dose ${dose.doseIndex + 1} (${dose.timeHHMM})"
-            } else {
-                "${dose.medName} (${dose.timeHHMM})"
-            }
-            val body = if (en) {
-                "Did you take this dose? Confirm Taken or Not taken (valid 30 min)."
-            } else {
-                "Hai assunto questa dose? Conferma Assunta o Non assunta (valida 30 min)."
-            }
+            val title = NativeStrings.medicineDoseTitleV2(lang, dose.medName, dose.doseIndex + 1, dose.totalDosesForMed, dose.timeHHMM)
+            val body = NativeStrings.medicineDoseBodyV2(lang, dose.medName)
 
             val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notif_leaf)
@@ -904,8 +874,8 @@ object NotificationHelper {
                 .setOnlyAlertOnce(true)
                 .setTimeoutAfter(remainingMillis)
                 .setContentIntent(openPending)
-                .addAction(0, if (en) "Taken" else "Assunta", yesPending)
-                .addAction(0, if (en) "Not taken" else "Non assunta", noPending)
+                .addAction(0, NativeStrings.actionTaken(lang), yesPending)
+                .addAction(0, NativeStrings.actionNotTaken(lang), noPending)
 
             val soundUri = resolveMedicineSoundUri(audioShadow)
             if (soundUri != null) {
@@ -1008,8 +978,7 @@ object NotificationHelper {
     fun showMorningAlarmNotification(context: Context, userName: String, phrase: String = ""): Boolean {
         return try {
             ensureChannels(context)
-            val en = AlarmScheduler.getSavedLanguage(context) == "en"
-
+            val lang = AlarmScheduler.getSavedLanguage(context)
             val resolvedPhrase = phrase.ifBlank { AlarmScheduler.getCurrentOrFallbackMorningPhrase(context) }
 
             val openIntent = Intent(context, MorningAlarmActivity::class.java).apply {
@@ -1050,17 +1019,8 @@ object NotificationHelper {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val title = when {
-                en && userName.isNotBlank() -> "Good morning, $userName!"
-                en -> "Good morning!"
-                userName.isNotBlank() -> "Buongiorno, $userName!"
-                else -> "Buongiorno!"
-            }
-            val body = if (en) {
-                "Tap to turn off the alarm and read today's thought."
-            } else {
-                "Tocca per spegnere la sveglia e leggere il pensiero di oggi."
-            }
+            val title = NativeStrings.morningGreeting(lang, userName)
+            val body = NativeStrings.morningNotifBody(lang)
 
             val notif = NotificationCompat.Builder(context, CHANNEL_ALARM)
                 .setSmallIcon(R.drawable.ic_notif_leaf)
@@ -1076,7 +1036,7 @@ object NotificationHelper {
                 .setContentIntent(openPending)
                 .setFullScreenIntent(openPending, true)
                 .setDeleteIntent(deletePending)
-                .addAction(0, if (en) "Turn off alarm" else "Spegni sveglia", stopPending)
+                .addAction(0, NativeStrings.turnOffAlarm(lang), stopPending)
                 .build()
 
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

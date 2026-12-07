@@ -39,10 +39,12 @@ object AppLockPolicy {
     private const val KEY_PIN_CONFIGURED = "app_lock_pin_configured_v1"
     private const val KEY_TIMEOUT_SECONDS = "app_lock_timeout_seconds_v1"
     private const val KEY_LOCK_ON_SCREEN_OFF = "app_lock_on_screen_off_v1"
+    private const val KEY_SCREENSHOT_PROTECTION = "screenshot_protection_enabled_v1"
 
     const val DEFAULT_TIMEOUT_SECONDS = 60L
     const val DEFAULT_TRANSIENT_GRACE_MS = 90_000L
     const val CALLBACK_TRANSIENT_GRACE_MS = 300_000L
+    const val DEFAULT_SCREENSHOT_PROTECTION = true
 
     val ALLOWED_TIMEOUT_SECONDS = setOf(0L, 30L, 60L, 300L, 900L)
 
@@ -87,6 +89,20 @@ object AppLockPolicy {
 
     fun isPinConfigured(context: Context): Boolean {
         return prefs(context).getBoolean(KEY_PIN_CONFIGURED, false)
+    }
+
+    fun isScreenshotProtectionEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_SCREENSHOT_PROTECTION, DEFAULT_SCREENSHOT_PROTECTION)
+    }
+
+    fun saveScreenshotProtectionEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(KEY_SCREENSHOT_PROTECTION, enabled)
+            .apply()
+    }
+
+    fun shouldApplyScreenshotProtection(enabled: Boolean): Boolean {
+        return enabled
     }
 
     /**

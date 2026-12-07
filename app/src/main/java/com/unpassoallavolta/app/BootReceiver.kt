@@ -8,6 +8,10 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
+        if (action == Intent.ACTION_LOCALE_CHANGED) {
+            NotificationHelper.ensureChannels(context)
+            return
+        }
         val source = when (action) {
             Intent.ACTION_BOOT_COMPLETED -> RescheduleTriggerSource.BOOT_COMPLETED
             Intent.ACTION_MY_PACKAGE_REPLACED -> RescheduleTriggerSource.PACKAGE_REPLACED

@@ -167,17 +167,43 @@ object AlarmScheduler {
         return prefs(context).getString(KEY_USER_NAME, "") ?: ""
     }
 
+    private const val KEY_LANG_PREF = "app_lang_pref_v1"
+
+    fun saveLanguagePreference(context: Context, pref: String) {
+        val norm = NativeStrings.normalizePreference(pref)
+        val effective = NativeStrings.resolveEffectiveLanguage(norm)
+        prefs(context).edit()
+            .putString(KEY_LANG_PREF, norm)
+            .putString(KEY_MORNING_LANG, effective)
+            .apply()
+    }
+
+    fun getSavedLanguagePreference(context: Context): String {
+        val p = prefs(context)
+        val storedPref = p.getString(KEY_LANG_PREF, null)
+        if (!storedPref.isNullOrBlank()) {
+            return NativeStrings.normalizePreference(storedPref)
+        }
+        val legacy = p.getString(KEY_MORNING_LANG, null)
+        return if (!legacy.isNullOrBlank()) NativeStrings.normalizePreference(legacy) else NativeStrings.PREF_AUTO
+    }
+
     fun getSavedLanguage(context: Context): String {
-        val raw = prefs(context).getString(KEY_MORNING_LANG, "it") ?: "it"
-        return if (raw == "en") "en" else "it"
+        return NativeStrings.resolveEffectiveLanguage(getSavedLanguagePreference(context))
     }
 
     fun saveMorningPhrasesMeta(context: Context, lang: String, phrasesJson: String) {
-        val cleanLang = if (lang == "en") "en" else "it"
-        prefs(context).edit()
-            .putString(KEY_MORNING_LANG, cleanLang)
+        val normPref = NativeStrings.normalizePreference(lang)
+        val effective = NativeStrings.resolveEffectiveLanguage(normPref)
+        val editor = prefs(context).edit()
+            .putString(KEY_MORNING_LANG, effective)
             .putString(KEY_MORNING_PHRASES_JSON, phrasesJson)
-            .apply()
+        if (normPref == NativeStrings.PREF_AUTO || NativeStrings.SUPPORTED_LANGS.contains(normPref)) {
+            if (!prefs(context).contains(KEY_LANG_PREF)) {
+                editor.putString(KEY_LANG_PREF, normPref)
+            }
+        }
+        editor.apply()
     }
 
     /**
@@ -186,7 +212,7 @@ object AlarmScheduler {
     fun selectNextMorningPhrase(phrases: List<String>, lastIndex: Int): Pair<String, Int> {
         val clean = phrases.map { it.trim() }.filter { it.isNotEmpty() }
         if (clean.isEmpty()) {
-            return FALLBACK_MORNING_PHRASES_IT.first() to 0
+            return NativeStrings.fallbackMorningPhrases(NativeStrings.FALLBACK_LANG).first() to 0
         }
         val nextIndex = if (lastIndex < 0) 0 else (lastIndex + 1) % clean.size
         return clean[nextIndex] to nextIndex
@@ -194,8 +220,10 @@ object AlarmScheduler {
 
     private fun loadMorningPhrasesPool(context: Context): List<String> {
         val p = prefs(context)
+        val effectiveLang = getSavedLanguage(context)
+        val storedPoolLang = p.getString(KEY_MORNING_LANG, null)
         val raw = p.getString(KEY_MORNING_PHRASES_JSON, null)
-        if (!raw.isNullOrBlank()) {
+        if (!raw.isNullOrBlank() && storedPoolLang == effectiveLang) {
             try {
                 val arr = JSONArray(raw)
                 val out = mutableListOf<String>()
@@ -207,7 +235,7 @@ object AlarmScheduler {
             } catch (_: Exception) {
             }
         }
-        return if (getSavedLanguage(context) == "en") FALLBACK_MORNING_PHRASES_EN else FALLBACK_MORNING_PHRASES_IT
+        return NativeStrings.fallbackMorningPhrases(effectiveLang)
     }
 
     fun nextMorningPhrase(context: Context): String {

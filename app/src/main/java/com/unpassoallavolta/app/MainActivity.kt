@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var lastKnownExactAlarmsGranted: Boolean? = null
 
     private var appLockConfig: AppLockConfig = AppLockConfig()
+    @Volatile
+    private var screenshotProtectionEnabled: Boolean = AppLockPolicy.DEFAULT_SCREENSHOT_PROTECTION
     private var isSessionUnlocked: Boolean = false
     private var lockPending: Boolean = false
     private var lockOverlayReadyInJs: Boolean = false
@@ -114,7 +116,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private val tipProductIds = listOf("tip_small", "tip_medium", "tip_large")
 
-    private fun isEnglishLang(): Boolean = AlarmScheduler.getSavedLanguage(this) == "en"
+    private fun currentLang(): String = AlarmScheduler.getSavedLanguage(this)
 
     private fun isDeviceScreenOffOrLocked(): Boolean {
         return try {
@@ -289,13 +291,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         NotificationHelper.ensureChannels(this)
         MedicineReminderManager.onConfirmationsUpdated = confirmationsCallback
         appLockConfig = AppLockPolicy.loadConfig(this)
+        screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
         isSessionUnlocked = !appLockConfig.pinConfigured
         lockPending = appLockConfig.pinConfigured
         lockOverlayReadyInJs = false
 
-        if (appLockConfig.pinConfigured) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        applyScreenshotProtectionFlag(screenshotProtectionEnabled)
 
         try {
             val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
@@ -467,7 +468,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type = mimeType
                         }
-                        val chooserTitle = if (isEnglishLang()) "Select file" else "Seleziona file"
+                        val chooserTitle = NativeStrings.selectFile(currentLang())
                         markTransientInternalFlow(hasCallback = true)
                         fileChooserLauncher.launch(Intent.createChooser(pickIntent, chooserTitle))
                     }
@@ -554,6 +555,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
             return
         }
+        screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
+        applyScreenshotProtectionFlag(screenshotProtectionEnabled)
         if (pendingAutoBiometricOnFocus && lockPending && pageLoaded && !isDeviceScreenOffOrLocked()) {
             pendingAutoBiometricOnFocus = false
             triggerAppLockInJs(autoBiometric = true, reason = "focus_after_keyguard")
@@ -562,6 +565,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     override fun onResume() {
         super.onResume()
+        screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
+        applyScreenshotProtectionFlag(screenshotProtectionEnabled)
         val exactNow = isExactAlarmPermissionGranted()
         if (lastKnownExactAlarmsGranted == false && exactNow) {
             MedDebugLog.d(this, "ON_RESUME_EXACT_PERM_GAINED rescheduling all")
@@ -728,10 +733,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             .setProductList(productList)
             .build()
 
-        client.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        client.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 productDetailsMap.clear()
-                productDetailsList.forEach { details ->
+                queryProductDetailsResult.productDetailsList.forEach { details ->
                     productDetailsMap[details.productId] = details
                 }
                 pushTipPricesToJs()
@@ -776,7 +781,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
-        val en = isEnglishLang()
+        val lang = currentLang()
         when (billingResult.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 if (!purchases.isNullOrEmpty()) {
@@ -786,20 +791,20 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 } else {
                     notifyTipResultToJs(
                         false,
-                        if (en) "No purchase completed." else "Nessun acquisto completato."
+                        NativeStrings.billingNoPurchase(lang)
                     )
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
                 notifyTipResultToJs(
                     false,
-                    if (en) "Purchase canceled." else "Acquisto annullato."
+                    NativeStrings.billingCanceled(lang)
                 )
             }
             else -> {
                 notifyTipResultToJs(
                     false,
-                    if (en) "Unable to complete the contribution right now." else "Impossibile completare il contributo al momento."
+                    NativeStrings.billingUnableNow(lang)
                 )
             }
         }
@@ -807,9 +812,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private fun handleTipPurchase(purchase: Purchase, notifyJs: Boolean) {
         val client = billingClient ?: return
-        val en = isEnglishLang()
-        val thankYou = if (en) "Thank you so much for your support! 💛" else "Grazie di cuore per il tuo supporto! 💛"
-        val errorMsg = if (en) "Unable to finalize the contribution right now." else "Impossibile finalizzare il contributo al momento."
+        val lang = currentLang()
+        val thankYou = NativeStrings.billingThankYou(lang)
+        val errorMsg = NativeStrings.billingFinalizeError(lang)
 
         if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
             val consumeParams = ConsumeParams.newBuilder()
@@ -840,8 +845,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         } else if (purchase.purchaseState == Purchase.PurchaseState.PENDING && notifyJs) {
             notifyTipResultToJs(
                 false,
-                if (en) "Payment pending: it will be completed once confirmed by Google Play."
-                else "Pagamento in sospeso: verrà completato non appena confermato da Google Play."
+                NativeStrings.billingPending(lang)
             )
         }
     }
@@ -858,9 +862,9 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun launchTipPurchaseInternal(productId: String) {
-        val en = isEnglishLang()
+        val lang = currentLang()
         if (!tipProductIds.contains(productId)) {
-            notifyTipResultToJs(false, if (en) "Invalid support item." else "Prodotto di supporto non valido.")
+            notifyTipResultToJs(false, NativeStrings.billingInvalidProduct(lang))
             return
         }
         val client = billingClient
@@ -869,8 +873,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             setupBillingClient()
             notifyTipResultToJs(
                 false,
-                if (en) "Google Play is not ready or not available on this device."
-                else "Google Play non ancora pronto o non disponibile su questo dispositivo."
+                NativeStrings.billingUnavailable(lang)
             )
             return
         }
@@ -878,8 +881,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             queryTipProducts()
             notifyTipResultToJs(
                 false,
-                if (en) "Item not yet available on Google Play."
-                else "Prodotto non ancora disponibile su Google Play (verifica la configurazione in Play Console)."
+                NativeStrings.billingItemNotReady(lang)
             )
             return
         }
@@ -898,8 +900,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             clearTransientInternalFlow()
             notifyTipResultToJs(
                 false,
-                if (en) "Unable to open the Google Play payment sheet."
-                else "Impossibile avviare la finestra di pagamento Google Play."
+                NativeStrings.billingLaunchError(lang)
             )
         }
     }
@@ -907,12 +908,25 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
+        applyScreenshotProtectionFlag(screenshotProtectionEnabled)
         if (intent.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false)) {
             // Defer tab switch until onResume verifies auto-lock (or until notifyAppUnlocked after auth)
             pendingOpenMedicineTab = true
         }
         if (pageLoaded) {
             triggerMedicineSyncInJs()
+        }
+    }
+
+    private fun applyScreenshotProtectionFlag(enabled: Boolean = screenshotProtectionEnabled) {
+        try {
+            if (AppLockPolicy.shouldApplyScreenshotProtection(enabled)) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        } catch (_: Exception) {
         }
     }
 
@@ -962,32 +976,32 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun resolveRingtoneTitle(uriStr: String): String {
-        val en = isEnglishLang()
+        val lang = currentLang()
         if (uriStr.isBlank()) {
             return try {
                 val defUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
                 val title = if (defUri != null) RingtoneManager.getRingtone(this, defUri)?.getTitle(this) else null
                 if (!title.isNullOrBlank()) {
-                    if (en) "Default ($title)" else "Predefinita ($title)"
+                    NativeStrings.ringtoneDefaultNamed(lang, title)
                 } else {
-                    if (en) "System default" else "Predefinita di sistema"
+                    NativeStrings.ringtoneSystemDefault(lang)
                 }
             } catch (_: Exception) {
-                if (en) "System default" else "Predefinita di sistema"
+                NativeStrings.ringtoneSystemDefault(lang)
             }
         }
         return try {
             val uri = Uri.parse(uriStr)
             RingtoneManager.getRingtone(this, uri)?.getTitle(this)?.takeIf { it.isNotBlank() }
-                ?: if (en) "Custom ringtone" else "Suoneria personalizzata"
+                ?: NativeStrings.ringtoneCustom(lang)
         } catch (_: Exception) {
-            if (en) "Custom ringtone" else "Suoneria personalizzata"
+            NativeStrings.ringtoneCustom(lang)
         }
     }
 
     private fun launchMedicineRingtonePicker(currentUriStr: String) {
         try {
-            val en = isEnglishLang()
+            val lang = currentLang()
             val existingUri = if (currentUriStr.isNotBlank()) {
                 Uri.parse(currentUriStr)
             } else {
@@ -999,7 +1013,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
                 putExtra(
                     RingtoneManager.EXTRA_RINGTONE_TITLE,
-                    if (en) "Medicine reminder ringtone" else "Suoneria promemoria medicinali"
+                    NativeStrings.ringtonePickerTitle(lang)
                 )
                 putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
             }
@@ -1367,16 +1381,14 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     lockOnScreenOff = lockOnScreenOff
                 )
                 try {
-                    if (pinConfigured) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    if (!pinConfigured) {
                         lockPending = false
                         isSessionUnlocked = true
                         lockOverlayReadyInJs = false
                         pendingAutoBiometricOnFocus = false
                         hidePrivacyCurtain()
                     }
+                    applyScreenshotProtectionFlag(screenshotProtectionEnabled)
                 } catch (_: Exception) {
                 }
             }
@@ -1424,14 +1436,21 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             AppLockPolicy.savePinConfigured(this@MainActivity, enabled)
             runOnUiThread {
                 appLockConfig = appLockConfig.copy(pinConfigured = enabled)
-                try {
-                    if (enabled) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    }
-                } catch (_: Exception) {
-                }
+                applyScreenshotProtectionFlag(screenshotProtectionEnabled)
+            }
+        }
+
+        @JavascriptInterface
+        fun isScreenshotProtectionEnabled(): Boolean {
+            return AppLockPolicy.isScreenshotProtectionEnabled(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun setScreenshotProtectionEnabled(enabled: Boolean) {
+            AppLockPolicy.saveScreenshotProtectionEnabled(this@MainActivity, enabled)
+            runOnUiThread {
+                screenshotProtectionEnabled = enabled
+                applyScreenshotProtectionFlag(enabled)
             }
         }
 
@@ -1455,7 +1474,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         @JavascriptInterface
         fun authenticateBiometric(purpose: String) {
             runOnUiThread {
-                val en = isEnglishLang()
+                val lang = currentLang()
                 val executor = ContextCompat.getMainExecutor(this@MainActivity)
                 val callback = object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -1485,23 +1504,14 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 }
 
                 val prompt = BiometricPrompt(this@MainActivity, executor, callback)
-                val title = when {
-                    purpose == "enroll" && en -> "Enable fingerprint or face"
-                    purpose == "enroll" -> "Attiva impronta o volto"
-                    en -> "Protected space"
-                    else -> "Spazio protetto"
-                }
-                val subtitle = when {
-                    purpose == "enroll" && en -> "Confirm with fingerprint or face to enable quick unlock"
-                    purpose == "enroll" -> "Conferma con impronta digitale o volto per abilitare lo sblocco rapido"
-                    en -> "Use fingerprint or face to unlock"
-                    else -> "Usa impronta digitale o volto per entrare"
-                }
+                val isEnroll = purpose == "enroll"
+                val title = NativeStrings.biometricTitle(lang, isEnroll)
+                val subtitle = NativeStrings.biometricSubtitle(lang, isEnroll)
 
                 val promptInfo = BiometricPrompt.PromptInfo.Builder()
                     .setTitle(title)
                     .setSubtitle(subtitle)
-                    .setNegativeButtonText(if (en) "Use PIN" else "Usa il PIN")
+                    .setNegativeButtonText(NativeStrings.biometricUsePin(lang))
                     .setAllowedAuthenticators(
                         BiometricManager.Authenticators.BIOMETRIC_STRONG or
                             BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -1605,7 +1615,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, text)
                     }
-                    val title = if (isEnglishLang()) "Share" else "Condividi"
+                    val title = NativeStrings.shareTitle(currentLang())
                     markTransientInternalFlow(hasCallback = false)
                     startActivity(Intent.createChooser(shareIntent, title))
                 } catch (_: Exception) {
@@ -1633,7 +1643,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     "${applicationContext.packageName}.fileprovider",
                     outFile
                 )
-                val chooserPrefix = if (isEnglishLang()) "Save or share" else "Salva o condividi"
+                val chooserPrefix = NativeStrings.saveOrShare(currentLang())
                 runOnUiThread {
                     try {
                         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1882,6 +1892,17 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 } catch (_: Exception) {
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun getDeviceLanguage(): String {
+            return java.util.Locale.getDefault().language ?: "it"
+        }
+
+        @JavascriptInterface
+        fun setLanguagePreference(pref: String) {
+            AlarmScheduler.saveLanguagePreference(this@MainActivity, pref)
+            NotificationHelper.ensureChannels(this@MainActivity)
         }
 
         @JavascriptInterface

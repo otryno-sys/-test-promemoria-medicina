@@ -68,6 +68,7 @@ class MorningAlarmActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         activeRef = WeakReference(this)
+        applyScreenshotProtectionFlag()
         enableLockScreenPresentation()
         AlarmWakeLock.release()
 
@@ -83,13 +84,30 @@ class MorningAlarmActivity : AppCompatActivity() {
         })
     }
 
+    override fun onResume() {
+        super.onResume()
+        applyScreenshotProtectionFlag()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        applyScreenshotProtectionFlag()
         enableLockScreenPresentation()
         AlarmWakeLock.release()
         applyIntentExtras(intent)
         renderAlarmUi()
+    }
+
+    private fun applyScreenshotProtectionFlag() {
+        try {
+            if (AppLockPolicy.shouldApplyScreenshotProtection(AppLockPolicy.isScreenshotProtectionEnabled(this))) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -197,14 +215,14 @@ class MorningAlarmActivity : AppCompatActivity() {
             )
         }
 
-        val locale = if (en) Locale.ENGLISH else Locale.ITALIAN
+        val locale = NativeStrings.localeForLang(lang)
         val now = Date()
         val timeText = SimpleDateFormat("HH:mm", locale).format(now)
         val dateText = SimpleDateFormat("EEEE d MMMM", locale).format(now)
             .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
 
         val badgeView = TextView(this).apply {
-            text = if (en) "☀️  MORNING ALARM" else "☀️  SVEGLIA BUONGIORNO"
+            text = NativeStrings.morningAlarmBadge(lang)
             setTextColor(titleColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(null, Typeface.BOLD)
@@ -244,12 +262,7 @@ class MorningAlarmActivity : AppCompatActivity() {
         }
 
         val greetingView = TextView(this).apply {
-            text = when {
-                userName.isNotBlank() && en -> "Good morning, $userName"
-                userName.isNotBlank() -> "Buongiorno, $userName"
-                en -> "Good morning"
-                else -> "Buongiorno"
-            }
+            text = NativeStrings.morningGreeting(lang, userName)
             setTextColor(titleColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f)
             setTypeface(null, Typeface.BOLD)
@@ -280,7 +293,7 @@ class MorningAlarmActivity : AppCompatActivity() {
         }
 
         val quoteLabel = TextView(this).apply {
-            text = if (en) "Thought for today" else "Frase del giorno"
+            text = NativeStrings.thoughtForToday(lang)
             setTextColor(mutedTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(null, Typeface.BOLD)
@@ -304,7 +317,7 @@ class MorningAlarmActivity : AppCompatActivity() {
         quoteContainer.addView(quoteView)
 
         val stopButton = Button(this).apply {
-            text = if (en) "Turn off alarm" else "Spegni sveglia"
+            text = NativeStrings.turnOffAlarm(lang)
             isAllCaps = false
             setTextColor(btnTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -324,11 +337,7 @@ class MorningAlarmActivity : AppCompatActivity() {
         }
 
         val privacyHint = TextView(this).apply {
-            text = if (en) {
-                "Turning off the alarm closes this screen. Your diary remains protected."
-            } else {
-                "Spegnendo la sveglia questa schermata si chiude. Il tuo spazio resta protetto."
-            }
+            text = NativeStrings.morningPrivacyHint(lang)
             setTextColor(mutedTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             gravity = Gravity.CENTER

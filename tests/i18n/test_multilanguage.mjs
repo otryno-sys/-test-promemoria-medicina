@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ASSETS = path.join(REPO_ROOT, 'app/src/main/assets');
+const I18N_DIR = path.join(ASSETS, 'i18n');
+
+function loadI18nContext({ pref = null, deviceLang = 'it-IT', nativeLang = null } = {}) {
+  const storage = new Map();
+  if (pref !== null) storage.set('app_lang_v1', pref);
+  const sandbox = {
+    window: null,
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k)
+    },
+    navigator: { language: deviceLang, languages: [deviceLang] },
+    AndroidBridge: nativeLang ? { getDeviceLanguage: () => nativeLang } : undefined,
+    console
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  for (const file of ['i18n-core.js', 'lang-en.js', 'lang-es.js', 'lang-fr.js', 'lang-de.js']) {
+    vm.runInContext(fs.readFileSync(path.join(I18N_DIR, file), 'utf8'), sandbox, { filename: file });
+  }
+  return sandbox;
+}
+
+const tests = [];
+function test(name, fn) { tests.push({ name, fn }); }
+
+test('M1: Auto-detection resolves IT, EN, ES, FR, DE from device/native locale and falls back to Italian', () => {
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'it-IT' }).AppI18n.getEffectiveLang(), 'it');
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'en-US' }).AppI18n.getEffectiveLang(), 'en');
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'es-MX' }).AppI18n.getEffectiveLang(), 'es');
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'fr-CA' }).AppI18n.getEffectiveLang(), 'fr');
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'de-AT' }).AppI18n.getEffectiveLang(), 'de');
+  // Unset preference behaves as auto
+  assert.equal(loadI18nContext({ pref: null, deviceLang: 'fr-FR' }).AppI18n.getEffectiveLang(), 'fr');
+  // Native AndroidBridge.getDeviceLanguage overrides navigator when in auto mode
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'en-US', nativeLang: 'de' }).AppI18n.getEffectiveLang(), 'de');
+  // Unsupported language -> deterministic Italian fallback
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'pt-BR' }).AppI18n.getEffectiveLang(), 'it');
+  assert.equal(loadI18nContext({ pref: 'auto', deviceLang: 'ja-JP' }).AppI18n.getEffectiveLang(), 'it');
+});
+
+test('M2: Manual language preference always overrides device language and supports returning to auto', () => {
+  const sb = loadI18nContext({ pref: 'es', deviceLang: 'en-US', nativeLang: 'en' });
+  assert.equal(sb.AppI18n.getPreference(), 'es');
+  assert.equal(sb.AppI18n.getEffectiveLang(), 'es');
+  assert.equal(sb.AppI18n.getLocaleTag(), 'es-ES');
+
+  // Switch back to auto -> follows device language (en)
+  sb.localStorage.setItem('app_lang_v1', 'auto');
+  assert.equal(sb.AppI18n.getPreference(), 'auto');
+  assert.equal(sb.AppI18n.getEffectiveLang(), 'en');
+  assert.equal(sb.AppI18n.getLocaleTag(), 'en-GB');
+});
+
+test('M3: 100% key parity across EN, ES, FR, DE dictionaries (strings, placeholders, mood, weeklyQuotes)', () => {
+  const sb = loadI18nContext({ pref: 'it' });
+  const { dicts, phDicts, moodMaps, weeklyQuotes } = sb.AppI18n;
+  const enKeys = Object.keys(dicts.en);
+  const enPhKeys = Object.keys(phDicts.en);
+  assert.ok(enKeys.length >= 780, `Expected >= 780 keys, got ${enKeys.length}`);
+  assert.equal(enPhKeys.length, 22, 'Expected 22 placeholder keys');
+
+  for (const lang of ['es', 'fr', 'de']) {
+    const missing = enKeys.filter(k => !Object.prototype.hasOwnProperty.call(dicts[lang], k) || !dicts[lang][k].trim());
+    assert.equal(missing.length, 0, `${lang} missing/empty string keys: ${missing.slice(0, 5).join(', ')}`);
+    const missingPh = enPhKeys.filter(k => !Object.prototype.hasOwnProperty.call(phDicts[lang], k) || !phDicts[lang][k].trim());
+    assert.equal(missingPh.length, 0, `${lang} missing/empty placeholder keys: ${missingPh.join(', ')}`);
+    assert.equal(Object.keys(moodMaps[lang]).length, 4, `${lang} must have 4 mood mappings`);
+    assert.equal(weeklyQuotes[lang].length, 5, `${lang} must have 5 weekly quotes`);
+  }
+});
+
+test('M4: Grammatical gender variants present for ES/FR (m/f/neutral) and natural inclusive for EN/DE', () => {
+  const sb = loadI18nContext({ pref: 'it' });
+  const reqKeys = ['bricksBtnSuffix', 'bricksIntroSuffix', 'brickPrompt', 'brickPlaceholder', 'brickEmptyToast', 'letterTitlePlaceholder', 'progressUnder70', 'paroleDefault', 'incoraggiamento', 'buongiorno', 'settimanali'];
+
+  for (const lang of ['en', 'es', 'fr', 'de']) {
+    for (const g of ['neutral', 'm', 'f']) {
+      const set = sb.AppI18n.getGenderVariantSet(g, lang);
+      assert.ok(set, `Missing gender set for ${lang}/${g}`);
+      for (const k of reqKeys) {
+        assert.ok(set[k], `Missing ${lang}/${g}.${k}`);
+      }
+    }
+  }
+  // ES and FR must actually differentiate masculine and feminine forms
+  assert.notEqual(
+    sb.AppI18n.getGenderVariantSet('m', 'es').bricksBtnSuffix,
+    sb.AppI18n.getGenderVariantSet('f', 'es').bricksBtnSuffix
+  );
+  assert.notEqual(
+    sb.AppI18n.getGenderVariantSet('m', 'fr').bricksBtnSuffix,
+    sb.AppI18n.getGenderVariantSet('f', 'fr').bricksBtnSuffix
+  );
+  // EN and DE use natural inclusive phrasing without forced artificial m/f splits
+  assert.equal(
+    sb.AppI18n.getGenderVariantSet('m', 'en').bricksBtnSuffix,
+    sb.AppI18n.getGenderVariantSet('f', 'en').bricksBtnSuffix
+  );
+  assert.equal(
+    sb.AppI18n.getGenderVariantSet('m', 'de').bricksBtnSuffix,
+    sb.AppI18n.getGenderVariantSet('f', 'de').bricksBtnSuffix
+  );
+});
+
+test('M5: Months, weekdays, lunar phases, positional formatting, and Faro city country labels work in all 5 languages', () => {
+  const sb = loadI18nContext({ pref: 'de' });
+  for (const lang of ['it', 'en', 'es', 'fr', 'de']) {
+    assert.equal(sb.AppI18n.getMonthNames(lang).length, 12);
+    assert.equal(sb.AppI18n.getWeekdayShortSun0(lang).length, 7);
+    assert.equal(sb.AppI18n.getWeekdayShortMon0(lang).length, 7);
+    assert.ok(sb.AppI18n.getLunarPhaseLabel('full_moon', lang).length > 0);
+    assert.ok(sb.AppI18n.getAutoOptionLabel(lang).length > 0);
+  }
+  assert.equal(sb.AppI18n.getLunarPhaseLabel('full_moon', 'de'), 'Vollmond');
+  assert.equal(sb.AppI18n.getLunarPhaseLabel('full_moon', 'fr'), 'Pleine lune');
+  assert.equal(sb.AppI18n.getLunarPhaseLabel('full_moon', 'es'), 'Luna llena');
+
+  // Positional template formatting
+  assert.equal(sb.AppI18n.tf('Lingua impostata su {0}', 'Language set to {0}', ['Deutsch']), 'Sprache eingestellt auf Deutsch');
+
+  // Faro cities localized country label
+  const citiesSb = { window: null, Intl, console };
+  citiesSb.window = citiesSb;
+  vm.createContext(citiesSb);
+  vm.runInContext(fs.readFileSync(path.join(ASSETS, 'themes/faro/faro-cities.js'), 'utf8'), citiesSb);
+  const roma = citiesSb.FaroCities.CITIES.find(c => c.countryCode === 'IT' && /roma/i.test(c.name));
+  assert.ok(roma);
+  assert.match(citiesSb.FaroCities.formatCityLabel(roma, 'de'), /Italien|Italy/i);
+  assert.match(citiesSb.FaroCities.formatCityLabel(roma, 'fr'), /Italie|Italy/i);
+  assert.match(citiesSb.FaroCities.formatCityLabel(roma, 'es'), /Italia|Italy/i);
+});
+
+test('M6: Brand name preserved, #settings-lang has 6 options, and privacy-policy.html covers all 5 languages', () => {
+  const html = fs.readFileSync(path.join(ASSETS, 'index.html'), 'utf8');
+  assert.ok(html.includes('<option value="auto" id="opt-lang-auto">'), 'auto option missing');
+  for (const code of ['it', 'en', 'es', 'fr', 'de']) {
+    assert.ok(html.includes(`<option value="${code}">`), `language option ${code} missing`);
+  }
+  assert.ok(html.includes("document.title = 'Un Passo Alla Volta';"), 'brand title must stay Un Passo Alla Volta');
+
+  const priv = fs.readFileSync(path.join(REPO_ROOT, 'privacy-policy.html'), 'utf8');
+  for (const langAttr of ['lang="it"', 'lang="en"', 'lang="es"', 'lang="fr"', 'lang="de"']) {
+    assert.ok(priv.includes(langAttr), `privacy-policy.html missing section ${langAttr}`);
+  }
+});
+
+let passed = 0;
+let failed = 0;
+for (const t of tests) {
+  try {
+    await t.fn();
+    console.log(`PASS  ${t.name}`);
+    passed++;
+  } catch (err) {
+    console.error(`FAIL  ${t.name}\n      ${err && err.stack ? err.stack : err}`);
+    failed++;
+  }
+}
+console.log(`\nMultilanguage tests: ${passed} passed, ${failed} failed`);
+if (failed > 0) process.exit(1);

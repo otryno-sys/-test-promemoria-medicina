@@ -54,7 +54,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
 
       - name: Configure Android SDK
         run: |
@@ -70,8 +70,8 @@ jobs:
 
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
             "platform-tools"
 
       - name: Run unit tests and build Debug APK
@@ -88,8 +88,8 @@ jobs:
             exit 1
           fi
 
-          AAPT2="$ANDROID_HOME/build-tools/35.0.0/aapt2"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           if [ ! -x "$AAPT2" ] || [ ! -x "$APKSIGNER" ]; then
             echo "ERROR: aapt2 or apksigner not found"
             exit 1
@@ -98,8 +98,8 @@ jobs:
           BADGING=$("$AAPT2" dump badging "$APK_PATH")
           echo "$BADGING" | head -n 5
 
-          if ! echo "$BADGING" | grep -q "package: name='com.unpassoallavolta.app'"; then
-            echo "ERROR: Unexpected package name (expected com.unpassoallavolta.app)"
+          if ! echo "$BADGING" | grep -qE "package: name='com\.unpassoallavolta\.app(\.experimental)?'"; then
+            echo "ERROR: Unexpected package name (expected com.unpassoallavolta.app or com.unpassoallavolta.app.experimental)"
             exit 1
           fi
 
