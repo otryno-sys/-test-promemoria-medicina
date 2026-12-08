@@ -6264,11 +6264,10 @@
   }
 
   function saveBrick() {
-    const en = getLang() === 'en';
     const input = document.getElementById('input-brick');
     const text = input.value.trim();
     if (!text) {
-      showToast(en ? 'Write something you are proud of, even a small thing' : getGenderVariantSet().brickEmptyToast);
+      showToast(getGenderVariantSet().brickEmptyToast);
       input.focus();
       return;
     }
@@ -6287,7 +6286,6 @@
   }
 
   function deleteBrick(id) {
-    const en = getLang() === 'en';
     if (pendingDeleteBrickId !== id) {
       pendingDeleteBrickId = id;
       renderBricks();
@@ -6302,7 +6300,6 @@
   }
 
   function renderBricks() {
-    const en = getLang() === 'en';
     const bricks = getBricks();
     const wall = document.getElementById('brick-wall');
     const list = document.getElementById('bricks-list');
@@ -6310,9 +6307,9 @@
 
     wall.replaceChildren();
     list.replaceChildren();
-    count.textContent = en
-      ? `${bricks.length} ${bricks.length === 1 ? 'brick placed' : 'bricks placed'}`
-      : `${bricks.length} ${bricks.length === 1 ? 'mattoncino posato' : 'mattoncini posati'}`;
+    count.textContent = bricks.length === 1
+      ? _tf("{0} mattoncino posato", "{0} brick placed", [bricks.length])
+      : _tf("{0} mattoncini posati", "{0} bricks placed", [bricks.length]);
 
     if (!bricks.length) {
       const empty = document.createElement('div');
@@ -6372,7 +6369,6 @@
   }
 
   function saveAnchor() {
-    const en = getLang() === 'en';
     const input = document.getElementById('input-anchor');
     const text = input.value.trim();
     if (!text) {
@@ -6389,7 +6385,6 @@
   }
 
   function deleteAnchor(id) {
-    const en = getLang() === 'en';
     const targetId = String(id);
     if (String(pendingDeleteAnchorId) !== targetId) {
       pendingDeleteAnchorId = targetId;
@@ -6406,7 +6401,6 @@
   }
 
   function renderAnchors() {
-    const en = getLang() === 'en';
     const container = document.getElementById('anchors-list');
     container.replaceChildren();
     const anchors = getAnchorsList();
@@ -6445,7 +6439,6 @@
 
   // --- UNA COSA BELLA DI OGGI ---
   function saveGoodThingOfToday() {
-    const en = getLang() === 'en';
     const today = getDateKey(0);
     const data = getDayData(today);
     const val = document.getElementById('input-good-thing').value.trim();
@@ -11608,7 +11601,6 @@
   }
 
   function saveNote() {
-    const en = getLang() === 'en';
     const input = document.getElementById('input-note');
     const text = input.value.trim();
     if (!text) {
@@ -11631,7 +11623,6 @@
   }
 
   function deleteNote(id) {
-    const en = getLang() === 'en';
     const targetId = String(id);
     if (String(pendingDeleteNoteId) !== targetId) {
       pendingDeleteNoteId = targetId;
@@ -11648,7 +11639,6 @@
   }
 
   function renderNotes() {
-    const en = getLang() === 'en';
     const container = document.getElementById('notes-list');
     container.replaceChildren();
     const notes = getPsychNotesList();
@@ -11691,13 +11681,12 @@
   }
 
   function shareNotes() {
-    const en = getLang() === 'en';
     const notes = getPsychNotesList();
     if (notes.length === 0) {
       showToast(_tr("Non ci sono appunti da condividere", "No notes to share"));
       return;
     }
-    const text = (en ? "Session notes:\n\n" : "Appunti per la seduta:\n\n") + notes.map(n => `[${n.date || ''}] ${n.text}`).join('\n\n');
+    const text = _tr("Appunti per la seduta:", "Session notes:") + "\n\n" + notes.map(n => `[${n.date || ''}] ${n.text}`).join('\n\n');
     shareText(text);
   }
 
@@ -11976,7 +11965,6 @@
   };
 
   function renderEmergencyPresets(scope, initialNum = null, forceCustom = null) {
-    const en = getLang() === 'en';
     const isOnb = scope === 'onb';
     const st = emergencySelectorState[scope];
     const grid = document.getElementById(isOnb ? 'onb-emergency-presets' : 'settings-emergency-presets');
@@ -12005,7 +11993,7 @@
       btn.type = 'button';
       const isSelected = !st.customMode && currentVal === preset.num;
       btn.className = 'emergency-preset-btn' + (isSelected ? ' selected' : '');
-      btn.textContent = en ? preset.en : preset.it;
+      btn.textContent = _tr(preset.it, preset.en);
       btn.addEventListener('click', () => {
         st.customMode = false;
         st.draftNum = preset.num;
@@ -12038,7 +12026,6 @@
   }
 
   function saveEmergencyNumberFromSettings() {
-    const en = getLang() === 'en';
     const input = document.getElementById('settings-emergency-number');
     const value = String((input || {}).value || '').replace(/\D/g, '');
     if (!isValidEmergencyNumber(value)) {
@@ -12089,7 +12076,6 @@
   function triggerSms() {
     const phone = sanitizePhoneUriNumber(getEmergencyPhone());
     if (phone) {
-      const en = getLang() === 'en';
       const body = _tr("Ciao, sto passando un momento difficile e avrei bisogno di sentirti appena puoi.", "Hi, I'm going through a difficult moment and would really appreciate talking to you when you can.");
       const msg = encodeURIComponent(body);
       window.location.href = `sms:${phone}?body=${msg}`;
@@ -12150,16 +12136,11 @@
     const unlocked = letters.filter(l => l.unlockDate && l.unlockDate <= today);
     const unread = unlocked.filter(l => !l.openedAt);
 
-    const en = getLang() === 'en';
     if (unread.length > 0) {
       banner.classList.add('visible');
-      desc.textContent = en
-        ? (unread.length === 1
-          ? `You have 1 letter ready to read (${unread[0].title || 'Untitled'}).`
-          : `You have ${unread.length} letters from your past ready to read.`)
-        : (unread.length === 1
-          ? `Hai 1 lettera pronta da leggere (${unread[0].title || 'Senza titolo'}).`
-          : `Hai ${unread.length} lettere dal passato pronte da rileggere.`);
+      desc.textContent = unread.length === 1
+        ? _tf("Hai 1 lettera pronta da leggere ({0}).", "You have 1 letter ready to read ({0}).", [unread[0].title || _tr("Senza titolo", "Untitled")])
+        : _tf("Hai {0} lettere dal passato pronte da rileggere.", "You have {0} letters from your past ready to read.", [unread.length]);
     } else {
       banner.classList.remove('visible');
     }
@@ -13001,7 +12982,6 @@
 
   function toggleDiarySort() {
     diarySortNewestFirst = !diarySortNewestFirst;
-    const en = getLang() === 'en';
     document.getElementById('btn-diary-sort').textContent = diarySortNewestFirst
       ? (_tr("⬇️ Recenti", "⬇️ Recent"))
       : (_tr("⬆️ Meno recenti", "⬆️ Oldest"));
@@ -13009,7 +12989,6 @@
   }
 
   function saveDiaryEntry() {
-    const en = getLang() === 'en';
     const titleInput = document.getElementById('input-diary-title');
     const textInput = document.getElementById('input-diary-text');
     const title = titleInput.value.trim();
@@ -13057,7 +13036,6 @@
   }
 
   function startDiaryEdit(id) {
-    const en = getLang() === 'en';
     const entry = getFreeDiaryEntries().find(e => e.id === id);
     if (!entry) return;
     editingDiaryId = id;
@@ -13071,7 +13049,6 @@
   }
 
   function cancelDiaryEdit() {
-    const en = getLang() === 'en';
     editingDiaryId = null;
     document.getElementById('diary-form-title').textContent = _tr("📔 Diario libero", "📔 Free diary");
     document.getElementById('input-diary-title').value = '';
@@ -13081,7 +13058,6 @@
   }
 
   function deleteDiaryEntry(id) {
-    const en = getLang() === 'en';
     if (pendingDeleteDiaryId !== id) {
       pendingDeleteDiaryId = id;
       renderDiaryList();
@@ -13105,7 +13081,6 @@
   }
 
   function renderDiaryList() {
-    const en = getLang() === 'en';
     const sortBtn = document.getElementById('btn-diary-sort');
     if (sortBtn) sortBtn.textContent = diarySortNewestFirst ? (_tr("⬇️ Recenti", "⬇️ Recent")) : (_tr("⬆️ Meno recenti", "⬆️ Oldest"));
     const container = document.getElementById('diary-list');
@@ -13202,7 +13177,6 @@
   }
 
   function saveFutureLetter() {
-    const en = getLang() === 'en';
     const titleInput = document.getElementById('input-letter-title');
     const dateInput = document.getElementById('input-letter-date');
     const bodyInput = document.getElementById('input-letter-body');
@@ -13256,7 +13230,6 @@
   }
 
   function startLetterEdit(id) {
-    const en = getLang() === 'en';
     const letter = getFutureLetters().find(l => l.id === id);
     if (!letter) return;
     editingLetterId = id;
@@ -13271,7 +13244,6 @@
   }
 
   function cancelLetterEdit() {
-    const en = getLang() === 'en';
     editingLetterId = null;
     document.getElementById('letter-form-title').textContent = _tr("✉️ Scrivi una lettera al tuo io futuro", "✉️ Write a letter to your future self");
     document.getElementById('input-letter-title').value = '';
@@ -13282,7 +13254,6 @@
   }
 
   function deleteFutureLetter(id) {
-    const en = getLang() === 'en';
     if (pendingDeleteLetterId !== id) {
       pendingDeleteLetterId = id;
       renderLettersList();
@@ -13299,7 +13270,6 @@
   }
 
   function openLetterReader(id) {
-    const en = getLang() === 'en';
     const letters = getFutureLetters();
     const idx = letters.findIndex(l => l.id === id);
     if (idx === -1) return;
@@ -13331,7 +13301,6 @@
   }
 
   function renderLettersList() {
-    const en = getLang() === 'en';
     const container = document.getElementById('letters-list');
     container.replaceChildren();
 
@@ -13453,7 +13422,6 @@
     const phaseLbl = document.getElementById('breath-phase-lbl');
     const instr = document.getElementById('breath-instruction');
 
-    const en = getLang() === 'en';
     orb.style.transition = `transform ${inSec}s ease-in-out`;
     orb.classList.remove('exhale');
     orb.classList.add('inhale');
@@ -13462,14 +13430,11 @@
 
     breathPhaseTimeout = setTimeout(() => {
       if (!breathRunning) return;
-      const en2 = getLang() === 'en';
       orb.style.transition = `transform ${outSec}s ease-in-out`;
       orb.classList.remove('inhale');
       orb.classList.add('exhale');
-      phaseLbl.textContent = en2 ? 'Exhale...' : 'Espira...';
-      instr.textContent = en2
-        ? `Let the air out softly for ${outSec} seconds, relaxing your shoulders.`
-        : `Lascia uscire l'aria morbida per ${outSec} secondi, rilassando le spalle.`;
+      phaseLbl.textContent = _tr("Espira...", "Exhale...");
+      instr.textContent = _tf("Lascia uscire l'aria morbida per {0} secondi, rilassando le spalle.", "Let the air out softly for {0} seconds, relaxing your shoulders.", [outSec]);
 
       breathPhaseTimeout = setTimeout(() => {
         if (breathRunning) runBreathingCycle();
@@ -13492,7 +13457,6 @@
       breathRemainingSec -= 1;
       updateBreathTimerDisplay();
       if (breathRemainingSec <= 0) {
-        const en = getLang() === 'en';
         stopBreathingExercise(true);
         playMelody([523.25, 659.25, 783.99]);
         document.getElementById('breath-phase-lbl').textContent = _tr("Fatto 🌿", "Done 🌿");
@@ -13505,7 +13469,6 @@
   }
 
   function stopBreathingExercise(silent = false) {
-    const en = getLang() === 'en';
     breathRunning = false;
     if (breathTickTimer) {
       clearInterval(breathTickTimer);
@@ -16462,65 +16425,35 @@
   let coachStepIndex = 0;
 
   function getCoachSteps() {
-    const en = getLang() === 'en';
     const emNum = getEmergencyNumber();
-    return en ? [
+    return [
       {
         tab: 1,
         selector: '#sos112-top-btn',
         round: true,
-        title: `Emergency button (${emNum})`,
-        body: 'In a real emergency, tap here: a 15-second confirmation screen opens so it never dials by mistake.'
+        title: _tf("Tasto emergenza ({0})", "Emergency button ({0})", [emNum]),
+        body: _tr("In caso di emergenza reale tocca qui: si apre una conferma con conto alla rovescia di 15 secondi così non parte per sbaglio.", "In a real emergency, tap here: a 15-second confirmation screen opens so it never dials by mistake.")
       },
       {
         tab: 1,
         selector: '.leaf-btn',
         round: true,
-        title: 'Settings',
-        body: 'Here you can change colours, language, emergency number, PIN lock, visible sections, backup, and replay this guide.'
+        title: _tr("Impostazioni", "Settings"),
+        body: _tr("Da qui puoi cambiare colori, lingua, numero di emergenza, blocco PIN, sezioni visibili, backup e riaprire questa guida.", "Here you can change colours, language, emergency number, PIN lock, visible sections, backup, and replay this guide.")
       },
       {
         tab: 1,
         selector: '.bottom-tab-bar',
         round: false,
-        title: 'Four sections & scrolling',
-        body: 'Scroll down inside each view or tap/swipe across Today, Care, Resources, and Journey at the bottom.'
+        title: _tr("Quattro schede e scorrimento", "Four sections & scrolling"),
+        body: _tr("Scorri in basso in ogni schermata oppure tocca o fai swipe tra Oggi, Cura, Risorse e Percorso nella barra in basso.", "Scroll down inside each view or tap/swipe across Today, Care, Resources, and Journey at the bottom.")
       },
       {
         tab: 1,
         selector: '#btn-rest-mode',
         round: false,
-        title: 'Rest when you need to',
-        body: 'No pressure or penalties. If you feel overwhelmed or tired, tap here to take a rest day.'
-      }
-    ] : [
-      {
-        tab: 1,
-        selector: '#sos112-top-btn',
-        round: true,
-        title: `Tasto emergenza (${emNum})`,
-        body: 'In caso di emergenza reale tocca qui: si apre una conferma con conto alla rovescia di 15 secondi così non parte per sbaglio.'
-      },
-      {
-        tab: 1,
-        selector: '.leaf-btn',
-        round: true,
-        title: 'Impostazioni',
-        body: 'Da qui puoi cambiare colori, lingua, numero di emergenza, blocco PIN, sezioni visibili, backup e riaprire questa guida.'
-      },
-      {
-        tab: 1,
-        selector: '.bottom-tab-bar',
-        round: false,
-        title: 'Quattro schede e scorrimento',
-        body: 'Scorri in basso in ogni schermata oppure tocca o fai swipe tra Oggi, Cura, Risorse e Percorso nella barra in basso.'
-      },
-      {
-        tab: 1,
-        selector: '#btn-rest-mode',
-        round: false,
-        title: 'Riposo senza pressione',
-        body: 'Non ci sono penalità. Se oggi sei stanco o in difficoltà, puoi toccare qui per concederti una giornata di riposo.'
+        title: _tr("Riposo senza pressione", "Rest when you need to"),
+        body: _tr("Non ci sono penalità. Se oggi sei stanco o in difficoltà, puoi toccare qui per concederti una giornata di riposo.", "No pressure or penalties. If you feel overwhelmed or tired, tap here to take a rest day.")
       }
     ];
   }
@@ -16575,7 +16508,6 @@
   }
 
   function renderCoachStep() {
-    const en = getLang() === 'en';
     const steps = getCoachSteps();
     if (coachStepIndex < 0) coachStepIndex = 0;
     if (coachStepIndex >= steps.length) coachStepIndex = steps.length - 1;
