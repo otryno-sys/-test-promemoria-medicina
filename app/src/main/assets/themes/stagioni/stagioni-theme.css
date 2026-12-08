@@ -1,0 +1,292 @@
+/* ============================================================================
+   Un Passo Alla Volta — Identità Grafica «Le Stagioni» (Fase 1B)
+   Modulo CSS completamente isolato sotto html[data-visual-theme="stagioni"].
+   - Zero impatto quando è attivo La Radice o Il Faro.
+   - Nessun url(...) verso WebP nel CSS: montaggio lazy da stagioni-scene.js.
+   - Nessun filtro cromatico o effetto meteo sulle 16 fotografie reali.
+   - Pieno supporto prefers-reduced-motion: reduce.
+   ============================================================================ */
+
+/* --- Layer fotografico fisso (nascosto in La Radice e Il Faro) --- */
+.stagioni-scene-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: none;
+  pointer-events: none;
+  overflow: hidden;
+  contain: layout style paint;
+  background-color: var(--stg-bg, #EEF4EC);
+}
+
+html[data-visual-theme="stagioni"] .stagioni-scene-layer.active {
+  display: block;
+}
+
+/* Quando Le Stagioni è attivo, la foto personale di La Radice resta intatta in MediaDB ma nascosta */
+html[data-visual-theme="stagioni"] .photo-frame-layer {
+  display: none !important;
+}
+
+.stagioni-photo-stack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stagioni-photo-slot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  user-select: none;
+  -webkit-user-drag: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+/* Allineamento orizzonte calibrato tra Giorno (481x1024) e Alba/Tramonto/Notte (571x1024) */
+.stagioni-photo-slot[data-phase="day"] {
+  object-position: 50% 56%;
+}
+
+.stagioni-photo-slot.visible {
+  opacity: 1;
+}
+
+.stagioni-photo-base {
+  z-index: 1;
+}
+
+.stagioni-photo-blend {
+  z-index: 2;
+}
+
+/* Velatura atmosferica discreta per contrasto WCAG AA (cielo stellato Notte libero in alto) */
+.stagioni-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--stg-scrim-top, rgba(0, 0, 0, 0)) 0%,
+    var(--stg-scrim-mid, rgba(0, 0, 0, 0.06)) 48%,
+    var(--stg-scrim-bottom, rgba(0, 0, 0, 0.16)) 100%
+  );
+  transition: background 0.9s ease;
+}
+
+/* --- Superfici UI satinate (glass) scopate al solo tema Le Stagioni --- */
+html[data-visual-theme="stagioni"] body {
+  background-color: transparent !important;
+  color: var(--stg-text, var(--text));
+}
+
+html[data-visual-theme="stagioni"] .card,
+html[data-visual-theme="stagioni"] .section-card,
+html[data-visual-theme="stagioni"] .settings-accordion,
+html[data-visual-theme="stagioni"] .appearance-box,
+html[data-visual-theme="stagioni"] .stagioni-settings-box {
+  background: var(--stg-surface, rgba(252, 255, 250, 0.88)) !important;
+  border-color: var(--stg-border, rgba(63, 125, 76, 0.24)) !important;
+  color: var(--stg-text, var(--text));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-visual-theme="stagioni"] .bottom-nav,
+html[data-visual-theme="stagioni"] .top-bar {
+  background: var(--stg-nav-bg, rgba(248, 252, 246, 0.90)) !important;
+  border-color: var(--stg-border, rgba(63, 125, 76, 0.24)) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html[data-visual-theme="stagioni"] .text-muted,
+html[data-visual-theme="stagioni"] .muted {
+  color: var(--stg-muted, var(--muted));
+}
+
+/* --- Card selettore «Le Stagioni» nelle Impostazioni --- */
+.visual-theme-thumb-stagioni {
+  background: linear-gradient(135deg, #4D8B55 0%, #86B36B 34%, #C48B44 68%, #4F6B88 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+/* --- Pannello impostazioni dedicato a Le Stagioni --- */
+.stagioni-settings-box {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+  background: var(--card, #ffffff);
+}
+
+.stagioni-opt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.stagioni-opt-btn {
+  appearance: none;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.14));
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.stagioni-opt-btn.active {
+  background: var(--stg-accent, var(--accent));
+  border-color: var(--stg-accent, var(--accent));
+  color: #ffffff;
+}
+
+html[data-visual-theme="stagioni"][data-sky-phase="night"] .stagioni-opt-btn.active {
+  color: #0e1612;
+}
+
+.stagioni-status-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--stg-surface-strong, rgba(240, 245, 242, 0.92));
+  border: 1px solid var(--stg-border, rgba(63, 125, 76, 0.24));
+  color: var(--stg-accent-dark, var(--accent-dark));
+  line-height: 1.35;
+}
+
+/* --- Barra Anteprima Live dedicata a Le Stagioni --- */
+.stagioni-preview-bar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 9500;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--stg-surface-strong, rgba(252, 254, 250, 0.95));
+  color: var(--stg-text, #1A281F);
+  border: 1px solid var(--stg-border, rgba(63, 125, 76, 0.28));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.stagioni-preview-bar.show {
+  display: flex;
+}
+
+.stagioni-preview-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--stg-accent-dark, var(--accent-dark));
+}
+
+.stagioni-preview-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stagioni-preview-seasons-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.stagioni-preview-phase-btn,
+.stagioni-preview-season-btn {
+  appearance: none;
+  border: 1px solid var(--stg-border, rgba(0, 0, 0, 0.16));
+  background: transparent;
+  color: inherit;
+  border-radius: 9px;
+  padding: 6px 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stagioni-preview-phase-btn.active,
+.stagioni-preview-season-btn.active {
+  background: var(--stg-accent, var(--accent));
+  border-color: var(--stg-accent, var(--accent));
+  color: #ffffff;
+}
+
+html[data-visual-theme="stagioni"][data-sky-phase="night"] .stagioni-preview-phase-btn.active,
+html[data-visual-theme="stagioni"][data-sky-phase="night"] .stagioni-preview-season-btn.active {
+  color: #0e1612;
+}
+
+.stagioni-preview-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.stagioni-preview-apply,
+.stagioni-preview-cancel {
+  flex: 1;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stagioni-preview-apply {
+  background: var(--stg-accent, var(--accent));
+  color: #ffffff;
+}
+
+html[data-visual-theme="stagioni"][data-sky-phase="night"] .stagioni-preview-apply {
+  color: #0e1612;
+}
+
+.stagioni-preview-cancel {
+  background: rgba(128, 128, 128, 0.18);
+  color: inherit;
+}
+
+/* --- Rispetto rigoroso di prefers-reduced-motion --- */
+@media (prefers-reduced-motion: reduce) {
+  .stagioni-photo-slot,
+  .stagioni-scrim,
+  .stagioni-opt-btn {
+    transition: none !important;
+    animation: none !important;
+  }
+  html[data-visual-theme="stagioni"] .card,
+  html[data-visual-theme="stagioni"] .section-card,
+  html[data-visual-theme="stagioni"] .settings-accordion,
+  html[data-visual-theme="stagioni"] .bottom-nav,
+  html[data-visual-theme="stagioni"] .top-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}

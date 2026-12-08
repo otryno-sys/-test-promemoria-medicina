@@ -3547,6 +3547,7 @@
     }
 </style>
   <link rel="stylesheet" href="themes/faro/faro-theme.css" />
+  <link rel="stylesheet" href="themes/stagioni/stagioni-theme.css" />
 </head>
 <body>
 
@@ -3559,6 +3560,7 @@
 </div>
 
 <div id="faro-scene-layer" class="faro-scene-layer" aria-hidden="true"></div>
+<div id="stagioni-scene-layer" class="stagioni-scene-layer" aria-hidden="true"></div>
 
 <div id="faro-preview-bar" class="faro-preview-bar" role="region" aria-label="Anteprima tema">
   <div class="faro-preview-header">
@@ -3573,6 +3575,27 @@
   <div class="faro-preview-actions">
     <button type="button" id="btn-faro-preview-apply" class="faro-preview-apply" onclick="window.FaroTheme && window.FaroTheme.applyPreview()">✓ Applica tema</button>
     <button type="button" id="btn-faro-preview-cancel" class="faro-preview-cancel" onclick="window.FaroTheme && window.FaroTheme.cancelPreview()">✕ Annulla</button>
+  </div>
+</div>
+
+<div id="stagioni-preview-bar" class="stagioni-preview-bar" role="region" aria-label="Anteprima tema" aria-hidden="true">
+  <div id="stagioni-preview-title" class="stagioni-preview-title">Anteprima tema: Le Stagioni</div>
+  <div id="stagioni-preview-phases" class="stagioni-preview-row">
+    <button type="button" class="stagioni-preview-phase-btn" data-phase="dawn" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewPhase('dawn')">🌅 Alba</button>
+    <button type="button" class="stagioni-preview-phase-btn" data-phase="day" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewPhase('day')">☀️ Giorno</button>
+    <button type="button" class="stagioni-preview-phase-btn" data-phase="dusk" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewPhase('dusk')">🌇 Tramonto</button>
+    <button type="button" class="stagioni-preview-phase-btn" data-phase="night" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewPhase('night')">🌌 Notte</button>
+  </div>
+  <div id="stagioni-preview-seasons" class="stagioni-preview-seasons-row">
+    <button type="button" class="stagioni-preview-season-btn" data-season="auto" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewSeason('auto')">🔄 Auto</button>
+    <button type="button" class="stagioni-preview-season-btn" data-season="spring" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewSeason('spring')">🌱 Primavera</button>
+    <button type="button" class="stagioni-preview-season-btn" data-season="summer" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewSeason('summer')">☀️ Estate</button>
+    <button type="button" class="stagioni-preview-season-btn" data-season="autumn" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewSeason('autumn')">🍂 Autunno</button>
+    <button type="button" class="stagioni-preview-season-btn" data-season="winter" onclick="window.StagioniTheme && window.StagioniTheme.setPreviewSeason('winter')">❄️ Inverno</button>
+  </div>
+  <div class="stagioni-preview-actions">
+    <button type="button" id="btn-stagioni-preview-apply" class="stagioni-preview-apply" onclick="window.StagioniTheme && window.StagioniTheme.applyPreview()">✓ Applica tema</button>
+    <button type="button" id="btn-stagioni-preview-cancel" class="stagioni-preview-cancel" onclick="window.StagioniTheme && window.StagioniTheme.cancelPreview()">✕ Annulla</button>
   </div>
 </div>
 
@@ -4106,8 +4129,8 @@
             </div>
             <p class="visual-theme-card-desc">Tema classico pastello con 6 colori e foto sfondo.</p>
             <div class="visual-theme-card-actions">
-              <button type="button" class="visual-theme-mini-btn" onclick="window.FaroTheme && window.FaroTheme.startPreview('radice')">👁️ Anteprima</button>
-              <button type="button" class="visual-theme-mini-btn primary" onclick="window.FaroTheme && window.FaroTheme.setVisualTheme('radice')">Usa</button>
+              <button type="button" class="visual-theme-mini-btn" onclick="window.StagioniTheme && window.StagioniTheme.cancelPreview(); window.FaroTheme && window.FaroTheme.startPreview('radice')">👁️ Anteprima</button>
+              <button type="button" class="visual-theme-mini-btn primary" onclick="window.StagioniTheme ? window.StagioniTheme.deactivateTo('radice') : (window.FaroTheme && window.FaroTheme.setVisualTheme('radice'))">Usa</button>
             </div>
           </div>
 
@@ -4128,8 +4151,21 @@
             </div>
             <p class="visual-theme-card-desc">Paesaggio costiero con Alba, Giorno, Tramonto e Notte.</p>
             <div class="visual-theme-card-actions">
-              <button type="button" class="visual-theme-mini-btn" onclick="window.FaroTheme && window.FaroTheme.startPreview('faro')">👁️ Anteprima</button>
-              <button type="button" class="visual-theme-mini-btn primary" onclick="window.FaroTheme && window.FaroTheme.setVisualTheme('faro')">Usa</button>
+              <button type="button" class="visual-theme-mini-btn" onclick="window.StagioniTheme && window.StagioniTheme.cancelPreview(); window.FaroTheme && window.FaroTheme.startPreview('faro')">👁️ Anteprima</button>
+              <button type="button" class="visual-theme-mini-btn primary" onclick="window.StagioniTheme ? window.StagioniTheme.deactivateTo('faro') : (window.FaroTheme && window.FaroTheme.setVisualTheme('faro'))">Usa</button>
+            </div>
+          </div>
+
+          <div id="theme-card-stagioni" class="visual-theme-card">
+            <div class="visual-theme-thumb visual-theme-thumb-stagioni" aria-hidden="true">🍂</div>
+            <div class="visual-theme-card-head">
+              <span id="theme-title-stagioni" class="visual-theme-card-title">Le Stagioni</span>
+              <span id="theme-badge-stagioni" class="visual-theme-badge">Alternativo</span>
+            </div>
+            <p id="theme-desc-stagioni" class="visual-theme-card-desc">Fotografie reali nel ciclo del giorno che cambiano naturalmente con le quattro stagioni.</p>
+            <div class="visual-theme-card-actions">
+              <button type="button" id="btn-theme-preview-stagioni" class="visual-theme-mini-btn" onclick="window.StagioniTheme && window.StagioniTheme.startPreview()">👁️ Anteprima</button>
+              <button type="button" id="btn-theme-use-stagioni" class="visual-theme-mini-btn primary" onclick="window.StagioniTheme && window.StagioniTheme.setVisualTheme('stagioni')">Usa</button>
             </div>
           </div>
         </div>
@@ -4202,6 +4238,28 @@
               <button type="button" class="faro-sky-btn" role="radio" aria-checked="false" data-navmode="hide" onclick="window.FaroTheme && window.FaroTheme.setNavBarMode('hide')">🙈 Nascondi barra</button>
             </div>
           </div>
+        </div>
+
+        <div id="settings-stagioni-box" class="stagioni-settings-box" style="display: none;">
+          <div id="lbl-stagioni-season-title" style="font-size: 0.84rem; font-weight: 800; color: var(--accent-dark);">🍂 Stagione del paesaggio e interfaccia</div>
+          <div id="stagioni-season-grid" class="stagioni-opt-grid" role="radiogroup" aria-label="Selezione stagione">
+            <button type="button" class="stagioni-opt-btn active" role="radio" aria-checked="true" data-seasonmode="auto" onclick="window.StagioniTheme && window.StagioniTheme.setSeasonMode('auto')">🔄 Automatica</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-seasonmode="spring" onclick="window.StagioniTheme && window.StagioniTheme.setSeasonMode('spring')">🌱 Primavera</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-seasonmode="summer" onclick="window.StagioniTheme && window.StagioniTheme.setSeasonMode('summer')">☀️ Estate</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-seasonmode="autumn" onclick="window.StagioniTheme && window.StagioniTheme.setSeasonMode('autumn')">🍂 Autunno</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-seasonmode="winter" onclick="window.StagioniTheme && window.StagioniTheme.setSeasonMode('winter')">❄️ Inverno</button>
+          </div>
+
+          <div id="lbl-stagioni-sky-title" style="font-size: 0.84rem; font-weight: 800; color: var(--accent-dark); margin-top: 4px;">🌤️ Ciclo giornaliero (Alba, Giorno, Tramonto, Notte)</div>
+          <div id="stagioni-sky-grid" class="stagioni-opt-grid" role="radiogroup" aria-label="Ciclo giornaliero Tema Le Stagioni">
+            <button type="button" class="stagioni-opt-btn active" role="radio" aria-checked="true" data-skymode="follow_day" onclick="window.StagioniTheme && window.StagioniTheme.setSkyMode('follow_day')">🌅 Segui la giornata</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-skymode="always_day" onclick="window.StagioniTheme && window.StagioniTheme.setSkyMode('always_day')">☀️ Sempre giorno</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-skymode="always_night" onclick="window.StagioniTheme && window.StagioniTheme.setSkyMode('always_night')">🌌 Sempre notte</button>
+            <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-skymode="follow_phone" onclick="window.StagioniTheme && window.StagioniTheme.setSkyMode('follow_phone')">📱 Segui il telefono</button>
+          </div>
+
+          <div id="stagioni-status-pill" class="stagioni-status-pill" aria-live="polite"></div>
+          <p id="lbl-stagioni-loc-note" style="font-size: 0.76rem; color: var(--muted); margin: 0; line-height: 1.4;">La scelta manuale della stagione mantiene attivo il ciclo alba-giorno-tramonto-notte. Posizione ed emisfero riutilizzano in sola lettura la località configurata.</p>
         </div>
         </div>
       </details>
@@ -5137,6 +5195,9 @@
 <script src="themes/faro/faro-astronomy.js"></script>
 <script src="themes/faro/faro-cities.js"></script>
 <script src="themes/faro/faro-scene.js"></script>
+<script src="themes/stagioni/stagioni-calendar.js"></script>
+<script src="themes/stagioni/stagioni-palettes.js"></script>
+<script src="themes/stagioni/stagioni-scene.js"></script>
 <script>
   // =========================================================================
   // ARCHIVIAZIONE LOCALE RESILIENTE (SAFE JSON / STORAGE HELPERS)
@@ -5597,6 +5658,7 @@
     if (typeof renderAutoLockSettingsUI === 'function') renderAutoLockSettingsUI();
     if (typeof renderScreenshotProtectionUI === 'function') renderScreenshotProtectionUI();
     if (window.FaroTheme && typeof window.FaroTheme.renderSettingsUI === 'function') window.FaroTheme.renderSettingsUI();
+    if (window.StagioniTheme && typeof window.StagioniTheme.renderSettingsUI === 'function') window.StagioniTheme.renderSettingsUI();
     syncNativeMorningPhrasesMeta();
     await renderHome();
     renderTrophiesFull();
@@ -7192,6 +7254,11 @@
 
     if (options.fromFaro !== true && window.FaroTheme && typeof window.FaroTheme.isFaroRendered === 'function' && window.FaroTheme.isFaroRendered()) {
       const st = window.FaroTheme.syncFromHost();
+      renderAppearanceModeUI();
+      return Boolean(st && st.isDarkUi);
+    }
+    if (options.fromStagioni !== true && window.StagioniTheme && typeof window.StagioniTheme.isStagioniRendered === 'function' && window.StagioniTheme.isStagioniRendered()) {
+      const st = window.StagioniTheme.syncFromHost();
       renderAppearanceModeUI();
       return Boolean(st && st.isDarkUi);
     }
@@ -15254,6 +15321,9 @@
       if (window.FaroTheme && typeof window.FaroTheme.onHostLocked === 'function') {
         try { window.FaroTheme.onHostLocked(); } catch (e) {}
       }
+      if (window.StagioniTheme && typeof window.StagioniTheme.onHostLocked === 'function') {
+        try { window.StagioniTheme.onHostLocked(); } catch (e) {}
+      }
       if (hasNativeMethod('notifyLockOverlayReady')) {
         try { window.AndroidBridge.notifyLockOverlayReady(); } catch (e) {}
       }
@@ -15278,6 +15348,9 @@
     }
     if (window.FaroTheme && typeof window.FaroTheme.onHostUnlocked === 'function') {
       try { window.FaroTheme.onHostUnlocked(); } catch (e) {}
+    }
+    if (window.StagioniTheme && typeof window.StagioniTheme.onHostUnlocked === 'function') {
+      try { window.StagioniTheme.onHostUnlocked(); } catch (e) {}
     }
     if (pendingPostUnlockAction === 'open_medicine_tab') {
       pendingPostUnlockAction = null;
@@ -15684,6 +15757,9 @@
     renderScreenshotProtectionUI();
     if (window.FaroTheme && typeof window.FaroTheme.renderSettingsUI === 'function') {
       try { window.FaroTheme.renderSettingsUI(); } catch (e) {}
+    }
+    if (window.StagioniTheme && typeof window.StagioniTheme.renderSettingsUI === 'function') {
+      try { window.StagioniTheme.renderSettingsUI(); } catch (e) {}
     }
     const chk = document.getElementById('toggle-track-medicine');
     if (chk) chk.checked = isTrackMedicineEnabled();
@@ -16132,6 +16208,9 @@
       if (window.FaroTheme && typeof window.FaroTheme.onHostVisibilityChange === 'function') {
         try { window.FaroTheme.onHostVisibilityChange(true); } catch (e) {}
       }
+      if (window.StagioniTheme && typeof window.StagioniTheme.onHostVisibilityChange === 'function') {
+        try { window.StagioniTheme.onHostVisibilityChange(true); } catch (e) {}
+      }
     } else {
       const hiddenElapsedMs = webHiddenAtMs !== null ? (Date.now() - webHiddenAtMs) : 0;
       webHiddenAtMs = null;
@@ -16143,6 +16222,9 @@
       }
       if (window.FaroTheme && typeof window.FaroTheme.onHostVisibilityChange === 'function') {
         try { window.FaroTheme.onHostVisibilityChange(false); } catch (e) {}
+      }
+      if (window.StagioniTheme && typeof window.StagioniTheme.onHostVisibilityChange === 'function') {
+        try { window.StagioniTheme.onHostVisibilityChange(false); } catch (e) {}
       }
       checkMidnightRollover();
       if (typeof window.syncNativeMedicineConfirmations === 'function') {
@@ -16386,6 +16468,32 @@
       document.documentElement.removeAttribute('data-sky-phase');
     }
   }
+  if (window.StagioniTheme && typeof window.StagioniTheme.init === 'function') {
+    try {
+      window.StagioniTheme.init({
+        getLang,
+        isSystemDark: isSystemNightModeActive,
+        isLocked: isAppCurrentlyLocked,
+        applyRadiceAppearance: () => applyAppearanceMode(getAppearanceMode(), { persist: false, fromFaro: true, fromStagioni: true }),
+        syncSystemBars: (bgHex, isDark) => {
+          if (hasNativeMethod('setSystemBarAppearance')) {
+            try { window.AndroidBridge.setSystemBarAppearance(bgHex, Boolean(isDark)); } catch (e) {}
+          }
+        },
+        onVisualThemeChanged: () => {
+          if (currentHomeTab === 0) {
+            homeTabHistory = [];
+            switchHomeTab(1, false);
+          } else {
+            syncHomeTabUI();
+          }
+        },
+        showToast,
+        safeSetStorage: safeSetStorageItem,
+        safeRemoveStorage: safeRemoveStorageItem
+      });
+    } catch (e) {}
+  }
   loadSavedBgPhoto();
 
   // =========================================================================
@@ -16579,6 +16687,10 @@
     }
     if (window.FaroTheme && typeof window.FaroTheme.isPreviewActive === 'function' && window.FaroTheme.isPreviewActive()) {
       window.FaroTheme.cancelPreview();
+      return 'handled';
+    }
+    if (window.StagioniTheme && typeof window.StagioniTheme.isPreviewActive === 'function' && window.StagioniTheme.isPreviewActive()) {
+      window.StagioniTheme.cancelPreview();
       return 'handled';
     }
     if (isCoachActive()) {
