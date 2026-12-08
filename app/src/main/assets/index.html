@@ -7492,7 +7492,6 @@
     const btn = document.getElementById('btn-banner-video-action');
     if (!banner || !title || !desc || !btn) return;
 
-    const en = getLang() === 'en';
     const rec = currentSavedVideoRecord;
     if (isCapsuleInviteDue(rec)) {
       banner.classList.add('visible');
@@ -7523,7 +7522,6 @@
       clearCapsulePlayerResources();
       return;
     }
-    const en = getLang() === 'en';
     const playbackSec = document.getElementById('video-playback-section');
     const recordSec = document.getElementById('video-record-section');
     const title = document.getElementById('lbl-video-title');
@@ -7554,7 +7552,6 @@
       clearCapsulePlayerResources();
       return;
     }
-    const en = getLang() === 'en';
     document.getElementById('lbl-video-title').textContent = _tr("Un nuovo messaggio per il tuo io futuro", "A new message for your future self");
     document.getElementById('lbl-video-subtitle').textContent = _tr("Ora registra un nuovo video per il tuo io futuro.", "Now record a new video for your future self.");
     document.getElementById('video-playback-section').style.display = 'none';
@@ -7574,7 +7571,6 @@
       showToast(_tr("Videomessaggio salvato!", "Video message saved!"));
       showView('view-home');
     } catch (e) {
-      const en = getLang() === 'en';
       if (isQuotaExceededError(e)) {
         showToast(_tr("Spazio di archiviazione esaurito: impossibile salvare il videomessaggio", "Not enough storage space to save video message"));
       } else {
@@ -13803,7 +13799,6 @@
   function importDataFromJSON(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    const en = getLang() === 'en';
     if (typeof file.size === 'number' && file.size > MAX_BACKUP_IMPORT_BYTES) {
       showToast(_tr("File di backup troppo grande (massimo 10 MB).", "Backup file is too large (max 10 MB)."));
       event.target.value = '';
@@ -13863,7 +13858,6 @@
   }
 
   async function confirmPendingImport() {
-    const en = getLang() === 'en';
     const payload = pendingImportPayload;
     pendingImportPayload = null;
     const ov = document.getElementById('import-confirm-overlay');
@@ -14183,13 +14177,10 @@
       syncNativeMedicineReminders();
       await renderHome();
       showView('view-home');
-      const finalEn = getLang() === 'en';
       if (writeFailures > 0) {
-        showToast(finalEn
-          ? 'Backup partially restored (device storage nearly full).'
-          : 'Backup ripristinato solo in parte (spazio di archiviazione quasi pieno).');
+        showToast(_tr("Backup ripristinato solo in parte (spazio di archiviazione quasi pieno).", "Backup partially restored (device storage nearly full)."));
       } else {
-        showToast(finalEn ? 'Backup restored successfully! ✨' : 'Backup ripristinato con successo! ✨');
+        showToast(_tr("Backup ripristinato con successo! ✨", "Backup restored successfully! ✨"));
       }
     } catch (err) {
       showToast(_tr("Errore durante il ripristino del backup", "Error while restoring backup"));
@@ -14197,7 +14188,6 @@
   }
 
   function buildReadableExportHtml(payload) {
-    const en = getLang() === 'en';
     const profName = payload.categories.profile?.userProfile?.name || getUserProfile()?.name || (_tr("Il mio percorso", "My journey"));
     const sections = [];
 
@@ -14208,13 +14198,13 @@
         const statusStr = rec
           ? (_tr("Conquistato il ", "Unlocked on ")) + escapeHtml(formatDisplayDate(rec.unlockedAt))
           : (_tr("In attesa", "Pending"));
-        return `<li><b>${escapeHtml(t.icon)} ${escapeHtml(en ? (t.nameEn || t.name) : t.name)} (${t.threshold}%):</b> ${statusStr}</li>`;
+        return `<li><b>${escapeHtml(t.icon)} ${escapeHtml(trophyName(t))} (${t.threshold}%):</b> ${statusStr}</li>`;
       }).concat(THERAPY_TROPHY_DEFINITIONS.map(tb => {
         const rec = unlockedMap[tb.id];
         const statusStr = rec
           ? (_tr("Conquistato il ", "Unlocked on ")) + escapeHtml(formatDisplayDate(rec.unlockedAt))
           : (_tr("In attesa", "Pending"));
-        return `<li><b>${escapeHtml(tb.icon)} ${escapeHtml(en ? (tb.nameEn || tb.name) : tb.name)}:</b> ${statusStr}</li>`;
+        return `<li><b>${escapeHtml(tb.icon)} ${escapeHtml(_tr(tb.name, tb.nameEn || tb.name))}:</b> ${statusStr}</li>`;
       })).join('');
       sections.push(`<h2>🏅 ${_tr("La mia bacheca dei traguardi", "My milestone board")}</h2><ul>${items}</ul>`);
     }
@@ -14232,7 +14222,7 @@
         const pctLbl = d.riposo ? (_tr("Riposo", "Rest")) : `${item.percentage}%`;
         const dayCfg = getDayEffectiveConfig(d);
         const hasMedInfo = hasAnyMedicineRecordForDay(d, dayCfg);
-        const medPart = hasMedInfo ? `Med ${escapeHtml(formatMedicineDaySummary(d, dayCfg, item.date, en))}, ` : '';
+        const medPart = hasMedInfo ? `Med ${escapeHtml(formatMedicineDaySummary(d, dayCfg, item.date))}, ` : '';
         const merPart = d.merenda === 'green' ? (_tr(", Merenda ✓", ", Snack ✓")) : '';
         const sleepStr = formatSleepSummary(d);
         const sleepPart = sleepStr ? `, ${escapeHtml(sleepStr)}` : '';
@@ -14264,9 +14254,7 @@
         const visibleBody = (l.unlockDate && l.unlockDate <= today)
           ? l.body
           : (_tr("[Lettera sigillata fino alla data stabilita]", "[Letter sealed until the chosen date]"));
-        const metaTxt = en
-          ? `${escapeHtml(l.title || 'Letter')} (Written on ${escapeHtml(formatDisplayDate(l.createdAt))}, for ${escapeHtml(formatDisplayDate(l.unlockDate))})`
-          : `${escapeHtml(l.title || 'Lettera')} (Scritta il ${escapeHtml(formatDisplayDate(l.createdAt))}, per il ${escapeHtml(formatDisplayDate(l.unlockDate))})`;
+        const metaTxt = _tf("{0} (Scritta il {1}, per il {2})", "{0} (Written on {1}, for {2})", [escapeHtml(l.title || _tr("Lettera", "Letter")), escapeHtml(formatDisplayDate(l.createdAt)), escapeHtml(formatDisplayDate(l.unlockDate))]);
         return `<div class="box"><div class="meta">${metaTxt}</div><p>${escapeHtml(visibleBody).replace(/\n/g, '<br>')}</p></div>`;
       }).join('');
       sections.push(`<h2>✉️ ${_tr("Lettere a sé stessi", "Letters to myself")}</h2>${rows || `<p>${_tr("Nessuna lettera presente", "No letters saved")}</p>`}`);
@@ -14290,7 +14278,7 @@
     }
 
     return `<!DOCTYPE html>
-<html lang="${en ? 'en' : 'it'}">
+<html lang="${getLang()}">
 <head>
 <meta charset="UTF-8">
 <title>Un Passo Alla Volta - ${escapeHtml(profName)}</title>
@@ -14329,7 +14317,6 @@
   }
 
   function printExportReport() {
-    const en = getLang() === 'en';
     const payload = buildSelectedExportPayload();
     if (Object.keys(payload.categories).length === 0) {
       showToast(_tr("Seleziona almeno una categoria da stampare", "Select at least one category to print"));
@@ -14367,7 +14354,6 @@
   }
 
   function shareExportSummaryText() {
-    const en = getLang() === 'en';
     const payload = buildSelectedExportPayload();
     if (Object.keys(payload.categories).length === 0) {
       showToast(_tr("Seleziona almeno una categoria", "Select at least one category"));
@@ -14383,7 +14369,7 @@
         const dayCfg = getDayEffectiveConfig(d);
         const pctLbl = d.riposo ? (_tr("Riposo", "Rest")) : `${item.percentage}%`;
         const medStr = hasAnyMedicineRecordForDay(d, dayCfg)
-          ? ` | Med: ${formatMedicineDaySummary(d, dayCfg, item.date, en)}`
+          ? ` | Med: ${formatMedicineDaySummary(d, dayCfg, item.date)}`
           : '';
         lines.push(`- ${formatDisplayDate(item.date)} (${pctLbl})${medStr}`);
       });
@@ -14459,7 +14445,6 @@
   function checkPinLockoutAndWarn() {
     syncPinRateLimitFromStorage();
     if (pinLockoutUntilMs > Date.now()) {
-      const en = getLang() === 'en';
       const waitSec = Math.ceil((pinLockoutUntilMs - Date.now()) / 1000);
       showPinError(_tf("Troppi tentativi errati. Attendi {0} secondi prima di riprovare.", "Too many attempts. Please wait {0} seconds before trying again.", [waitSec]));
       return true;
@@ -14544,7 +14529,6 @@
     if (chk) setAutoLockOnScreenOffEnabled(Boolean(chk.checked));
     lastUserActivityMs = Date.now();
     syncNativeAutoLockConfig();
-    const en = getLang() === 'en';
     showToast(_tr("Impostazioni blocco automatico salvate 🔒", "Auto-lock settings saved 🔒"));
   }
 
@@ -15126,7 +15110,6 @@
   }
 
   async function submitPinRecovery() {
-    const en = getLang() === 'en';
     if (checkPinLockoutAndWarn()) return;
     const codeInp = document.getElementById('pin-recovery-code');
     const enteredCode = codeInp ? codeInp.value : '';
@@ -15186,7 +15169,6 @@
     const title = document.getElementById('pin-title');
     const sub = document.getElementById('pin-subtitle');
 
-    const en = getLang() === 'en';
     const wantAutoBio = options.autoBiometric !== undefined
       ? Boolean(options.autoBiometric)
       : Boolean(isInitialLaunch);
@@ -15198,13 +15180,9 @@
       const hasRecKey = hasPersonalRecoveryKeyConfigured();
       const bioReady = isAnyBiometricReadyForUnlock();
       title.textContent = _tr("Spazio protetto", "Protected space");
-      sub.textContent = en
-        ? (hasExtra
-          ? 'Enter your PIN (4-6 digits) and additional text, or use fingerprint / face.'
-          : 'Enter your PIN (4-6 digits) to unlock, or use fingerprint / face.')
-        : (hasExtra
-          ? 'Inserisci il tuo PIN (4-6 numeri) e il testo aggiuntivo, oppure usa impronta / volto.'
-          : 'Inserisci il tuo PIN (4-6 numeri) per entrare, oppure usa impronta / volto.');
+      sub.textContent = hasExtra
+        ? _tr("Inserisci il tuo PIN (4-6 numeri) e il testo aggiuntivo, oppure usa impronta / volto.", "Enter your PIN (4-6 digits) and additional text, or use fingerprint / face.")
+        : _tr("Inserisci il tuo PIN (4-6 numeri) per entrare, oppure usa impronta / volto.", "Enter your PIN (4-6 digits) to unlock, or use fingerprint / face.");
       document.getElementById('pin-input-unlock').value = '';
       const extraInp = document.getElementById('pin-input-unlock-extra');
       const extraWrap = document.getElementById('pin-unlock-extra-wrap');
@@ -15311,7 +15289,6 @@
   }
 
   async function submitPinUnlock() {
-    const en = getLang() === 'en';
     if (checkPinLockoutAndWarn()) return;
 
     const entered = document.getElementById('pin-input-unlock').value.trim();
@@ -15341,7 +15318,6 @@
   }
 
   async function submitPinSetup() {
-    const en = getLang() === 'en';
     const p1 = document.getElementById('pin-input-new').value.trim();
     const p2 = document.getElementById('pin-input-confirm').value.trim();
     const extraText = document.getElementById('pin-input-extra-new').value.trim();
@@ -15394,7 +15370,6 @@
   }
 
   async function submitGenerateNewRecoveryKey() {
-    const en = getLang() === 'en';
     if (checkPinLockoutAndWarn()) return;
     const oldPin = document.getElementById('pin-input-old').value.trim();
     const oldExtra = document.getElementById('pin-input-old-extra')?.value.trim() || '';
@@ -15431,7 +15406,6 @@
   }
 
   async function submitPinChange() {
-    const en = getLang() === 'en';
     if (checkPinLockoutAndWarn()) return;
     const oldPin = document.getElementById('pin-input-old').value.trim();
     const oldExtra = document.getElementById('pin-input-old-extra')?.value.trim() || '';
@@ -15484,7 +15458,6 @@
   }
 
   async function submitPinRemove() {
-    const en = getLang() === 'en';
     if (checkPinLockoutAndWarn()) return;
     const oldPin = document.getElementById('pin-input-old').value.trim();
     const oldExtra = document.getElementById('pin-input-old-extra')?.value.trim() || '';
@@ -16343,12 +16316,10 @@
   };
 
   function getTipTestNotReadyMessage() {
-    const en = getLang() === 'en';
     return _tr("Modalità test: i prodotti Google Play (tip_small, tip_medium, tip_large) non sono ancora attivi su Google Play.", "Test mode: Google Play products (tip_small, tip_medium, tip_large) are not active on Google Play yet.");
   }
 
   window.onNativeTipPurchaseResult = function(success, message) {
-    const en = getLang() === 'en';
     if (success) {
       showToast(message || (_tr("Grazie di cuore per il tuo supporto! 💛", "Thank you so much for your support! 💛")));
     } else {
@@ -16359,7 +16330,6 @@
   };
 
   function requestTipPurchase(productId) {
-    const en = getLang() === 'en';
     if (!hasNativeMethod('launchTipPurchase')) {
       showToast(getTipTestNotReadyMessage());
       return;
