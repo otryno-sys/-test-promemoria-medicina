@@ -1621,14 +1621,26 @@
     const normalized = normalizeDeg(raw);
     const idx = Math.floor(((normalized + 22.5) % 360) / 45) % 8;
     const sector = CARDINAL_DIRECTIONS_8[idx];
-    const en = lang === 'en';
+    const rawLang = typeof lang === 'string' ? lang.trim().toLowerCase().split(/[-_]/)[0] : '';
+    const normCode = (globalThis.AppI18n && typeof globalThis.AppI18n.normalizeCode === 'function')
+      ? globalThis.AppI18n.normalizeCode(rawLang)
+      : (['it', 'en', 'es', 'fr', 'de'].includes(rawLang) ? rawLang : '');
+    const effLang = (normCode && normCode !== 'auto') ? normCode : 'it';
+    const langDict = (effLang !== 'it' && globalThis.AppI18n && globalThis.AppI18n.dicts && globalThis.AppI18n.dicts[effLang])
+      ? globalThis.AppI18n.dicts[effLang]
+      : null;
+    const resolveDirText = (itVal, enVal) => {
+      if (effLang === 'it') return itVal;
+      if (langDict && Object.prototype.hasOwnProperty.call(langDict, itVal)) return langDict[itVal];
+      return effLang === 'en' ? enVal : itVal;
+    };
     return {
       key: sector.key,
       azimuthDeg: normalized,
-      label: en ? sector.labelEn : sector.labelIt,
+      label: resolveDirText(sector.labelIt, sector.labelEn),
       labelIt: sector.labelIt,
       labelEn: sector.labelEn,
-      phrase: en ? sector.phraseEn : sector.phraseIt,
+      phrase: resolveDirText(sector.phraseIt, sector.phraseEn),
       phraseIt: sector.phraseIt,
       phraseEn: sector.phraseEn
     };

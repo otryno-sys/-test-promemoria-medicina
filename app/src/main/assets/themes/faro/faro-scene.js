@@ -332,10 +332,12 @@
     renderSettingsUI();
     renderPreviewBar();
     if (opts.silent !== true) {
-      const en = hostHooks.getLang() === 'en';
-      const labels = en
-        ? { always_day: 'Sky: Always Day', always_night: 'Sky: Always Night', follow_phone: 'Sky: Follow Phone', follow_day: 'Sky: Follow the Day' }
-        : { always_day: 'Cielo: Sempre giorno', always_night: 'Cielo: Sempre notte', follow_phone: 'Cielo: Segui il telefono', follow_day: 'Cielo: Segui la giornata' };
+      const labels = {
+        always_day: _tr("Cielo: Sempre giorno", "Sky: Always Day"),
+        always_night: _tr("Cielo: Sempre notte", "Sky: Always Night"),
+        follow_phone: _tr("Cielo: Segui il telefono", "Sky: Follow Phone"),
+        follow_day: _tr("Cielo: Segui la giornata", "Sky: Follow the Day")
+      };
       hostHooks.showToast(labels[clean]);
     }
     return clean;
@@ -446,13 +448,12 @@
     if (isGpsMode(locMode)) {
       const gps = getGpsSnapshot();
       if (gps) {
-        const enG = hostHooks.getLang() === 'en';
         const approx = gps.precision !== 'fine';
         return {
           source: 'gps',
-          label: enG
-            ? (approx ? 'GPS location (approximate)' : 'GPS location (precise)')
-            : (approx ? 'Posizione GPS (approssimativa)' : 'Posizione GPS (precisa)'),
+          label: approx
+            ? _tr("Posizione GPS (approssimativa)", "GPS location (approximate)")
+            : _tr("Posizione GPS (precisa)", "GPS location (precise)"),
           lat: gps.lat,
           lon: gps.lon,
           tz: getDeviceTimeZone(),
@@ -462,7 +463,7 @@
       if (savedCity) {
         return {
           source: 'city',
-          label: getCities() ? getCities().formatCityLabel(savedCity, hostHooks.getLang()) : savedCity.name,
+          label: getCities() ? getCities().formatCityLabel(savedCity, _faroLang()) : savedCity.name,
           lat: savedCity.lat,
           lon: savedCity.lon,
           tz: savedCity.tz,
@@ -500,7 +501,6 @@
     }
     refreshNow();
     renderSettingsUI();
-    const en = hostHooks.getLang() === 'en';
     hostHooks.showToast(_tf("Città impostata: {0}", "City set: {0}", [clean.name]));
     return clean;
   }
@@ -512,7 +512,6 @@
     }
     refreshNow();
     renderSettingsUI();
-    const en = hostHooks.getLang() === 'en';
     hostHooks.showToast(_tr("Città rimossa (curva predefinita attiva)", "City removed (using default curve)"));
   }
 
@@ -682,7 +681,6 @@
     }
     refreshNow();
     renderSettingsUI();
-    const en = hostHooks.getLang() === 'en';
     hostHooks.showToast(_tr("Consenso GPS revocato e coordinate cancellate", "GPS consent revoked and coordinates deleted"));
     return true;
   }
@@ -710,7 +708,7 @@
     }
   }
 
-  function describeGpsError(err, en) {
+  function describeGpsError(err) {
     switch (err.error) {
       case 'permission_denied':
         return _tr("Permesso di posizione negato.", "Location permission denied.");
@@ -736,7 +734,6 @@
   function renderLocationUI() {
     const doc = getDoc();
     if (!doc) return;
-    const en = hostHooks.getLang() === 'en';
     const mode = getLocationMode();
     const gpsOn = isGpsMode(mode);
     const snap = getGpsSnapshot();
@@ -745,9 +742,11 @@
     const title = doc.getElementById('lbl-faro-loc-title');
     if (title) title.textContent = _tr("📍 Posizione per il ciclo solare", "📍 Location for the solar cycle");
 
-    const labels = en
-      ? { gps_once: '📡 GPS once', gps_auto_24h: '🔄 GPS every 24 hours', city: '🏙️ Manual city' }
-      : { gps_once: '📡 GPS una tantum', gps_auto_24h: '🔄 GPS ogni 24 ore', city: '🏙️ Città manuale' };
+    const labels = {
+      gps_once: _tr("📡 GPS una tantum", "📡 GPS once"),
+      gps_auto_24h: _tr("🔄 GPS ogni 24 ore", "🔄 GPS every 24 hours"),
+      city: _tr("🏙️ Città manuale", "🏙️ Manual city")
+    };
     const activeMode = gpsOn ? mode : 'city';
     const grid = doc.getElementById('faro-loc-mode-grid');
     if (grid && typeof grid.querySelectorAll === 'function') {
@@ -774,7 +773,7 @@
           lines.push(_tr("Si aggiorna quando apri l'app, al massimo una volta ogni 24 ore. Mai in background.", "Refreshes when you open the app, at most once every 24 hours. Never in background."));
         }
         if (isGpsInFlight()) lines.push(_tr("Rilevamento in corso…", "Detecting location…"));
-        if (err) lines.push(describeGpsError(err, en) + (snap ? (_tr(" Mantenuta l'ultima posizione valida.", " Last valid position kept.")) : ''));
+        if (err) lines.push(describeGpsError(err) + (snap ? (_tr(" Mantenuta l'ultima posizione valida.", " Last valid position kept.")) : ''));
       } else {
         lines.push(_tr("GPS non attivo. Scegli una modalità GPS solo se vuoi usare la tua posizione (nessuna richiesta finché non lo fai).", "GPS is off. Choose a GPS mode only if you want to use your position (no request is made until then)."));
       }
@@ -806,7 +805,6 @@
     renderSettingsUI();
     renderPreviewBar();
     if (opts.silent !== true) {
-      const en = hostHooks.getLang() === 'en';
       hostHooks.showToast(
         clean === 'faro'
           ? (_tr("Tema attivo: Il Faro 🗼", "Theme active: The Lighthouse 🗼"))
@@ -854,7 +852,6 @@
     renderSettingsUI();
     renderPreviewBar();
     if (opts.silent !== true) {
-      const en = hostHooks.getLang() === 'en';
       hostHooks.showToast(_tr("Anteprima annullata — tema salvato ripristinato", "Preview canceled — saved theme restored"));
     }
     return true;
@@ -1373,7 +1370,6 @@
     syncNavBarDOM();
     renderSettingsUI();
     if (opts.silent !== true) {
-      const en = hostHooks.getLang() === 'en';
       hostHooks.showToast(
         clean === 'hide'
           ? (_tr("Barra nascosta — scorri tra le schede o tocca in basso a destra", "Navigation bar hidden — swipe or tap bottom-right to show"))
@@ -1525,11 +1521,14 @@
     const pill = doc.getElementById('faro-status-pill');
     if (!pill) return;
     const st = state || lastComputedSnapshot || computeEffectiveVisualState();
-    const en = hostHooks.getLang() === 'en';
+    const effLang = _faroLang();
 
-    const phaseLabels = en
-      ? { dawn: '🌅 Dawn', day: '☀️ Day', dusk: '🌇 Dusk', night: '🌌 Night' }
-      : { dawn: '🌅 Alba', day: '☀️ Giorno', dusk: '🌇 Tramonto', night: '🌌 Notte' };
+    const phaseLabels = {
+      dawn: _tr("🌅 Alba", "🌅 Dawn"),
+      day: _tr("☀️ Giorno", "☀️ Day"),
+      dusk: _tr("🌇 Tramonto", "🌇 Dusk"),
+      night: _tr("🌌 Notte", "🌌 Night")
+    };
 
     const ev = st.realAstro && st.realAstro.solarEvents;
     let sunText = '';
@@ -1543,7 +1542,7 @@
 
     const lp = st.moon.phase;
     const moonName = lp
-      ? ((globalThis.AppI18n && lp.key && globalThis.AppI18n.getLunarPhaseLabel(lp.key, _faroLang())) || (en ? lp.nameEn : lp.nameIt))
+      ? ((globalThis.AppI18n && lp.key && globalThis.AppI18n.getLunarPhaseLabel(lp.key, effLang)) || (effLang === 'en' ? lp.nameEn : lp.nameIt))
       : '';
     const moonPct = lp ? Math.round(lp.illumination * 100) : 0;
     const moonHorizonTxt = st.moon.isAboveHorizon
@@ -1567,7 +1566,6 @@
       bar.classList.remove('show');
       return;
     }
-    const en = hostHooks.getLang() === 'en';
     const titleEl = doc.getElementById('faro-preview-title');
     const phasesRow = doc.getElementById('faro-preview-phases');
     const applyBtn = doc.getElementById('btn-faro-preview-apply');
@@ -1586,9 +1584,12 @@
       const showPhases = previewState.themeId === 'faro';
       phasesRow.style.display = showPhases ? 'grid' : 'none';
       const activePhase = previewState.phaseOverride || (lastComputedSnapshot ? lastComputedSnapshot.skyPhase : 'day');
-      const labels = en
-        ? { dawn: '🌅 Dawn', day: '☀️ Day', dusk: '🌇 Dusk', night: '🌌 Night' }
-        : { dawn: '🌅 Alba', day: '☀️ Giorno', dusk: '🌇 Tramonto', night: '🌌 Notte' };
+      const labels = {
+        dawn: _tr("🌅 Alba", "🌅 Dawn"),
+        day: _tr("☀️ Giorno", "☀️ Day"),
+        dusk: _tr("🌇 Tramonto", "🌇 Dusk"),
+        night: _tr("🌌 Notte", "🌌 Night")
+      };
       phasesRow.querySelectorAll('.faro-preview-phase-btn').forEach((btn) => {
         const ph = btn.dataset.phase;
         if (labels[ph]) btn.textContent = labels[ph];
@@ -1603,7 +1604,6 @@
   function renderSettingsUI() {
     const doc = getDoc();
     if (!doc) return;
-    const en = hostHooks.getLang() === 'en';
     const savedTheme = getSavedVisualThemeId();
     const effectiveTheme = getEffectiveVisualThemeId();
     const skyMode = getSkyMode();
@@ -1634,9 +1634,12 @@
     const skyTitle = doc.getElementById('lbl-faro-sky-title');
     if (skyTitle) skyTitle.textContent = _tr("🗼 Modalità cielo e atmosfera", "🗼 Sky & Atmosphere Mode");
 
-    const skyLabels = en
-      ? { always_day: '☀️ Always day', always_night: '🌌 Always night', follow_phone: '📱 Follow phone', follow_day: '🌅 Follow the day' }
-      : { always_day: '☀️ Sempre giorno', always_night: '🌌 Sempre notte', follow_phone: '📱 Segui il telefono', follow_day: '🌅 Segui la giornata' };
+    const skyLabels = {
+      always_day: _tr("☀️ Sempre giorno", "☀️ Always day"),
+      always_night: _tr("🌌 Sempre notte", "🌌 Always night"),
+      follow_phone: _tr("📱 Segui il telefono", "📱 Follow phone"),
+      follow_day: _tr("🌅 Segui la giornata", "🌅 Follow the day")
+    };
 
     const skyGrid = doc.getElementById('faro-sky-grid');
     if (skyGrid) {
@@ -1667,7 +1670,7 @@
     const locMode = getLocationMode();
     if (cityCurrent) {
       if (locMode === 'city' && savedCity) {
-        const label = getCities() ? getCities().formatCityLabel(savedCity, hostHooks.getLang()) : savedCity.name;
+        const label = getCities() ? getCities().formatCityLabel(savedCity, _faroLang()) : savedCity.name;
         cityCurrent.textContent = _tf("Città selezionata: {0} ({1})", "Selected city: {0} ({1})", [label, savedCity.tz]);
       } else {
         cityCurrent.textContent = _tr("Nessuna città selezionata — curva solare predefinita attiva.", "No city selected — using default local solar curve.");
@@ -1687,9 +1690,10 @@
     if (navTitle) navTitle.textContent = _tr("🧭 Barra di navigazione", "🧭 Navigation bar");
 
     const navMode = getNavBarMode();
-    const navLabels = en
-      ? { show: '👁️ Show bar', hide: '🙈 Hide bar' }
-      : { show: '👁️ Mostra barra', hide: '🙈 Nascondi barra' };
+    const navLabels = {
+      show: _tr("👁️ Mostra barra", "👁️ Show bar"),
+      hide: _tr("🙈 Nascondi barra", "🙈 Hide bar")
+    };
     const navGrid = doc.getElementById('faro-nav-mode-grid');
     if (navGrid && typeof navGrid.querySelectorAll === 'function') {
       navGrid.querySelectorAll('.faro-sky-btn').forEach((btn) => {
@@ -1709,6 +1713,7 @@
     renderLocationUI();
     renderAstroStatusPill(lastComputedSnapshot);
     renderPreviewBar();
+    if (moonInfoPanelOpen) renderMoonInfoPanel(computeInteractiveMoonInfo());
   }
 
   function handleCitySearchInput(query) {
@@ -1723,14 +1728,14 @@
       resBox.style.display = 'none';
       return;
     }
-    const lang = hostHooks.getLang();
+    const lang = _faroLang();
     const matches = cities.searchCities(q, { lang, limit: 12 });
     resBox.replaceChildren();
     if (matches.length === 0) {
       const empty = doc.createElement('div');
       empty.style.fontSize = '0.78rem';
       empty.style.color = 'var(--muted)';
-      empty.textContent = lang === 'en' ? 'No matching city found in offline catalog.' : 'Nessuna città trovata nel catalogo offline.';
+      empty.textContent = _tr("Nessuna città trovata nel catalogo offline.", "No matching city found in offline catalog.");
       resBox.appendChild(empty);
       resBox.style.display = 'flex';
       return;
@@ -1814,7 +1819,6 @@
   }
 
   function computeInteractiveMoonInfo(nowInput) {
-    const en = hostHooks.getLang() === 'en';
     const astro = getAstro();
     const nowMs = nowInput instanceof Date
       ? nowInput.getTime()
@@ -1881,7 +1885,7 @@
     }
 
     const dir = typeof astro.azimuthToCardinalDirection === 'function'
-      ? astro.azimuthToCardinalDirection(moonPos.azimuthDeg, en ? 'en' : 'it')
+      ? astro.azimuthToCardinalDirection(moonPos.azimuthDeg, _faroLang())
       : null;
     if (!dir) {
       return {
@@ -1949,7 +1953,6 @@
       if (moonInfoPanelOpen) closeMoonInfoPanel();
       return;
     }
-    const en = hostHooks.getLang() === 'en';
     btn.hidden = false;
     btn.removeAttribute('hidden');
     btn.removeAttribute('aria-hidden');
@@ -1971,7 +1974,6 @@
     const detailsEl = doc.getElementById('faro-moon-info-details');
     const locEl = doc.getElementById('faro-moon-info-loc');
     const closeBtn = doc.getElementById('faro-moon-info-close');
-    const en = hostHooks.getLang() === 'en';
 
     if (titleEl) titleEl.textContent = info.title || (_tr("Posizione della Luna", "Moon position"));
     if (closeBtn) closeBtn.setAttribute('aria-label', _tr("Chiudi", "Close"));
