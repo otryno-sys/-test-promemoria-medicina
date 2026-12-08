@@ -270,6 +270,43 @@ test('M8: Phase 1 static strings, #view-export strong note, placeholders, aria-l
   }
 });
 
+test('M9: Zero application binary IT/EN branches in index.html & themes/faro/, and NativeStrings.kt 5-language alignment', () => {
+  const html = fs.readFileSync(path.join(ASSETS, 'index.html'), 'utf8');
+  const htmlLines = html.split('\n');
+  const allowedCoreShimFuncs = new Set([
+    'applyGenderTextsToDOM', 'getLocaleTag', '_tr', '_tf', 't', 'formatMoodDisplay'
+  ]);
+  const funcRe = /^\s*(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(|^\s*window\.([A-Za-z0-9_$]+)\s*=\s*(?:async\s+)?function/;
+  let curFunc = '<top>';
+  const unexpectedHtmlBranches = [];
+  for (let i = 0; i < htmlLines.length; i++) {
+    const m = htmlLines[i].match(funcRe);
+    if (m) curFunc = m[1] || m[2];
+    if (htmlLines[i].includes("getLang() === 'en'") && !allowedCoreShimFuncs.has(curFunc)) {
+      unexpectedHtmlBranches.push(`L${i + 1} (${curFunc})`);
+    }
+  }
+  assert.equal(
+    unexpectedHtmlBranches.length,
+    0,
+    `Unexpected binary getLang()==='en' branches in index.html: ${unexpectedHtmlBranches.join(', ')}`
+  );
+
+  for (const faroFile of ['faro-scene.js', 'faro-astronomy.js', 'faro-cities.js']) {
+    const fSrc = fs.readFileSync(path.join(ASSETS, 'themes/faro', faroFile), 'utf8');
+    assert.ok(!fSrc.includes("hostHooks.getLang() === 'en'"), `Binary hostHooks.getLang() === 'en' found in ${faroFile}`);
+    assert.ok(!fSrc.includes("opts.lang === 'en'"), `Binary opts.lang === 'en' found in ${faroFile}`);
+  }
+
+  const nativeSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'app/src/main/java/com/unpassoallavolta/app/NativeStrings.kt'),
+    'utf8'
+  );
+  assert.ok(nativeSrc.includes('linkedSetOf("it", "en", "es", "fr", "de")'), 'NativeStrings.kt must support all 5 languages');
+  assert.ok(nativeSrc.includes('const val PREF_AUTO = "auto"'), 'NativeStrings.kt must define PREF_AUTO = "auto"');
+  assert.ok(nativeSrc.includes('const val FALLBACK_LANG = "it"'), 'NativeStrings.kt must define FALLBACK_LANG = "it"');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
