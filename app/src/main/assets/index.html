@@ -4903,12 +4903,12 @@
 
       <div class="guide-step-item">
         <div class="guide-step-title">🍽️ Cura</div>
-        <p class="guide-step-desc">Segna i piccoli gesti quotidiani (pasti, eventuali medicine, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare <b>Oggi mi concedo riposo</b> in alto.</p>
+        <p id="guide-desc-cura" data-i18n-managed="1" class="guide-step-desc">Segna i piccoli gesti quotidiani (pasti, eventuali medicine, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare <b>Oggi mi concedo riposo</b> in alto.</p>
       </div>
 
       <div class="guide-step-item">
         <div class="guide-step-title">🧱 Risorse</div>
-        <p class="guide-step-desc">Salva una cosa bella della giornata, le tue <b>ancore</b>, i <b>mattoncini</b> di cui sei fiero e guarda la <b>bacheca dei traguardi</b>.</p>
+        <p id="guide-desc-risorse" data-i18n-managed="1" class="guide-step-desc">Salva una cosa bella della giornata, le tue <b>ancore</b>, i <b>mattoncini</b> di cui sei fiero e guarda la <b>bacheca dei traguardi</b>.</p>
       </div>
 
       <div class="guide-step-item">
@@ -5490,7 +5490,7 @@
     let node;
     while ((node = walker.nextNode())) {
       const p = node.parentNode;
-      if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.id === 'opt-lang-auto')) continue;
+      if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.id === 'opt-lang-auto' || (typeof p.closest === 'function' && p.closest('[data-i18n-managed="1"]')))) continue;
       const orig = node.__it !== undefined ? node.__it : node.nodeValue;
       const key = orig.replace(/\s+/g, ' ').trim();
       if (!key) continue;
@@ -5505,6 +5505,41 @@
       } else {
         node.nodeValue = orig;
       }
+    }
+    const renderBoldMarkedText = (el, markedText) => {
+      if (!el || typeof markedText !== 'string') return;
+      el.replaceChildren();
+      const parts = markedText.split(/(\*\*[^*]+\*\*)/g);
+      parts.forEach(part => {
+        if (!part) return;
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          const b = document.createElement('b');
+          b.textContent = part.slice(2, -2);
+          el.appendChild(b);
+        } else {
+          el.appendChild(document.createTextNode(part));
+        }
+      });
+    };
+    const guideCuraEl = document.getElementById('guide-desc-cura');
+    if (guideCuraEl) {
+      renderBoldMarkedText(
+        guideCuraEl,
+        _tr(
+          "Segna i piccoli gesti quotidiani (pasti, eventuali medicine, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare **Oggi mi concedo riposo** in alto.",
+          "Mark your small daily acts (meals, any medicines, sleep, alarm). If you can't manage today or feel tired, there is no penalty: you can also turn on **Today I allow myself rest** at the top."
+        )
+      );
+    }
+    const guideRisorseEl = document.getElementById('guide-desc-risorse');
+    if (guideRisorseEl) {
+      renderBoldMarkedText(
+        guideRisorseEl,
+        _tr(
+          "Salva una cosa bella della giornata, le tue **ancore**, i **mattoncini** di cui sei fiero e guarda la **bacheca dei traguardi**.",
+          "Save one good thing from your day, your **anchors**, the **bricks** you are proud of, and view your **milestone board**."
+        )
+      );
     }
     document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(el => {
       const orig = el.__phIt !== undefined ? el.__phIt : el.placeholder;

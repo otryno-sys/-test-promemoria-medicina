@@ -155,6 +155,39 @@ test('M6: Brand name preserved, #settings-lang has 6 options, and privacy-policy
   }
 });
 
+test('M7: #view-guide has complete 5-language translations including bold Cura/Risorse paragraphs and TreeWalker guard', () => {
+  const sb = loadI18nContext({ pref: 'it' });
+  const { dicts } = sb.AppI18n;
+  const guideKeys = [
+    '🌿 Oggi',
+    'Trovi un pensiero gentile per te e il pulsante per segnare come ti senti al mattino, al pomeriggio o alla sera.',
+    '🍽️ Cura',
+    "Segna i piccoli gesti quotidiani (pasti, eventuali medicine, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare **Oggi mi concedo riposo** in alto.",
+    '🧱 Risorse',
+    'Salva una cosa bella della giornata, le tue **ancore**, i **mattoncini** di cui sei fiero e guarda la **bacheca dei traguardi**.',
+    '🧭 Percorso',
+    'Raccoglie calendario, statistiche, riepilogo settimanale, diario libero, lettere al futuro, appunti, esercizi di respiro e i contatti di supporto.',
+    'Pulsante rosso in alto (es. 112)',
+    'Serve per le emergenze: apre una conferma con conto alla rovescia di 15 secondi così non parte per sbaglio.',
+    '🍁 Impostazioni (in alto a destra)',
+    'Da qui puoi cambiare colori, lingua, numero di emergenza, PIN/biometria, sezioni visibili e scaricare un backup dei tuoi dati.'
+  ];
+  for (const lang of ['en', 'es', 'fr', 'de']) {
+    for (const k of guideKeys) {
+      const val = dicts[lang][k];
+      assert.ok(typeof val === 'string' && val.trim().length > 0, `Missing #view-guide key in ${lang}: ${k}`);
+      assert.notEqual(val.trim(), k.trim(), `Untranslated #view-guide key in ${lang}: ${k}`);
+      const expectedBoldPairs = (k.match(/\*\*[^*]+\*\*/g) || []).length;
+      const actualBoldPairs = (val.match(/\*\*[^*]+\*\*/g) || []).length;
+      assert.equal(actualBoldPairs, expectedBoldPairs, `Bold marker count mismatch in ${lang} for: ${k}`);
+    }
+  }
+  const html = fs.readFileSync(path.join(ASSETS, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="guide-desc-cura" data-i18n-managed="1"'), 'guide-desc-cura managed marker missing');
+  assert.ok(html.includes('id="guide-desc-risorse" data-i18n-managed="1"'), 'guide-desc-risorse managed marker missing');
+  assert.ok(html.includes("p.closest('[data-i18n-managed=\"1\"]')"), 'TreeWalker must skip data-i18n-managed="1" subtrees');
+});
+
 let passed = 0;
 let failed = 0;
 for (const t of tests) {
