@@ -4751,7 +4751,7 @@
       <label class="export-check-row"><input type="checkbox" id="exp-notes" checked /> 📝 Appunti per lo psicologo</label>
       <label class="export-check-row"><input type="checkbox" id="exp-anchors" checked /> ⚓ Le mie ancore e pensieri</label>
 
-      <p style="font-size: 0.78rem; color: var(--muted); margin: 10px 0 0; line-height: 1.45; background: rgba(92,131,116,0.08); padding: 9px 11px; border-radius: 10px;">
+      <p id="export-backup-completeness-note" data-i18n-managed="1" style="font-size: 0.78rem; color: var(--muted); margin: 10px 0 0; line-height: 1.45; background: rgba(92,131,116,0.08); padding: 9px 11px; border-radius: 10px;">
         ℹ️ Nota sulla completezza del backup: per limiti tecnici e sicurezza, il file JSON <strong>non include</strong> la foto di sfondo, i videomessaggi salvati in IndexedDB e il PIN/chiave di recupero.
       </p>
     </div>
@@ -5195,10 +5195,10 @@
   function safeWriteOrWarn(key, value) {
     const ok = safeWriteStorageJSON(key, value);
     if (!ok) {
-      const en = (localStorage.getItem('app_lang_v1') === 'en');
-      showToast(en
-        ? 'Could not save: device storage is full or unavailable. Your text is still on screen: export a backup and free some space.'
-        : 'Salvataggio non riuscito: memoria piena o non disponibile. Il testo è ancora a schermo: esporta un backup e libera spazio.');
+      showToast(_tr(
+        'Salvataggio non riuscito: memoria piena o non disponibile. Il testo è ancora a schermo: esporta un backup e libera spazio.',
+        'Could not save: device storage is full or unavailable. Your text is still on screen: export a backup and free some space.'
+      ));
     }
     return ok;
   }
@@ -5506,16 +5506,16 @@
         node.nodeValue = orig;
       }
     }
-    const renderBoldMarkedText = (el, markedText) => {
+    const renderBoldMarkedText = (el, markedText, tagName = 'b') => {
       if (!el || typeof markedText !== 'string') return;
       el.replaceChildren();
       const parts = markedText.split(/(\*\*[^*]+\*\*)/g);
       parts.forEach(part => {
         if (!part) return;
         if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-          const b = document.createElement('b');
-          b.textContent = part.slice(2, -2);
-          el.appendChild(b);
+          const boldEl = document.createElement(tagName === 'strong' ? 'strong' : 'b');
+          boldEl.textContent = part.slice(2, -2);
+          el.appendChild(boldEl);
         } else {
           el.appendChild(document.createTextNode(part));
         }
@@ -5541,6 +5541,17 @@
         )
       );
     }
+    const exportNoteEl = document.getElementById('export-backup-completeness-note');
+    if (exportNoteEl) {
+      renderBoldMarkedText(
+        exportNoteEl,
+        _tr(
+          "ℹ️ Nota sulla completezza del backup: per limiti tecnici e sicurezza, il file JSON **non include** la foto di sfondo, i videomessaggi salvati in IndexedDB e il PIN/chiave di recupero.",
+          "ℹ️ Note on backup completeness: for technical and security reasons, the JSON file **does not include** the background photo, video messages saved in IndexedDB, or the PIN/recovery key."
+        ),
+        'strong'
+      );
+    }
     document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(el => {
       const orig = el.__phIt !== undefined ? el.__phIt : el.placeholder;
       const hasPh = (window.AppI18n && window.AppI18n.phDicts && window.AppI18n.phDicts.en && Object.prototype.hasOwnProperty.call(window.AppI18n.phDicts.en, orig)) || I18N_PH_EN.has(orig);
@@ -5550,6 +5561,22 @@
           ? (window.AppI18n ? window.AppI18n.ph(orig, I18N_PH_EN.get(orig)) : (I18N_PH_EN.get(orig) || orig))
           : orig;
       }
+    });
+    document.querySelectorAll('[aria-label]').forEach(el => {
+      const cur = el.getAttribute('aria-label');
+      if (!cur) return;
+      if (el.__ariaLast !== undefined && cur !== el.__ariaLast) {
+        delete el.__ariaIt;
+        delete el.__ariaLast;
+      }
+      const orig = el.__ariaIt !== undefined ? el.__ariaIt : cur;
+      const key = orig.replace(/\s+/g, ' ').trim();
+      const hasAria = (window.AppI18n && window.AppI18n.hasTranslation && window.AppI18n.hasTranslation('en', key)) || I18N_EN.has(key);
+      if (!hasAria) return;
+      if (el.__ariaIt === undefined) el.__ariaIt = orig;
+      const nextVal = lang !== 'it' ? _tr(key, I18N_EN.get(key)) : orig;
+      el.setAttribute('aria-label', nextVal);
+      el.__ariaLast = nextVal;
     });
   }
 
@@ -13985,7 +14012,13 @@
         if (p.moodReminderTimes && typeof p.moodReminderTimes === 'object') saveMoodReminderTimes(p.moodReminderTimes);
         if (typeof p.trackAlcol === 'boolean') trackSet('track_alcol_v1', String(p.trackAlcol));
         if (typeof p.trackSostanze === 'boolean') trackSet('track_sostanze_v1', String(p.trackSostanze));
-        if (p.language === 'en' || p.language === 'it') trackSet('app_lang_v1', p.language);
+        if (typeof p.language === 'string') {
+          const rawLang = p.language.trim().toLowerCase();
+          const validLang = (window.AppI18n && typeof window.AppI18n.normalizeCode === 'function')
+            ? window.AppI18n.normalizeCode(rawLang)
+            : (['auto', 'it', 'en', 'es', 'fr', 'de'].includes(rawLang) ? rawLang : '');
+          if (validLang) trackSet('app_lang_v1', validLang);
+        }
         if (p.autoLockTimeoutSec !== undefined && p.autoLockTimeoutSec !== null) {
           setAutoLockTimeoutSec(p.autoLockTimeoutSec);
         }

@@ -68,7 +68,7 @@ test('M3: 100% key parity across EN, ES, FR, DE dictionaries (strings, placehold
   const enKeys = Object.keys(dicts.en);
   const enPhKeys = Object.keys(phDicts.en);
   assert.ok(enKeys.length >= 780, `Expected >= 780 keys, got ${enKeys.length}`);
-  assert.equal(enPhKeys.length, 22, 'Expected 22 placeholder keys');
+  assert.ok(enPhKeys.length >= 25, `Expected >= 25 placeholder keys, got ${enPhKeys.length}`);
 
   for (const lang of ['es', 'fr', 'de']) {
     const missing = enKeys.filter(k => !Object.prototype.hasOwnProperty.call(dicts[lang], k) || !dicts[lang][k].trim());
@@ -186,6 +186,88 @@ test('M7: #view-guide has complete 5-language translations including bold Cura/R
   assert.ok(html.includes('id="guide-desc-cura" data-i18n-managed="1"'), 'guide-desc-cura managed marker missing');
   assert.ok(html.includes('id="guide-desc-risorse" data-i18n-managed="1"'), 'guide-desc-risorse managed marker missing');
   assert.ok(html.includes("p.closest('[data-i18n-managed=\"1\"]')"), 'TreeWalker must skip data-i18n-managed="1" subtrees');
+});
+
+test('M8: Phase 1 static strings, #view-export strong note, placeholders, aria-labels, safeWriteOrWarn, and backup language restore', () => {
+  const { AppI18n } = loadI18nContext({ deviceLang: 'it-IT' });
+  const dicts = AppI18n.dicts;
+  const phDicts = AppI18n.phDicts;
+  const phase1Strings = [
+    'I tuoi dati restano sul tuo dispositivo in formato non cifrato (localStorage/IndexedDB) e non vengono mai inviati a server esterni. Scegli cosa includere:',
+    '👤 Profilo, impostazioni, SOS e promemoria',
+    'ℹ️ Nota sulla completezza del backup: per limiti tecnici e sicurezza, il file JSON **non include** la foto di sfondo, i videomessaggi salvati in IndexedDB e il PIN/chiave di recupero.',
+    'Seleziona un file .json salvato in precedenza: ti verrà chiesta conferma prima di sovrascrivere i dati attuali.',
+    '🛡️ Protezione delle schermate',
+    "Disattivando questa protezione, potrai acquisire e registrare le schermate dell'app. Anche informazioni personali potrebbero essere fotografate o condivise. Vuoi continuare?",
+    'Disattiva protezione',
+    'Impedisce screenshot e registrazioni dello schermo per proteggere i tuoi contenuti personali.',
+    '✨ Rivedi guida rapida sullo schermo',
+    '🔔 Suono, vibrazione e autorizzazioni promemoria',
+    '🛠️ Diagnostica promemoria (solo Debug · max 80 righe)',
+    'Mostra / Aggiorna',
+    'Copia log diagnostici',
+    'Pulisci',
+    '🗓️ Storico individuale somministrazioni',
+    'Pausa prevista oggi secondo lo schema impostato: nessun peso sulla percentuale di oggi.',
+    '👁️ Anteprima: Il Faro (non salvato)',
+    '🌅 Alba',
+    '☀️ Giorno',
+    '🌇 Tramonto',
+    '🌌 Notte',
+    '“Nata per Martina, costruita un passo alla volta per chiunque ne abbia bisogno.”',
+    'Anteprima tema',
+    'Chiama 112',
+    'Accoglienza',
+    'Navigazione principale',
+    'Identità grafica',
+    'Tema applicazione',
+    'Modalità cielo Tema Faro',
+    'Modalità posizione',
+    'Barra di navigazione',
+    'Conferma chiamata emergenza',
+    'Mostra o nascondi PIN',
+    'Mostra o nascondi testo aggiuntivo',
+    'Mostra o nascondi nuovo PIN',
+    'Mostra o nascondi conferma PIN',
+    'Mostra o nascondi PIN attuale',
+    'Mostra o nascondi testo aggiuntivo attuale',
+    'Mostra o nascondi conferma nuovo PIN',
+    'Dedica speciale'
+  ];
+  const phase1Ph = [
+    'Cerca città (es. Roma, Milano, Córdoba, Tokyo...)',
+    'Es. Vitamina D, Eutirox...',
+    'PIN (4-6 numeri)'
+  ];
+  for (const lang of ['en', 'es', 'fr', 'de']) {
+    for (const k of phase1Strings) {
+      const val = dicts[lang][k];
+      assert.ok(typeof val === 'string' && val.trim().length > 0, `Missing Phase 1 key in ${lang}: ${k}`);
+      assert.notEqual(val.trim(), k.trim(), `Untranslated Phase 1 key in ${lang}: ${k}`);
+      const expectedBold = (k.match(/\*\*[^*]+\*\*/g) || []).length;
+      const actualBold = (val.match(/\*\*[^*]+\*\*/g) || []).length;
+      assert.equal(actualBold, expectedBold, `Bold marker count mismatch in ${lang} for: ${k}`);
+    }
+    for (const pk of phase1Ph) {
+      const pval = phDicts[lang][pk];
+      assert.ok(typeof pval === 'string' && pval.trim().length > 0, `Missing Phase 1 placeholder in ${lang}: ${pk}`);
+      assert.notEqual(pval.trim(), pk.trim(), `Untranslated Phase 1 placeholder in ${lang}: ${pk}`);
+    }
+  }
+  const html = fs.readFileSync(path.join(ASSETS, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="export-backup-completeness-note" data-i18n-managed="1"'), 'export-backup-completeness-note managed marker missing');
+  assert.ok(html.includes("document.querySelectorAll('[aria-label]')"), 'applyLanguage must translate [aria-label]');
+  assert.ok(html.includes('el.__ariaLast'), 'aria-label loop must invalidate stale cache on dynamic updates');
+  assert.ok(!html.includes("const en = (localStorage.getItem('app_lang_v1') === 'en');"), 'safeWriteOrWarn must not use binary en check');
+  assert.ok(!html.includes("if (p.language === 'en' || p.language === 'it') trackSet('app_lang_v1', p.language);"), 'confirmPendingImport must not restrict language to en|it only');
+
+  // Verify backup language normalization semantics (auto/it/en/es/fr/de accepted; invalid/missing ignored)
+  for (const valid of ['auto', 'it', 'en', 'es', 'fr', 'de', 'es-ES', 'FR', ' de ']) {
+    assert.ok(AppI18n.normalizeCode(valid).length > 0, `Expected valid backup language: ${valid}`);
+  }
+  for (const invalid of ['', '   ', 'pt', 'zh', 'invalid', 'xx-YY', null, undefined, 123]) {
+    assert.equal(AppI18n.normalizeCode(invalid), '', `Expected invalid backup language to be rejected: ${invalid}`);
+  }
 });
 
 let passed = 0;
