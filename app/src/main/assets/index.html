@@ -5783,7 +5783,6 @@
     if (goals.length === 0) return;
 
     const customVals = (data && data.custom && typeof data.custom === 'object') ? data.custom : {};
-    const en = getLang() === 'en';
 
     goals.forEach(g => {
       const row = document.createElement('div');
@@ -6075,8 +6074,8 @@
     return counts;
   }
 
-  function trophyName(tr) { return getLang() === 'en' ? (TROPHY_EN[tr.name] || tr.name) : tr.name; }
-  function trophyDesc(tr) { return getLang() === 'en' ? TROPHY_DESC_EN[tr.threshold] : tr.desc; }
+  function trophyName(tr) { return _tr(tr.name, TROPHY_EN[tr.name] || tr.name); }
+  function trophyDesc(tr) { return _tr(tr.desc, TROPHY_DESC_EN[tr.threshold] || tr.desc); }
   function timesLabel(n) {
     return `×${n}`;
   }
@@ -6121,7 +6120,6 @@
     const grid = document.getElementById('trophy-full-grid');
     const counter = document.getElementById('trophy-board-counter');
     if (!grid || !counter) return;
-    const en = getLang() === 'en';
 
     const todayCount = TROPHY_DEFINITIONS.filter(tr => today.includes(tr.threshold)).length;
     counter.textContent = _tf("{0} su {1} oggi", "{0} of {1} today", [todayCount, TROPHY_DEFINITIONS.length]);
@@ -6130,9 +6128,9 @@
     TROPHY_DEFINITIONS.forEach(tr => {
       const isUnlocked = today.includes(tr.threshold);
       const n = counts[tr.threshold];
-      const totalStr = en
-        ? `Earned ${n} ${n === 1 ? 'time' : 'times'} in total`
-        : `Conquistato ${n} ${n === 1 ? 'volta' : 'volte'} in totale`;
+      const totalStr = n === 1
+        ? _tf("Conquistato {0} volta in totale", "Earned {0} time in total", [n])
+        : _tf("Conquistato {0} volte in totale", "Earned {0} times in total", [n]);
       const stateStr = isUnlocked
         ? (_tr("Conquistato oggi ✓", "Earned today ✓"))
         : (_tr("In attesa", "Waiting"));
@@ -6181,7 +6179,6 @@
     const counter = document.getElementById('therapy-trophy-board-counter');
     if (!grid || !counter) return;
 
-    const en = getLang() === 'en';
     const progress = (typeof evaluateAndUnlockTherapeuticBadges === 'function')
       ? evaluateAndUnlockTherapeuticBadges()
       : { unlocked: getUnlockedTrophies(), bestStreak: 0, totalCompletedDays: 0 };
@@ -6219,7 +6216,7 @@
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'trophy-name';
-      nameSpan.textContent = en ? tr.nameEn : tr.name;
+      nameSpan.textContent = _tr(tr.name, tr.nameEn);
 
       const statusPill = document.createElement('span');
       statusPill.className = 'trophy-status-pill';
@@ -6231,7 +6228,7 @@
 
       const descP = document.createElement('p');
       descP.className = 'trophy-desc';
-      descP.textContent = en ? tr.descEn : tr.desc;
+      descP.textContent = _tr(tr.desc, tr.descEn);
 
       const dateDiv = document.createElement('div');
       dateDiv.className = 'trophy-date';
@@ -7890,11 +7887,10 @@
     saveDayData(today, todayData, true);
 
     await renderHome();
-    const en = getLang() === 'en';
     const label = type === 'alcol' ? (_tr("Alcolici", "Alcohol")) : (_tr("Sostanze", "Substances"));
-    showToast(en
-      ? (enabled ? `${label}: enabled in goal calculation` : `${label}: hidden (not counted)`)
-      : (enabled ? `${label}: attivato nel calcolo obiettivi` : `${label}: disattivato (non influisce sulle percentuali)`));
+    showToast(enabled
+      ? _tf("{0}: attivato nel calcolo obiettivi", "{0}: enabled in goal calculation", [label])
+      : _tf("{0}: disattivato (non influisce sulle percentuali)", "{0}: hidden (not counted)", [label]));
   }
 
   function isTrackMedicineEnabled() {
@@ -10718,20 +10714,12 @@
   }
 
   function getProgressNote(pct) {
-    if (getLang() === 'en') {
-      if (pct === 0) return 'Today may be a hard day. Your worth doesn\'t change and you have nothing to prove.';
-      if (pct < 30) return 'You started making space for yourself. Even a small step counts.';
-      if (pct < 50) return 'You are building your path, one gesture at a time.';
-      if (pct < 70) return 'You are halfway there or beyond: acknowledge what you have managed to do.';
-      if (pct < 100) return 'You reached the daily goal. It doesn\'t need to be perfect.';
-      return 'You completed all the goals you chose today. Congratulations!';
-    }
-    if (pct === 0) return 'Oggi può essere una giornata difficile. Il tuo valore non cambia e non devi dimostrare nulla.';
-    if (pct < 30) return 'Hai iniziato a prenderti uno spazio per te. Anche un piccolo passo conta.';
-    if (pct < 50) return 'Stai costruendo il tuo percorso, un gesto alla volta.';
+    if (pct === 0) return _tr("Oggi può essere una giornata difficile. Il tuo valore non cambia e non devi dimostrare nulla.", "Today may be a hard day. Your worth doesn't change and you have nothing to prove.");
+    if (pct < 30) return _tr("Hai iniziato a prenderti uno spazio per te. Anche un piccolo passo conta.", "You started making space for yourself. Even a small step counts.");
+    if (pct < 50) return _tr("Stai costruendo il tuo percorso, un gesto alla volta.", "You are building your path, one gesture at a time.");
     if (pct < 70) return getGenderVariantSet().progressUnder70;
-    if (pct < 100) return 'Hai raggiunto il traguardo giornaliero. Non serve fare tutto alla perfezione.';
-    return 'Hai completato tutti gli obiettivi che avevi scelto oggi. Complimenti per questo risultato!';
+    if (pct < 100) return _tr("Hai raggiunto il traguardo giornaliero. Non serve fare tutto alla perfezione.", "You reached the daily goal. It doesn't need to be perfect.");
+    return _tr("Hai completato tutti gli obiettivi che avevi scelto oggi. Complimenti per questo risultato!", "You completed all the goals you chose today. Congratulations!");
   }
 
   async function renderHome() {
@@ -10740,7 +10728,6 @@
     const userName = prof ? prof.name : 'Ciao';
     const now = new Date();
     const hour = now.getHours();
-    const en = getLang() === 'en';
     const timeGreeting = hour < 13 ? (_tr("Buongiorno", "Good morning")) : (hour < 19 ? (_tr("Buon pomeriggio", "Good afternoon")) : (_tr("Buonasera", "Good evening")));
 
     document.getElementById('lbl-greeting').textContent = `${timeGreeting}, ${userName} 🌿`;
@@ -10834,13 +10821,15 @@
     renderMoodReminderTimesUI();
     const moodNotifEnabled = localStorage.getItem('mood_notif_enabled') === 'true';
     const btnMoodNotif = document.getElementById('btn-mood-notif');
-    btnMoodNotif.textContent = en ? (moodNotifEnabled ? '🔔 Reminders: On' : '🔔 Reminders: Off') : (moodNotifEnabled ? '🔔 Promemoria: On' : '🔔 Promemoria: Off');
+    btnMoodNotif.textContent = moodNotifEnabled
+      ? _tr("🔔 Promemoria: On", "🔔 Reminders: On")
+      : _tr("🔔 Promemoria: Off", "🔔 Reminders: Off");
     btnMoodNotif.classList.toggle('active', moodNotifEnabled);
 
     const savedPhone = localStorage.getItem('emergency_phone') || '';
-    document.getElementById('btn-toggle-phone').textContent = en
-      ? (savedPhone ? `⚙️ SOS number set (${savedPhone}) - Edit` : '⚙️ Set trusted person / therapist number')
-      : (savedPhone ? `⚙️ Numero SOS impostato (${savedPhone}) - Modifica` : '⚙️ Imposta numero persona fidata / psicologo');
+    document.getElementById('btn-toggle-phone').textContent = savedPhone
+      ? _tf("⚙️ Numero SOS impostato ({0}) - Modifica", "⚙️ SOS number set ({0}) - Edit", [savedPhone])
+      : _tr("⚙️ Imposta numero persona fidata / psicologo", "⚙️ Set trusted person / therapist number");
 
     renderDedication();
     renderTrophyPreview();
@@ -10896,17 +10885,11 @@
     const pct = calculateDayPercentage(data);
     const milestoneKey = 'day_milestones_v1_' + today;
     const earned = safeReadStorageJSON(milestoneKey, [], Array.isArray).map(Number);
-    const en = getLang() === 'en';
-    const thresholds = en ? [
-      { value: 30, message: '🌱 First step: you reached 30%. Every step has value.' },
-      { value: 50, message: '🌿 50% reached! You are shaping your path.' },
-      { value: 70, message: '💛 70% reached! You hit your daily goal.' },
-      { value: 100, message: '✨ 100%! You completed all the goals you chose today.' }
-    ] : [
-      { value: 30, message: '🌱 Primo mattoncino: hai raggiunto il 30%. Ogni passo ha il suo valore.' },
-      { value: 50, message: '🌿 50% raggiunto! Stai dando forma al tuo percorso.' },
-      { value: 70, message: '💛 70% raggiunto! Hai centrato il tuo traguardo di oggi.' },
-      { value: 100, message: '✨ 100%! Hai completato tutti gli obiettivi che avevi scelto oggi.' }
+    const thresholds = [
+      { value: 30, message: _tr("🌱 Primo mattoncino: hai raggiunto il 30%. Ogni passo ha il suo valore.", "🌱 First step: you reached 30%. Every step has value.") },
+      { value: 50, message: _tr("🌿 50% raggiunto! Stai dando forma al tuo percorso.", "🌿 50% reached! You are shaping your path.") },
+      { value: 70, message: _tr("💛 70% raggiunto! Hai centrato il tuo traguardo di oggi.", "💛 70% reached! You hit your daily goal.") },
+      { value: 100, message: _tr("✨ 100%! Hai completato tutti gli obiettivi che avevi scelto oggi.", "✨ 100%! You completed all the goals you chose today.") }
     ];
     const newlyEarned = thresholds.filter(t => pct >= t.value && !earned.includes(t.value));
     if (newlyEarned.length) {
@@ -10930,7 +10913,7 @@
 
     if (newlyUnlockedTrophies.length) {
       const topTrophy = newlyUnlockedTrophies[newlyUnlockedTrophies.length - 1];
-      showToast(getLang() === 'en' ? `${topTrophy.icon} New award: "${trophyName(topTrophy)}" (${topTrophy.threshold}%)!` : `${topTrophy.icon} Nuovo premio nella bacheca: "${topTrophy.name}" (${topTrophy.threshold}%)!`);
+      showToast(_tf('{0} Nuovo premio nella bacheca: "{1}" ({2}%)!', '{0} New award: "{1}" ({2}%)!', [topTrophy.icon, trophyName(topTrophy), topTrophy.threshold]));
     } else if (newlyEarned.length) {
       const highest = newlyEarned[newlyEarned.length - 1].value;
       const item = thresholds.find(t => t.value === highest);
@@ -10951,10 +10934,11 @@
     saveDayData(today, data);
     await renderHome();
     if (data[key]) {
-      const en = getLang() === 'en';
-      const slotNames = en
-        ? { mattino: 'morning', pomeriggio: 'afternoon', sera: 'evening' }
-        : { mattino: 'mattino', pomeriggio: 'pomeriggio', sera: 'sera' };
+      const slotNames = {
+        mattino: _tr("mattino", "morning"),
+        pomeriggio: _tr("pomeriggio", "afternoon"),
+        sera: _tr("sera", "evening")
+      };
       showToast(`${_tr("Umore", "Mood")} (${slotNames[slot]}): ${formatMoodDisplay(moodText)}`);
     }
   }
@@ -11754,7 +11738,6 @@
 
   // --- STORICO ---
   function formatSleepSummary(d) {
-    const en = getLang() === 'en';
     const parts = [];
     if (d.sonno_ore != null && d.sonno_ore !== '') {
       const h = Number(d.sonno_ore);
@@ -11778,7 +11761,6 @@
   }
 
   function openHistory() {
-    const en = getLang() === 'en';
     const container = document.getElementById('history-list');
     container.replaceChildren();
     const dates = safeReadStorageJSON('all_dates_v3', [], Array.isArray)
@@ -11795,6 +11777,9 @@
       container.appendChild(emptyCard);
     } else {
       const yesLbl = _tr("Sì", "Yes");
+      const brkLbl = _tr("Col", "Brk");
+      const lunLbl = _tr("Pra", "Lun");
+      const dinLbl = _tr("Cen", "Din");
       const frag = document.createDocumentFragment();
       dates.forEach(d => {
         const info = getDayData(d);
@@ -11803,9 +11788,7 @@
         const headerSuffix = info.riposo
           ? (_tr("🌿 Giornata di riposo", "🌿 Rest day"))
           : (_tf("Obiettivi: {0}%", "Goals: {0}%", [pct]));
-        const pastoStr = en
-          ? `Brk: ${info.colazione === 'green' ? '✓' : '✗'} | Lun: ${info.pranzo === 'green' ? '✓' : '✗'} | Din: ${info.cena === 'green' ? '✓' : '✗'}${info.merenda === 'green' ? ' | 🍎 Snack: ✓' : ''}`
-          : `Col: ${info.colazione === 'green' ? '✓' : '✗'} | Pra: ${info.pranzo === 'green' ? '✓' : '✗'} | Cen: ${info.cena === 'green' ? '✓' : '✗'}${info.merenda === 'green' ? ' | 🍎 Merenda: ✓' : ''}`;
+        const pastoStr = `${brkLbl}: ${info.colazione === 'green' ? '✓' : '✗'} | ${lunLbl}: ${info.pranzo === 'green' ? '✓' : '✗'} | ${dinLbl}: ${info.cena === 'green' ? '✓' : '✗'}${info.merenda === 'green' ? _tr(" | 🍎 Merenda: ✓", " | 🍎 Snack: ✓") : ''}`;
 
         const item = document.createElement('div');
         item.className = 'list-item';
@@ -11823,7 +11806,7 @@
         if (hasMedInfo) {
           mealsDiv.appendChild(document.createTextNode('💊 Med: '));
           const bMed = document.createElement('b');
-          bMed.textContent = formatMedicineDaySummary(info, cfg, d, en);
+          bMed.textContent = formatMedicineDaySummary(info, cfg, d);
           mealsDiv.appendChild(bMed);
           mealsDiv.appendChild(document.createTextNode(` | 🍽️ ${pastoStr}`));
         } else {
@@ -11896,7 +11879,6 @@
   }
 
   function shareHistory() {
-    const en = getLang() === 'en';
     const dates = safeReadStorageJSON('all_dates_v3', [], Array.isArray)
       .filter(isValidDateKeyFormat)
       .slice()
@@ -11918,7 +11900,7 @@
       const sleepPart = sleepStr ? ` | ${sleepStr}` : '';
       const hasMedInfo = hasAnyMedicineRecordForDay(info, cfg);
       const medPart = hasMedInfo
-        ? ` | Med: ${formatMedicineDaySummary(info, cfg, d, en)}`
+        ? ` | Med: ${formatMedicineDaySummary(info, cfg, d)}`
         : '';
       const optParts = [];
       if (cfg.trackAlcol || info.alcol !== null) optParts.push(`${_tr("Alcol", "Alcohol")}: ${info.alcol === 'red' ? 'No' : (info.alcol === 'green' ? yesLbl : '-')}`);
@@ -11928,7 +11910,7 @@
       const moodLbl = _tr("Umore M/P/S", "Mood M/A/E");
       return `${dayHead}${medPart} | ${mealsLbl}: ${info.colazione === 'green' ? yesLbl : 'No'}/${info.pranzo === 'green' ? yesLbl : 'No'}/${info.cena === 'green' ? yesLbl : 'No'}${merendaStr}${optStr}${sleepPart} | ${moodLbl}: ${formatMoodDisplay(info.umore_mattino) || '-'} / ${formatMoodDisplay(info.umore_pomeriggio) || '-'} / ${formatMoodDisplay(info.umore_sera) || '-'}${bella}`;
     });
-    shareText((en ? "Daily summary:\n\n" : "Riepilogo giornaliero:\n\n") + lines.join('\n'));
+    shareText(_tr("Riepilogo giornaliero:", "Daily summary:") + "\n\n" + lines.join('\n'));
   }
 
   function shareText(text) {
@@ -12296,8 +12278,8 @@
   }
 
   function renderCalendar() {
-    const monthNames = getLang() === 'en'
-      ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+    const monthNames = (window.AppI18n && typeof window.AppI18n.getMonthNames === 'function')
+      ? window.AppI18n.getMonthNames(getLang())
       : ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
     document.getElementById('cal-month-title').textContent = `${monthNames[calCurrentMonth]} ${calCurrentYear}`;
 
@@ -12376,7 +12358,6 @@
   }
 
   function renderCalendarDayDetail(dateKey, precomputed = null) {
-    const en = getLang() === 'en';
     const box = document.getElementById('cal-day-detail');
     box.replaceChildren();
 
@@ -12412,7 +12393,7 @@
     const items = [];
     const hasMedRecorded = hasAnyMedicineRecordForDay(d, null);
     if (hasMedRecorded) {
-      items.push(`💊 ${_tr("Medicine", "Medicines")}: ${formatMedicineDaySummary(d, dayCfg, dateKey, en)}`);
+      items.push(`💊 ${_tr("Medicine", "Medicines")}: ${formatMedicineDaySummary(d, dayCfg, dateKey)}`);
     }
     if (d.colazione === 'green') items.push(_tr("🥐 Colazione fatta", "🥐 Breakfast done"));
     if (d.pranzo === 'green') items.push(_tr("🍝 Pranzo fatto", "🍝 Lunch done"));
@@ -12473,9 +12454,9 @@
     if (info.diaryEntries.length > 0) {
       const dDiv = document.createElement('div');
       dDiv.style.cssText = 'font-size:0.85rem; margin-top:6px; color:var(--muted);';
-      dDiv.textContent = en
-        ? `📔 ${info.diaryEntries.length} ${info.diaryEntries.length === 1 ? 'diary page written' : 'diary pages written'} on this day.`
-        : `📔 ${info.diaryEntries.length} ${info.diaryEntries.length === 1 ? 'pagina di diario scritta' : 'pagine di diario scritte'} in questo giorno.`;
+      dDiv.textContent = info.diaryEntries.length === 1
+        ? _tf("📔 {0} pagina di diario scritta in questo giorno.", "📔 {0} diary page written on this day.", [info.diaryEntries.length])
+        : _tf("📔 {0} pagine di diario scritte in questo giorno.", "📔 {0} diary pages written on this day.", [info.diaryEntries.length]);
       box.appendChild(dDiv);
     }
   }
@@ -12598,18 +12579,26 @@
     const sumGrid = document.getElementById('stats-summary-grid');
     sumGrid.replaceChildren();
 
-    const en = getLang() === 'en';
     const isAll = currentStatsRange === 'all';
-    const cardsData = en ? [
-      { num: String(goalDaysCount), lbl: isAll ? `Days ≥ 70% (${dates.length}d total)` : 'Days ≥ 70% in period' },
-      { num: isAll ? String(totalBricks) : `${bricksInRange} (${totalBricks} tot)`, lbl: 'Bricks placed' },
-      { num: String(goodThingsCount), lbl: 'Good moments saved' },
-      { num: String(diaryInRange), lbl: 'Diary pages' }
-    ] : [
-      { num: String(goalDaysCount), lbl: isAll ? `Giornate ≥ 70% (${dates.length} gg tot)` : 'Giornate ≥ 70% nel periodo' },
-      { num: isAll ? String(totalBricks) : `${bricksInRange} (${totalBricks} tot)`, lbl: 'Mattoncini posati' },
-      { num: String(goodThingsCount), lbl: 'Cose belle annotate' },
-      { num: String(diaryInRange), lbl: 'Pagine di diario' }
+    const cardsData = [
+      {
+        num: String(goalDaysCount),
+        lbl: isAll
+          ? _tf("Giornate ≥ 70% ({0} gg tot)", "Days ≥ 70% ({0}d total)", [dates.length])
+          : _tr("Giornate ≥ 70% nel periodo", "Days ≥ 70% in period")
+      },
+      {
+        num: isAll ? String(totalBricks) : `${bricksInRange} (${totalBricks} tot)`,
+        lbl: _tr("Mattoncini posati", "Bricks placed")
+      },
+      {
+        num: String(goodThingsCount),
+        lbl: _tr("Cose belle annotate", "Good moments saved")
+      },
+      {
+        num: String(diaryInRange),
+        lbl: _tr("Pagine di diario", "Diary pages")
+      }
     ];
 
     cardsData.forEach(item => {
@@ -12883,11 +12872,12 @@
   }
 
   function renderWeeklySummary() {
-    const en = getLang() === 'en';
     const bounds = getWeekBounds(weeklyOffset);
-    document.getElementById('weekly-range-title').textContent = en
-      ? (weeklyOffset === 0 ? 'Current week' : (weeklyOffset === -1 ? 'Last week' : `${Math.abs(weeklyOffset)} weeks ago`))
-      : (weeklyOffset === 0 ? 'Settimana corrente' : (weeklyOffset === -1 ? 'Settimana scorsa' : `${Math.abs(weeklyOffset)} settimane fa`));
+    document.getElementById('weekly-range-title').textContent = weeklyOffset === 0
+      ? _tr("Settimana corrente", "Current week")
+      : (weeklyOffset === -1
+        ? _tr("Settimana scorsa", "Last week")
+        : _tf("{0} settimane fa", "{0} weeks ago", [Math.abs(weeklyOffset)]));
     document.getElementById('weekly-range-dates').textContent = _tf("Dal {0} al {1}", "From {0} to {1}", [formatDisplayDate(bounds.mondayKey), formatDisplayDate(bounds.sundayKey)]);
 
     const nextBtn = document.getElementById('btn-weekly-next');
@@ -12900,9 +12890,11 @@
     let daysOver70 = 0;
     const goodThings = [];
     const positiveMoods = [];
-    const slotMap = en
-      ? { mattino: 'morning', pomeriggio: 'afternoon', sera: 'evening' }
-      : { mattino: 'mattino', pomeriggio: 'pomeriggio', sera: 'sera' };
+    const slotMap = {
+      mattino: _tr("mattino", "morning"),
+      pomeriggio: _tr("pomeriggio", "afternoon"),
+      sera: _tr("sera", "evening")
+    };
 
     bounds.days.forEach(dk => {
       const d = getDayData(dk);
@@ -12937,7 +12929,10 @@
 
     const weekBricks = getBricks().filter(b => weekSet.has(b.date));
 
-    const weeklyList = en ? WEEKLY_QUOTES_EN : getGenderVariantSet().settimanali;
+    const gWeekly = getGenderVariantSet()?.settimanali;
+    const weeklyList = (Array.isArray(gWeekly) && gWeekly.length)
+      ? gWeekly
+      : ((window.AppI18n && typeof window.AppI18n.getWeeklyQuotes === 'function') ? window.AppI18n.getWeeklyQuotes(getLang()) : WEEKLY_QUOTES_EN);
     const quoteIdx = Math.abs(weeklyOffset + positiveSteps + weekBricks.length) % weeklyList.length;
     const quoteBox = document.getElementById('weekly-quote-box');
     quoteBox.textContent = `🌿 “${weeklyList[quoteIdx]}”`;
@@ -12954,17 +12949,12 @@
     grid.className = 'stat-summary-grid';
     grid.style.marginBottom = '14px';
 
-    (en ? [
-      { num: String(positiveSteps), lbl: 'Small steps taken' },
-      { num: String(activeDays), lbl: 'Days with at least one step' },
-      { num: String(daysOver70), lbl: 'Milestone days ≥ 70%' },
-      { num: String(weekBricks.length), lbl: 'Bricks added' }
-    ] : [
-      { num: String(positiveSteps), lbl: 'Piccoli passi compiuti' },
-      { num: String(activeDays), lbl: 'Giornate con almeno un gesto' },
-      { num: String(daysOver70), lbl: 'Giornate traguardo ≥ 70%' },
-      { num: String(weekBricks.length), lbl: 'Mattoncini aggiunti' }
-    ]).forEach(item => {
+    [
+      { num: String(positiveSteps), lbl: _tr("Piccoli passi compiuti", "Small steps taken") },
+      { num: String(activeDays), lbl: _tr("Giornate con almeno un gesto", "Days with at least one step") },
+      { num: String(daysOver70), lbl: _tr("Giornate traguardo ≥ 70%", "Milestone days ≥ 70%") },
+      { num: String(weekBricks.length), lbl: _tr("Mattoncini aggiunti", "Bricks added") }
+    ].forEach(item => {
       const b = document.createElement('div');
       b.className = 'stat-box';
       const n = document.createElement('div');
@@ -16149,7 +16139,6 @@
   }
 
   function buildSleepSelects() {
-    const en = getLang() === 'en';
     const night = document.getElementById('sleep-night');
     const nap = document.getElementById('sleep-nap');
     if (!night || !nap) return;
@@ -16199,7 +16188,6 @@
   }
 
   function renderExtras(data) {
-    const en = getLang() === 'en';
     const rest = Boolean(data.riposo);
     const wrap = document.getElementById('progress-wrap-main');
     const box = document.getElementById('rest-box');
