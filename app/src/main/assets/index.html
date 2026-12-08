@@ -3740,6 +3740,16 @@
         <div id="faro-moon-info-details" class="faro-moon-info-details"></div>
         <div id="faro-moon-info-loc" class="faro-moon-info-loc"></div>
       </div>
+      <button type="button" id="stagioni-moon-hit-target" class="stagioni-moon-hit-target" hidden aria-hidden="true" tabindex="-1" aria-label="Luna: tocca per conoscere la sua posizione nel cielo" onclick="window.StagioniTheme && window.StagioniTheme.handleMoonTap()"></button>
+      <div id="stagioni-moon-info-panel" class="stagioni-moon-info-panel" role="dialog" aria-labelledby="stagioni-moon-info-title" aria-live="polite" hidden>
+        <div class="stagioni-moon-info-head">
+          <span id="stagioni-moon-info-title" class="stagioni-moon-info-title">Posizione della Luna</span>
+          <button type="button" id="stagioni-moon-info-close" class="stagioni-moon-info-close" aria-label="Chiudi" onclick="window.StagioniTheme && window.StagioniTheme.closeMoonInfoPanel()">✕</button>
+        </div>
+        <div id="stagioni-moon-info-dir" class="stagioni-moon-info-dir"></div>
+        <div id="stagioni-moon-info-details" class="stagioni-moon-info-details"></div>
+        <div id="stagioni-moon-info-loc" class="stagioni-moon-info-loc"></div>
+      </div>
       <div class="faro-welcome-sky-spacer" aria-hidden="true"></div>
       <div id="faro-welcome-dedication-slot" class="faro-welcome-dedication-slot"></div>
     </div>
@@ -4077,7 +4087,7 @@
         <span class="tab-dot-pip" data-pip="4"></span>
       </div>
       <button type="button" class="bottom-tab-btn" data-tab="0" onclick="switchHomeTab(0)">
-        <span class="tab-ico">🗼</span>
+        <span id="ico-tab-ambient" class="tab-ico">🗼</span>
         <span id="lbl-tab-faro">Faro</span>
       </button>
       <button type="button" class="bottom-tab-btn active" data-tab="1" onclick="switchHomeTab(1)">
@@ -4100,6 +4110,12 @@
 
     <!-- PULSANTE FLOTTANTE DISCRETO PER RICHIAMARE LA BARRA (ESCLUSIVO TEMA IL FARO) -->
     <button type="button" id="faro-nav-recall-btn" class="faro-nav-recall-btn" data-no-swipe="true" aria-label="Mostra barra di navigazione" onclick="window.FaroTheme && window.FaroTheme.showNavBarFromFloatingButton()">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <polyline points="6 14 12 8 18 14"></polyline>
+        <line x1="6" y1="18" x2="18" y2="18"></line>
+      </svg>
+    </button>
+    <button type="button" id="stagioni-nav-recall-btn" class="stagioni-nav-recall-btn" data-no-swipe="true" aria-label="Mostra barra di navigazione" onclick="window.StagioniTheme && window.StagioniTheme.showNavBarFromFloatingButton()">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
         <polyline points="6 14 12 8 18 14"></polyline>
         <line x1="6" y1="18" x2="18" y2="18"></line>
@@ -4259,7 +4275,42 @@
           </div>
 
           <div id="stagioni-status-pill" class="stagioni-status-pill" aria-live="polite"></div>
-          <p id="lbl-stagioni-loc-note" style="font-size: 0.76rem; color: var(--muted); margin: 0; line-height: 1.4;">La scelta manuale della stagione mantiene attivo il ciclo alba-giorno-tramonto-notte. Posizione ed emisfero riutilizzano in sola lettura la località configurata.</p>
+
+          <div id="stagioni-location-box" class="stagioni-sub-box">
+            <div id="lbl-stagioni-loc-title" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">📍 Posizione per ciclo solare e stagioni</div>
+            <div id="stagioni-loc-mode-grid" class="stagioni-opt-grid stagioni-loc-grid" role="radiogroup" aria-label="Modalità posizione">
+              <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-locmode="gps_once" onclick="window.StagioniTheme && window.StagioniTheme.chooseLocationMode('gps_once')">📡 GPS una tantum</button>
+              <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-locmode="gps_auto_24h" onclick="window.StagioniTheme && window.StagioniTheme.chooseLocationMode('gps_auto_24h')">🔄 GPS ogni 24 ore</button>
+              <button type="button" class="stagioni-opt-btn active" role="radio" aria-checked="true" data-locmode="city" onclick="window.StagioniTheme && window.StagioniTheme.chooseLocationMode('city')">🏙️ Città manuale</button>
+            </div>
+            <div id="stagioni-loc-status" style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;" aria-live="polite"></div>
+            <div id="stagioni-loc-actions" class="faro-loc-actions">
+              <button type="button" id="btn-stagioni-loc-detect" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.StagioniTheme && window.StagioniTheme.requestGpsNow()">Rileva posizione ora</button>
+              <button type="button" id="btn-stagioni-loc-settings" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.StagioniTheme && window.StagioniTheme.openLocationSettings()">Apri impostazioni posizione</button>
+              <button type="button" id="btn-stagioni-loc-app-settings" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.StagioniTheme && window.StagioniTheme.openAppPermissionSettings()">Apri permessi app</button>
+              <button type="button" id="btn-stagioni-loc-revoke" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.StagioniTheme && window.StagioniTheme.revokeGpsConsent()">Revoca consenso e cancella coordinate</button>
+            </div>
+          </div>
+
+          <div id="stagioni-city-box" class="stagioni-sub-box">
+            <div id="lbl-stagioni-city-title" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">📍 Città per il ciclo solare (facoltativa, offline)</div>
+            <div id="stagioni-city-current" style="font-size: 0.78rem; color: var(--muted); line-height: 1.4;">Nessuna città selezionata — curva solare predefinita attiva.</div>
+            <input id="stagioni-city-search" class="text-input" type="search" autocomplete="off" placeholder="Cerca città (es. Roma, Milano, Córdoba, Tokyo...)" style="padding: 8px 11px; font-size: 0.86rem;" oninput="window.StagioniTheme && window.StagioniTheme.handleCitySearchInput(this.value)" />
+            <div id="stagioni-city-results" class="faro-city-results" style="display: none;"></div>
+            <div>
+              <button type="button" id="btn-stagioni-city-clear" class="btn-settings-small" style="display: none; margin: 0;" onclick="window.StagioniTheme && window.StagioniTheme.clearSelectedCity()">Rimuovi città</button>
+            </div>
+          </div>
+
+          <div id="stagioni-nav-pref-box" class="stagioni-sub-box">
+            <div id="lbl-stagioni-nav-title" style="font-size: 0.8rem; font-weight: 700; color: var(--accent-dark);">🧭 Barra di navigazione</div>
+            <div id="stagioni-nav-mode-grid" class="stagioni-opt-grid" role="radiogroup" aria-label="Barra di navigazione">
+              <button type="button" class="stagioni-opt-btn active" role="radio" aria-checked="true" data-navmode="show" onclick="window.StagioniTheme && window.StagioniTheme.setNavBarMode('show')">👁️ Mostra barra</button>
+              <button type="button" class="stagioni-opt-btn" role="radio" aria-checked="false" data-navmode="hide" onclick="window.StagioniTheme && window.StagioniTheme.setNavBarMode('hide')">🙈 Nascondi barra</button>
+            </div>
+          </div>
+
+          <p id="lbl-stagioni-loc-note" style="font-size: 0.76rem; color: var(--muted); margin: 0; line-height: 1.4;">La scelta manuale della stagione mantiene attivo il ciclo giornaliero di Sole e Luna. La località è sincronizzata globalmente con Il Faro.</p>
         </div>
         </div>
       </details>
@@ -16238,7 +16289,9 @@
   let homeTabHistory = [];
 
   function isFaroWelcomeAvailable() {
-    return Boolean(window.FaroTheme && typeof window.FaroTheme.isFaroRendered === 'function' && window.FaroTheme.isFaroRendered());
+    const faroOn = Boolean(window.FaroTheme && typeof window.FaroTheme.isFaroRendered === 'function' && window.FaroTheme.isFaroRendered());
+    const stagOn = Boolean(window.StagioniTheme && typeof window.StagioniTheme.isStagioniRendered === 'function' && window.StagioniTheme.isStagioniRendered());
+    return faroOn || stagOn;
   }
 
   function syncDedicationCardPlacement() {
@@ -16266,14 +16319,27 @@
     document.querySelectorAll('.tab-dot-pip').forEach(pip => {
       pip.classList.toggle('active', Number(pip.dataset.pip) === currentHomeTab);
     });
-    if (faroActive && currentHomeTab === 0) {
+    const isAmbientWelcome = Boolean(faroActive && currentHomeTab === 0);
+    if (isAmbientWelcome) {
       document.documentElement.setAttribute('data-faro-welcome', 'true');
     } else if (typeof document.documentElement.removeAttribute === 'function') {
       document.documentElement.removeAttribute('data-faro-welcome');
     }
+    const homeHeaderCard = document.querySelector('#view-home > .header-card');
+    if (homeHeaderCard) {
+      homeHeaderCard.hidden = isAmbientWelcome;
+      homeHeaderCard.setAttribute('aria-hidden', isAmbientWelcome ? 'true' : 'false');
+    }
+    const bannerLetter = document.getElementById('banner-future-letter');
+    if (bannerLetter) bannerLetter.hidden = isAmbientWelcome;
+    const bannerCapsule = document.getElementById('banner-video-capsule');
+    if (bannerCapsule) bannerCapsule.hidden = isAmbientWelcome;
     syncDedicationCardPlacement();
     if (window.FaroTheme && typeof window.FaroTheme.onHostScreenChanged === 'function') {
       try { window.FaroTheme.onHostScreenChanged(); } catch (e) {}
+    }
+    if (window.StagioniTheme && typeof window.StagioniTheme.onHostScreenChanged === 'function') {
+      try { window.StagioniTheme.onHostScreenChanged(); } catch (e) {}
     }
     requestAnimationFrame(updatePageScrollIndicator);
   }
@@ -16480,12 +16546,21 @@
             try { window.AndroidBridge.setSystemBarAppearance(bgHex, Boolean(isDark)); } catch (e) {}
           }
         },
-        onVisualThemeChanged: () => {
-          if (currentHomeTab === 0) {
-            homeTabHistory = [];
-            switchHomeTab(1, false);
+        onVisualThemeChanged: (effectiveThemeId, meta) => {
+          if (effectiveThemeId === 'stagioni') {
+            if (meta && meta.changed) {
+              homeTabHistory = [];
+              switchHomeTab(0, false);
+            } else {
+              syncHomeTabUI();
+            }
           } else {
-            syncHomeTabUI();
+            if (currentHomeTab === 0 && !isFaroWelcomeAvailable()) {
+              homeTabHistory = [];
+              switchHomeTab(1, false);
+            } else {
+              syncHomeTabUI();
+            }
           }
         },
         showToast,

@@ -588,7 +588,13 @@
   function maybeRefreshAutoGps24h(nowInput) {
     const nowMs = Number.isFinite(nowInput) ? nowInput : Date.now();
     if (getLocationMode() !== 'gps_auto_24h') return false;
-    if (getSavedVisualThemeId() !== 'faro' || getSkyMode() !== 'follow_day') return false;
+    const isFaroAuto = getSavedVisualThemeId() === 'faro' && getSkyMode() === 'follow_day';
+    const isStagioniAuto = Boolean(
+      root && root.StagioniTheme &&
+      typeof root.StagioniTheme.isStagioniSaved === 'function' && root.StagioniTheme.isStagioniSaved() &&
+      typeof root.StagioniTheme.getSkyMode === 'function' && root.StagioniTheme.getSkyMode() === 'follow_day'
+    );
+    if (!isFaroAuto && !isStagioniAuto) return false;
     const doc = getDoc();
     if (doc && doc.hidden) return false;
     if (hostHooks.isLocked()) return false;

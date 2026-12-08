@@ -1,11 +1,87 @@
 /* ============================================================================
-   Un Passo Alla Volta — Identità Grafica «Le Stagioni» (Fase 1B)
-   Modulo CSS completamente isolato sotto html[data-visual-theme="stagioni"].
-   - Zero impatto quando è attivo La Radice o Il Faro.
+   Un Passo Alla Volta — Identità Grafica «Le Stagioni» (Fase 2)
+   Parità funzionale completa con Il Faro + 16 fotografie stagionali WebP.
+   - Tutte le regole del tema sono confinate sotto html[data-visual-theme="stagioni"].
    - Nessun url(...) verso WebP nel CSS: montaggio lazy da stagioni-scene.js.
-   - Nessun filtro cromatico o effetto meteo sulle 16 fotografie reali.
+   - Astri Sole/Luna con occlusione naturale dietro l'orizzonte reale delle colline.
    - Pieno supporto prefers-reduced-motion: reduce.
    ============================================================================ */
+
+/* --- Abilitazione 5ª schermata ambientale (#home-tab-0) in Le Stagioni --- */
+html[data-visual-theme="stagioni"] .bottom-tab-btn[data-tab="0"] {
+  display: flex;
+}
+
+html[data-visual-theme="stagioni"] .tab-dot-pip[data-pip="0"] {
+  display: inline-block;
+}
+
+html[data-visual-theme="stagioni"] #home-tab-0.active {
+  display: flex;
+}
+
+html[data-visual-theme="stagioni"][data-faro-welcome="true"] #view-home > .header-card,
+html[data-visual-theme="stagioni"][data-faro-welcome="true"] #banner-future-letter,
+html[data-visual-theme="stagioni"][data-faro-welcome="true"] #banner-video-capsule {
+  display: none !important;
+}
+
+html[data-visual-theme="stagioni"] .app-container {
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
+}
+
+html[data-visual-theme="stagioni"] #home-tab-0 {
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: calc(100dvh - 76px - env(safe-area-inset-bottom));
+  padding: 2px 2px 6px;
+  position: relative;
+}
+
+html[data-visual-theme="stagioni"] #home-tab-0 .dedication-card {
+  margin: 0;
+  padding: 16px 16px 14px;
+  border-radius: 20px;
+  background: var(--stg-surface, rgba(252, 255, 250, 0.82)) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--stg-border, rgba(63, 125, 76, 0.24)) !important;
+}
+
+html[data-visual-theme="stagioni"] .bottom-tab-bar {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+/* --- Barra di navigazione nascondibile in Le Stagioni + pulsante recall 44×44 --- */
+html[data-visual-theme="stagioni"][data-stagioni-nav="hidden"] .bottom-tab-bar {
+  transform: translate(-50%, 130%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stagioni-nav-recall-btn {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--stg-border, rgba(255, 255, 255, 0.28));
+  background: var(--stg-surface-strong, rgba(250, 253, 248, 0.88));
+  color: var(--stg-accent-dark, #1E4E2E);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 920;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-visual-theme="stagioni"][data-stagioni-nav="hidden"] .stagioni-nav-recall-btn {
+  display: flex;
+}
 
 /* --- Layer fotografico fisso (nascosto in La Radice e Il Faro) --- */
 .stagioni-scene-layer {
@@ -23,7 +99,6 @@ html[data-visual-theme="stagioni"] .stagioni-scene-layer.active {
   display: block;
 }
 
-/* Quando Le Stagioni è attivo, la foto personale di La Radice resta intatta in MediaDB ma nascosta */
 html[data-visual-theme="stagioni"] .photo-frame-layer {
   display: none !important;
 }
@@ -48,7 +123,6 @@ html[data-visual-theme="stagioni"] .photo-frame-layer {
   transition: opacity 0.9s ease;
 }
 
-/* Allineamento orizzonte calibrato tra Giorno (481x1024) e Alba/Tramonto/Notte (571x1024) */
 .stagioni-photo-slot[data-phase="day"] {
   object-position: 50% 56%;
 }
@@ -65,11 +139,118 @@ html[data-visual-theme="stagioni"] .photo-frame-layer {
   z-index: 2;
 }
 
+/* --- Layer celeste animato (Sole e Luna) con occlusione naturale sull'orizzonte --- */
+.stagioni-celestial-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  clip-path: inset(0 0 calc(100% - var(--stg-horizon-y, 48%)) 0);
+}
+
+.stagioni-sun {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 250, 224, 0.96) 0%, rgba(255, 226, 150, 0.56) 38%, rgba(255, 200, 120, 0) 74%);
+  opacity: 0;
+  transition: left 1.2s ease, top 1.2s ease, opacity 1.0s ease;
+}
+
+.stagioni-moon {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0 8px rgba(240, 246, 255, 0.45));
+  opacity: 0;
+  transition: left 1.2s ease, top 1.2s ease, opacity 1.0s ease;
+}
+
+/* Target interattivo Luna + pannello informativo (attivi solo su #home-tab-0 in Le Stagioni) */
+.stagioni-moon-hit-target {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  z-index: 860;
+  cursor: pointer;
+  display: none;
+}
+
+html[data-visual-theme="stagioni"] #home-tab-0.active .stagioni-moon-hit-target:not([hidden]) {
+  display: block;
+}
+
+.stagioni-moon-info-panel {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--stg-surface-strong, rgba(16, 24, 22, 0.88));
+  color: var(--stg-text, #EEF6F0);
+  border: 1px solid var(--stg-border, rgba(124, 196, 138, 0.28));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 940;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+html[data-visual-theme="stagioni"] .stagioni-moon-info-panel.open {
+  display: flex;
+}
+
+.stagioni-moon-info-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stagioni-moon-info-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--stg-accent-dark, var(--accent-dark));
+}
+
+.stagioni-moon-info-close {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.stagioni-moon-info-dir {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.stagioni-moon-info-details,
+.stagioni-moon-info-loc {
+  font-size: 0.78rem;
+  color: var(--stg-muted, var(--muted));
+  line-height: 1.4;
+  white-space: pre-line;
+}
+
 /* Velatura atmosferica discreta per contrasto WCAG AA (cielo stellato Notte libero in alto) */
 .stagioni-scrim {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 4;
   pointer-events: none;
   background: linear-gradient(
     180deg,
@@ -98,7 +279,6 @@ html[data-visual-theme="stagioni"] .stagioni-settings-box {
   -webkit-backdrop-filter: blur(8px);
 }
 
-html[data-visual-theme="stagioni"] .bottom-nav,
 html[data-visual-theme="stagioni"] .top-bar {
   background: var(--stg-nav-bg, rgba(248, 252, 246, 0.90)) !important;
   border-color: var(--stg-border, rgba(63, 125, 76, 0.24)) !important;
@@ -132,10 +312,22 @@ html[data-visual-theme="stagioni"] .muted {
   background: var(--card, #ffffff);
 }
 
+.stagioni-sub-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--stg-border, rgba(0, 0, 0, 0.1));
+}
+
 .stagioni-opt-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
+}
+
+.stagioni-loc-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .stagioni-opt-btn {
@@ -144,8 +336,8 @@ html[data-visual-theme="stagioni"] .muted {
   background: transparent;
   color: inherit;
   border-radius: 10px;
-  padding: 8px 10px;
-  font-size: 0.8rem;
+  padding: 8px 8px;
+  font-size: 0.78rem;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -273,18 +465,90 @@ html[data-visual-theme="stagioni"][data-sky-phase="night"] .stagioni-preview-app
   color: inherit;
 }
 
+/* ============================================================================
+   NAVIGAZIONE INFERIORE GLOBALE SENZA CONTENITORE (TUTTA L'APP — Requisito D)
+   Valida per La Radice, Il Faro e Le Stagioni:
+   - Nessuno sfondo, scheda, bordo, ombra o cornice.
+   - Icone e testi mantenuti con aree cliccabili >= 48x48 px.
+   - Evidenziazione discreta della scheda attiva.
+   ============================================================================ */
+.bottom-tab-bar,
+html[data-theme="dark"] .bottom-tab-bar,
+html[data-visual-theme="faro"] .bottom-tab-bar,
+html[data-visual-theme="stagioni"] .bottom-tab-bar {
+  background: transparent !important;
+  border: none !important;
+  border-top: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.bottom-tab-btn,
+html[data-theme="dark"] .bottom-tab-btn,
+html[data-visual-theme="faro"] .bottom-tab-btn,
+html[data-visual-theme="stagioni"] .bottom-tab-btn {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  min-height: 48px;
+  min-width: 48px;
+  position: relative;
+  opacity: 0.78;
+}
+
+.bottom-tab-btn.active,
+html[data-theme="dark"] .bottom-tab-btn.active,
+html[data-visual-theme="faro"] .bottom-tab-btn.active,
+html[data-visual-theme="stagioni"] .bottom-tab-btn.active {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  opacity: 1;
+  font-weight: 800;
+}
+
+.bottom-tab-btn.active::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.9;
+}
+
+.bottom-tab-btn.active .tab-ico {
+  transform: scale(1.06);
+}
+
+html[data-visual-theme="stagioni"] .bottom-tab-btn {
+  color: #F4F7F4;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+
+html[data-visual-theme="stagioni"] .bottom-tab-btn.active {
+  color: #FFFFFF;
+}
+
 /* --- Rispetto rigoroso di prefers-reduced-motion --- */
 @media (prefers-reduced-motion: reduce) {
   .stagioni-photo-slot,
+  .stagioni-sun,
+  .stagioni-moon,
   .stagioni-scrim,
-  .stagioni-opt-btn {
+  .stagioni-opt-btn,
+  .bottom-tab-bar,
+  .bottom-tab-btn {
     transition: none !important;
     animation: none !important;
   }
   html[data-visual-theme="stagioni"] .card,
   html[data-visual-theme="stagioni"] .section-card,
   html[data-visual-theme="stagioni"] .settings-accordion,
-  html[data-visual-theme="stagioni"] .bottom-nav,
   html[data-visual-theme="stagioni"] .top-bar {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;

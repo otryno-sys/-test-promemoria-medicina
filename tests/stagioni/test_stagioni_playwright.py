@@ -167,7 +167,7 @@ def run():
             window.StagioniTheme.renderScene();
         }""")
         noloc = page.evaluate("() => window.StagioniTheme.getSnapshot()")
-        assert noloc["location"]["source"] == "fallback" and noloc["season"]["hemisphere"] == "north" and noloc["season"]["dominantSeason"] == "summer", noloc
+        assert noloc["location"]["source"] in ("default", "fallback") and noloc["season"]["hemisphere"] == "north" and noloc["season"]["dominantSeason"] == "summer", noloc
         print("PASS  P4: Emisfero Nord/Sud, manuale + ciclo circadiano attivo, ritorno auto, fallback senza posizione")
 
         # P5: Persistenza dopo reload
@@ -238,8 +238,188 @@ def run():
         assert trans_dur == "0s", f"prefers-reduced-motion non rispettato: {trans_dur}"
         print("PASS  P8: prefers-reduced-motion disattiva le transizioni CSS")
 
+        # P9: 5a schermata ambientale #home-tab-0 + Sole/Luna animati + Luna interattiva
+        page.emulate_media(reduced_motion="no-preference")
+        page.evaluate("""() => {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            const vh = document.getElementById('view-home');
+            if (vh) vh.classList.add('active');
+            const roma = window.FaroCities.searchCities('Roma', 3)[0];
+            if (roma) window.FaroTheme.selectCityById(roma.id);
+            window.StagioniTheme.setVisualTheme('stagioni');
+            window.StagioniTheme.setSkyMode('follow_day');
+            // Data con Luna sicuramente alta nel cielo notturno su Roma
+            window.StagioniTheme.setTestDate(new Date(Date.UTC(2026, 2, 3, 21, 0, 0)));
+            window.StagioniTheme.renderScene();
+            if (typeof switchHomeTab === 'function') switchHomeTab(0, false);
+        }""")
+        page.wait_for_timeout(120)
+        p9 = page.evaluate("""() => {
+            const tab0 = document.getElementById('home-tab-0');
+            const tab0Active = tab0 ? tab0.classList.contains('active') : false;
+            const hdrCard = document.querySelector('#view-home > .header-card');
+            const hdrHiddenOnTab0 = Boolean(hdrCard && hdrCard.hidden && getComputedStyle(hdrCard).display === 'none');
+            const visBtns = (sel) => Array.from(document.querySelectorAll(sel)).filter((el) => {
+                if (el.closest('[hidden]')) return false;
+                let cur = el;
+                while (cur && cur !== document.body) {
+                    if (getComputedStyle(cur).display === 'none') return false;
+                    cur = cur.parentElement;
+                }
+                return true;
+            }).length;
+            const visible112 = visBtns('#view-home [onclick*="start112Countdown"]');
+            const visibleSettings = visBtns('#view-home [onclick*="openSettings"]');
+            const cel = document.getElementById('stagioni-celestial-layer');
+            const moonPath = document.getElementById('stagioni-moon-phase-path');
+            const hit = document.getElementById('stagioni-moon-hit-target');
+            const opened = window.StagioniTheme.openMoonInfoPanel();
+            const panelOpen = window.StagioniTheme.isMoonInfoPanelOpen();
+            const dirText = document.getElementById('stagioni-moon-info-dir')?.textContent?.trim() || '';
+            const detailsText = document.getElementById('stagioni-moon-info-details')?.textContent?.trim() || '';
+            const locText = document.getElementById('stagioni-moon-info-loc')?.textContent?.trim() || '';
+            if (typeof switchHomeTab === 'function') switchHomeTab(1, false);
+            const hdrRestoredOnTab1 = Boolean(hdrCard && !hdrCard.hidden);
+            const closedAfterTab = !window.StagioniTheme.isMoonInfoPanelOpen();
+            return {
+                tab0Active,
+                hdrHiddenOnTab0,
+                visible112,
+                visibleSettings,
+                hdrRestoredOnTab1,
+                hasCel: Boolean(cel),
+                moonPathD: moonPath ? moonPath.getAttribute('d') : '',
+                hasHit: Boolean(hit),
+                opened,
+                panelOpen,
+                dirText,
+                detailsText,
+                locText,
+                closedAfterTab
+            };
+        }""")
+        assert p9["tab0Active"] and p9["hdrHiddenOnTab0"] and p9["hdrRestoredOnTab1"], p9
+        assert p9["visible112"] == 1 and p9["visibleSettings"] == 1, p9
+        assert p9["hasCel"] and len(p9["moonPathD"] or "") > 10, p9
+        assert p9["opened"] and p9["panelOpen"] and p9["closedAfterTab"], p9
+        assert len(p9["dirText"]) > 5 and "°" in p9["detailsText"] and len(p9["locText"]) > 2, p9
+        print("PASS  P9: Schermata #home-tab-0 pulita (0 duplicati), Sole/Luna animati e scheda posizione lunare completa")
+
+        # P10: Flusso bidirezionale località (primo avvio in Le Stagioni -> Sydney -> Faro -> Roma -> Le Stagioni)
+        page.evaluate("""() => {
+            localStorage.removeItem('faro_location_mode_v1');
+            localStorage.removeItem('faro_city_v1');
+            localStorage.removeItem('faro_gps_snapshot_v1');
+            window.StagioniTheme.setSeasonMode('auto');
+            window.StagioniTheme.setTestDate(new Date(Date.UTC(2026, 6, 15, 12, 0, 0)));
+            window.StagioniTheme.setVisualTheme('stagioni');
+            window.StagioniTheme.handleCitySearchInput('Sydney');
+        }""")
+        page.wait_for_timeout(80)
+        p10 = page.evaluate("""() => {
+            const results = document.querySelectorAll('#stagioni-city-results .faro-city-item');
+            const foundCount = results.length;
+            if (results[0]) results[0].click();
+            const stAfterSyd = window.StagioniTheme.getSnapshot();
+            // Passaggio a Il Faro: deve avere la stessa città Sydney
+            window.StagioniTheme.deactivateTo('faro');
+            const faroCity = window.FaroTheme.getSavedCity();
+            // Modifica nel Faro -> Roma
+            const romaMatches = window.FaroCities.searchCities('Roma', 3);
+            const romaId = romaMatches.length ? romaMatches[0].id : null;
+            if (romaId) window.FaroTheme.selectCityById(romaId);
+            // Ritorno a Le Stagioni -> deve aggiornare subito a Roma + Emisfero Nord + Estate
+            window.StagioniTheme.setVisualTheme('stagioni');
+            const stAfterRoma = window.StagioniTheme.getSnapshot();
+            return {
+                foundCount,
+                sydHemi: stAfterSyd?.season?.hemisphere,
+                sydSeason: stAfterSyd?.season?.dominantSeason,
+                faroCityName: faroCity?.name,
+                romaHemi: stAfterRoma?.season?.hemisphere,
+                romaSeason: stAfterRoma?.season?.dominantSeason,
+                romaCity: stAfterRoma?.location?.cityName
+            };
+        }""")
+        assert p10["foundCount"] >= 1 and p10["sydHemi"] == "south" and p10["sydSeason"] == "winter", p10
+        assert p10["faroCityName"] and "Sydney" in p10["faroCityName"], p10
+        assert p10["romaHemi"] == "north" and p10["romaSeason"] == "summer", p10
+        print("PASS  P10: Flusso bidirezionale località Le Stagioni <-> Il Faro verificato")
+
+        # P11: gps_auto_24h rispetta 24h/guardie + onNativeFaroLocationResult non distruttivo + revoca
+        p11 = page.evaluate("""() => {
+            let nativeCalls = 0;
+            window.AndroidBridge = window.AndroidBridge || {};
+            window.AndroidBridge.requestFaroLocation = (reason) => { nativeCalls++; return true; };
+            window.AndroidBridge.cancelFaroLocationRequest = () => true;
+            window.StagioniTheme.setVisualTheme('stagioni');
+            window.StagioniTheme.setSkyMode('follow_day');
+            window.StagioniTheme.setSeasonMode('auto');
+            window.StagioniTheme.setTestDate(new Date(Date.UTC(2026, 6, 15, 12, 0, 0)));
+            window.StagioniTheme.chooseLocationMode('gps_auto_24h');
+            const callsAfterChoose = nativeCalls;
+            // Simula risposta nativa Kotlin (Sydney) tramite callback globale
+            window.onNativeFaroLocationResult({ ok: true, lat: -33.8688, lon: 151.2093, accuracyM: 50, precision: 'coarse', provider: 'fused' });
+            const stGps = window.StagioniTheme.getSnapshot();
+            // Subito dopo (<24h): maybeRefreshAutoGps24h NON deve richiedere di nuovo GPS
+            const refreshTooSoon = window.FaroTheme.maybeRefreshAutoGps24h(Date.now() + 60 * 1000);
+            // Dopo 25h: maybeRefreshAutoGps24h DEVE autorizzare il rinnovo in Le Stagioni
+            const refreshAfter25h = window.FaroTheme.maybeRefreshAutoGps24h(Date.now() + 25 * 3600 * 1000);
+            // Revoca consenso da Le Stagioni -> cancella coordinate
+            window.StagioniTheme.revokeGpsConsent();
+            const snapAfterRevoke = window.FaroTheme.getGpsSnapshot();
+            return {
+                callsAfterChoose,
+                gpsHemi: stGps?.season?.hemisphere,
+                gpsSeason: stGps?.season?.dominantSeason,
+                refreshTooSoon,
+                refreshAfter25h,
+                snapAfterRevoke
+            };
+        }""")
+        assert p11["callsAfterChoose"] == 1 and p11["gpsHemi"] == "south" and p11["gpsSeason"] == "winter", p11
+        assert p11["refreshTooSoon"] is False and p11["refreshAfter25h"] is True and p11["snapAfterRevoke"] is None, p11
+        print("PASS  P11: gps_auto_24h (guardie 24h), onNativeFaroLocationResult non distruttivo e revoca GPS")
+
+        # P12: Barra inferiore globale senza contenitore (tutti e 3 i temi) + barra nascondibile Le Stagioni
+        p12 = page.evaluate("""() => {
+            function readBar() {
+                const bar = document.querySelector('.bottom-tab-bar');
+                const actBtn = document.querySelector('.bottom-tab-btn.active');
+                const bs = getComputedStyle(bar);
+                const ab = getComputedStyle(actBtn);
+                return {
+                    bg: bs.backgroundColor,
+                    shadow: bs.boxShadow,
+                    borderTop: bs.borderTopWidth,
+                    btnBg: ab.backgroundColor,
+                    btnMinH: parseFloat(ab.minHeight || '0')
+                };
+            }
+            window.StagioniTheme.setVisualTheme('stagioni');
+            const stagBar = readBar();
+            window.StagioniTheme.setNavBarMode('hide');
+            const hiddenAttr = document.documentElement.getAttribute('data-stagioni-nav');
+            const recallVis = getComputedStyle(document.getElementById('stagioni-nav-recall-btn')).display;
+            window.StagioniTheme.showNavBarFromFloatingButton();
+            const restoredAttr = document.documentElement.getAttribute('data-stagioni-nav');
+
+            window.StagioniTheme.deactivateTo('faro');
+            const faroBar = readBar();
+
+            window.StagioniTheme.deactivateTo('radice');
+            const radBar = readBar();
+            return { stagBar, faroBar, radBar, hiddenAttr, recallVis, restoredAttr };
+        }""")
+        for k in ["stagBar", "faroBar", "radBar"]:
+            b = p12[k]
+            assert b["bg"] == "rgba(0, 0, 0, 0)" and b["shadow"] == "none" and b["borderTop"] == "0px", (k, b)
+            assert b["btnBg"] == "rgba(0, 0, 0, 0)" and b["btnMinH"] >= 48, (k, b)
+        assert p12["hiddenAttr"] == "hidden" and p12["recallVis"] == "flex" and p12["restoredAttr"] is None, p12
+        print("PASS  P12: Barra inferiore trasparente globale (Radice/Faro/Stagioni) + barra nascondibile Stagioni")
+
         assert len(page_errors) == 0, f"JS pageerrors rilevati: {page_errors}"
-        print("\nPlaywright Le Stagioni E2E suite: ALL 8 CHECKS PASSED (0 JS pageerrors, 100% offline)")
+        print("\nPlaywright Le Stagioni E2E suite (Fase 2): ALL 12 CHECKS PASSED (0 JS pageerrors, 100% offline)")
         browser.close()
 
 
