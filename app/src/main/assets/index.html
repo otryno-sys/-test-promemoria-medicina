@@ -5385,11 +5385,12 @@
     if (document.getElementById('view-weekly')?.classList.contains('active')) {
       renderWeeklySummary();
     }
-    const en = getLang() === 'en';
-    const labels = en
-      ? { m: 'Male', f: 'Female', neutral: 'Unspecified (neutral)' }
-      : { m: 'Maschile', f: 'Femminile', neutral: 'Non specificato (neutro)' };
-    showToast(en ? `Phrase style set to: ${labels[newGender]}` : `Preferenza frasi impostata su: ${labels[newGender]}`);
+    const labels = {
+      m: _tr("Maschile", "Male"),
+      f: _tr("Femminile", "Female"),
+      neutral: _tr("Non specificato (neutro)", "Unspecified (neutral)")
+    };
+    showToast(_tf("Preferenza frasi impostata su: {0}", "Phrase style set to: {0}", [labels[newGender]]));
   }
 
 
@@ -7144,7 +7145,6 @@
   function renderAppearanceModeUI() {
     const mode = getAppearanceMode();
     const isDark = resolveEffectiveDarkMode(mode);
-    const en = getLang() === 'en';
     const titleEl = document.getElementById('lbl-appearance-title');
     const helpEl = document.getElementById('lbl-appearance-help');
     const grpLook = document.getElementById('lbl-settings-group-look');
@@ -7157,9 +7157,11 @@
     if (grpData) grpData.textContent = _tr("Backup, condivisione e lingua", "Backup, sharing & language");
     if (titleEl) titleEl.textContent = _tr("🌙 Modalità Sera / Tema", "🌙 Evening Mode / Theme");
 
-    const labels = en
-      ? { auto: '🌗 Auto', light: '☀️ Light', dark: '🌙 Dark' }
-      : { auto: '🌗 Automatico', light: '☀️ Chiaro', dark: '🌙 Scuro' };
+    const labels = {
+      auto: _tr("🌗 Automatico", "🌗 Auto"),
+      light: _tr("☀️ Chiaro", "☀️ Light"),
+      dark: _tr("🌙 Scuro", "🌙 Dark")
+    };
 
     const seg = document.getElementById('appearance-mode-segmented');
     if (seg) {
@@ -7175,9 +7177,9 @@
 
     if (helpEl) {
       if (mode === 'auto') {
-        helpEl.textContent = en
-          ? `Follows Android system theme automatically (${isDark ? 'currently Dark' : 'currently Light'}).`
-          : `Segue automaticamente il tema di Android (${isDark ? 'ora attivo: Scuro' : 'ora attivo: Chiaro'}).`;
+        helpEl.textContent = isDark
+          ? _tr("Segue automaticamente il tema di Android (ora attivo: Scuro).", "Follows Android system theme automatically (currently Dark).")
+          : _tr("Segue automaticamente il tema di Android (ora attivo: Chiaro).", "Follows Android system theme automatically (currently Light).");
       } else if (mode === 'dark') {
         helpEl.textContent = _tr("Modalità sera sempre attiva con toni morbidi e riposanti.", "Evening mode always on with soft low-glare tones.");
       } else {
@@ -7228,10 +7230,11 @@
   function setAppearanceMode(mode) {
     const cleanMode = ['auto', 'light', 'dark'].includes(mode) ? mode : 'auto';
     applyAppearanceMode(cleanMode, { persist: true });
-    const en = getLang() === 'en';
-    const msgMap = en
-      ? { auto: 'Theme: Automatic (follows Android)', light: 'Theme: Light', dark: 'Theme: Evening (Dark)' }
-      : { auto: 'Tema: Automatico (segue Android)', light: 'Tema: Chiaro', dark: 'Tema: Scuro (Modalità Sera)' };
+    const msgMap = {
+      auto: _tr("Tema: Automatico (segue Android)", "Theme: Automatic (follows Android)"),
+      light: _tr("Tema: Chiaro", "Theme: Light"),
+      dark: _tr("Tema: Scuro (Modalità Sera)", "Theme: Evening (Dark)")
+    };
     showToast(msgMap[cleanMode]);
   }
 
@@ -7285,7 +7288,6 @@
 
   function renderPaletteGrid() {
     const currentId = localStorage.getItem('selected_theme_id') || 'salvia';
-    const en = getLang() === 'en';
     const grid = document.getElementById('palette-grid');
     if (!grid) return;
     grid.replaceChildren();
@@ -7293,7 +7295,7 @@
       const swatch = document.createElement('div');
       swatch.className = 'color-swatch' + (t.id === currentId ? ' selected' : '');
       swatch.style.background = t.bg;
-      swatch.textContent = en ? t.nameEn : t.name;
+      swatch.textContent = _tr(t.name, t.nameEn);
       swatch.addEventListener('click', () => applyTheme(t.id));
       grid.appendChild(swatch);
     });
@@ -7307,7 +7309,6 @@
       await loadSavedBgPhoto();
       showToast(_tr("Foto sfondo applicata con cornice colorata", "Background photo applied"));
     } catch (e) {
-      const en = getLang() === 'en';
       if (isQuotaExceededError(e)) {
         showToast(_tr("Spazio di archiviazione esaurito: impossibile salvare la foto sfondo", "Not enough storage space to save background photo"));
       } else {
@@ -8250,7 +8251,6 @@
     saveMedicineSchedule({ ...cur, mode });
     renderMedicineScheduleSettings();
     await refreshTodayMedicineSnapshotAndRender();
-    const en = getLang() === 'en';
     showToast(_tr("Schema medicine aggiornato", "Medicine schedule updated"));
   }
 
@@ -8291,7 +8291,6 @@
     const cur = getMedicineSchedule();
     saveMedicineSchedule({ ...cur, reminderTime: sanitizeTimeHHMM(timeVal, '08:30') });
     await refreshTodayMedicineSnapshotAndRender();
-    const en = getLang() === 'en';
     showToast(_tf("Orario promemoria medicina salvato ({0})", "Medicine reminder time saved ({0})", [getMedicineSchedule().reminderTime]));
   }
 
@@ -8320,10 +8319,9 @@
     }
     renderMedicineScheduleSettings();
     syncNativeMedicineReminders();
-    const en = getLang() === 'en';
-    showToast(en
-      ? (enabled ? 'Medicine reminders enabled (active also on rest days)' : 'Medicine reminders disabled')
-      : (enabled ? 'Promemoria medicinali attivi (anche nei giorni di riposo)' : 'Promemoria medicinali disattivati'));
+    showToast(enabled
+      ? _tr("Promemoria medicinali attivi (anche nei giorni di riposo)", "Medicine reminders enabled (active also on rest days)")
+      : _tr("Promemoria medicinali disattivati", "Medicine reminders disabled"));
   }
 
   function setMedicineSoundEnabled(enabled) {
@@ -8336,10 +8334,9 @@
     });
     renderMedicineScheduleSettings();
     syncNativeMedicineReminders();
-    const en = getLang() === 'en';
-    showToast(en
-      ? (enabled ? 'Reminder sound enabled' : 'Reminder sound muted')
-      : (enabled ? 'Suono promemoria attivato' : 'Suono promemoria disattivato'));
+    showToast(enabled
+      ? _tr("Suono promemoria attivato", "Reminder sound enabled")
+      : _tr("Suono promemoria disattivato", "Reminder sound muted"));
   }
 
   function setMedicineVibrationEnabled(enabled) {
@@ -8352,10 +8349,9 @@
     });
     renderMedicineScheduleSettings();
     syncNativeMedicineReminders();
-    const en = getLang() === 'en';
-    showToast(en
-      ? (enabled ? 'Reminder vibration enabled' : 'Reminder vibration disabled')
-      : (enabled ? 'Vibrazione promemoria attivata' : 'Vibrazione promemoria disattivata'));
+    showToast(enabled
+      ? _tr("Vibrazione promemoria attivata", "Reminder vibration enabled")
+      : _tr("Vibrazione promemoria disattivata", "Reminder vibration disabled"));
   }
 
   function openMedicineRingtonePicker() {
@@ -8367,7 +8363,6 @@
         return;
       } catch (e) {}
     }
-    const en = getLang() === 'en';
     showToast(_tr("Il selettore suoneria nativo è disponibile nell'app Android.", "Native ringtone picker is available in the Android app."));
   }
 
@@ -8396,7 +8391,6 @@
         st = {};
       }
     }
-    const en = getLang() === 'en';
     const missingNotif = st.notificationsGranted === false;
     const missingExact = st.exactAlarmsGranted === false;
     if (!missingNotif && !missingExact) {
@@ -8455,7 +8449,6 @@
   }
 
   function openMedicineV2Editor(medId) {
-    const en = getLang() === 'en';
     const therapies = getMedicineTherapiesV2();
     medV2PendingDeleteId = null;
 
@@ -8573,7 +8566,6 @@
       return;
     }
     editorBox.style.display = 'block';
-    const en = getLang() === 'en';
     const isAlt = medV2EditorState.recurrence === 'alternate';
 
     const titleEl = document.getElementById('med-v2-editor-title');
@@ -8665,7 +8657,7 @@
       wkGrid.replaceChildren();
       const dayLabels = (window.AppI18n && typeof window.AppI18n.getWeekdayShortSun0 === 'function')
         ? window.AppI18n.getWeekdayShortSun0(getLang())
-        : (en ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab']);
+        : ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
       const order = [1, 2, 3, 4, 5, 6, 0];
       order.forEach(dIdx => {
         const pill = document.createElement('button');
@@ -8714,7 +8706,6 @@
   }
 
   async function commitMedicineV2EditorSave(payload, editingId, prescribedConfirmed) {
-    const en = getLang() === 'en';
     const finalPayload = { ...payload, prescribedConfirmed: Boolean(prescribedConfirmed) };
     const res = editingId
       ? updateMedicineTherapyV2(editingId, finalPayload)
@@ -8748,7 +8739,6 @@
 
   async function saveMedicineV2Editor() {
     if (!medV2EditorState) return;
-    const en = getLang() === 'en';
     syncMedicineV2EditorNameFromDom();
     const nameInp = document.getElementById('med-v2-edit-name');
     const rawName = (nameInp ? nameInp.value : medV2EditorState.name) || '';
@@ -8799,7 +8789,6 @@
   }
 
   async function executePauseOrDeleteMedicineV2(medId, actionType) {
-    const en = getLang() === 'en';
     medV2PendingDeleteId = null;
     if (actionType === 'delete') {
       if (medV2EditorState && medV2EditorState.editingId === medId) {
@@ -8821,7 +8810,6 @@
   }
 
   async function onPauseOrResumeMedicineV2(medId, currentlyPaused) {
-    const en = getLang() === 'en';
     medV2PendingDeleteId = null;
     const therapies = getMedicineTherapiesV2();
     const target = therapies.medicines.find(m => m.id === medId);
@@ -8896,8 +8884,6 @@
     const helpEl = document.getElementById('med-schedule-help');
     const chkMaster = document.getElementById('toggle-track-medicine');
     if (!box) return;
-
-    const en = getLang() === 'en';
     const lblToggle = document.getElementById('lbl-toggle-track-medicine');
     if (lblToggle) lblToggle.textContent = _tr("💊 Gestione terapie e medicinali", "💊 Manage therapies & medicines");
 
@@ -8957,7 +8943,7 @@
 
           const meta = document.createElement('div');
           meta.className = 'med-v2-meta';
-          const wkStr = formatWeekdaysSummaryV2(med, en);
+          const wkStr = formatWeekdaysSummaryV2(med);
           const timesStr = med.doseTimes.join(' · ');
           const prescStr = med.prescribedConfirmed
             ? (_tr("✓ Prescritta", "✓ Prescribed"))
@@ -9081,8 +9067,6 @@
     const hasAnything = therapies.enabled && (therapies.medicines.length > 0 || stats.history.length > 0);
     card.style.display = hasAnything ? 'block' : 'none';
     if (!hasAnything) return;
-
-    const en = getLang() === 'en';
     const titleEl = document.getElementById('lbl-med-adherence-title');
     if (titleEl) titleEl.textContent = _tr("📊 Aderenza terapeutica", "📊 Therapeutic adherence");
     const badgeEl = document.getElementById('lbl-med-adherence-badge');
@@ -9170,7 +9154,7 @@
           const curVal = b.metric === 'total' ? badgeProg.totalCompletedDays : badgeProg.bestStreak;
           const sp = document.createElement('span');
           sp.className = 'adh-pill ' + (earned ? 'taken' : 'upcoming');
-          const bTitle = en ? b.nameEn : b.name;
+          const bTitle = _tr(b.name, b.nameEn);
           sp.textContent = earned
             ? `${b.icon} ${bTitle} ✓`
             : `🔒 ${bTitle} (${Math.min(b.requiredDays, curVal)}/${b.requiredDays})`;
@@ -9326,7 +9310,6 @@
     const listEl = document.getElementById('med-v2-today-list');
     const todayKey = dateKey || getDateKey(0);
     const therapies = getMedicineTherapiesV2();
-    const en = getLang() === 'en';
 
     if (card && listEl) {
       if (!therapies.enabled) {
@@ -11019,7 +11002,6 @@
     const clean = saveMoodReminderTimes({ mattino: mVal, pomeriggio: pVal, sera: sVal });
     moodNotifSentToday = { mattino: false, pomeriggio: false, sera: false };
     syncNativeMoodNotifications();
-    const en = getLang() === 'en';
     showToast(_tf("Orari promemoria salvati ({0}, {1}, {2})", "Reminder times updated ({0}, {1}, {2})", [clean.mattino, clean.pomeriggio, clean.sera]));
   }
 
@@ -11273,10 +11255,7 @@
       }
     });
     renderMedicineScheduleSettings();
-    const en = getLang() === 'en';
-    showToast(en
-      ? `Medicine ringtone updated: ${titleStr || 'Default'}`
-      : `Suoneria medicinali aggiornata: ${titleStr || 'Predefinita'}`);
+    showToast(_tf("Suoneria medicinali aggiornata: {0}", "Medicine ringtone updated: {0}", [titleStr || _tr("Predefinita", "Default")]));
   };
 
   window.onNativeMedicinePermissionChanged = function(statusJson) {
@@ -11313,9 +11292,9 @@
     renderHome();
     const times = getMoodReminderTimes();
     const scheduleStr = `${times.mattino}, ${times.pomeriggio}, ${times.sera}`;
-    showToast(getLang() === 'en'
-      ? (next ? `Gentle reminders on (${scheduleStr})` : 'Mood reminders off')
-      : (next ? `Promemoria gentili attivi (${scheduleStr})` : 'Promemoria umore disattivati'));
+    showToast(next
+      ? _tf("Promemoria gentili attivi ({0})", "Gentle reminders on ({0})", [scheduleStr])
+      : _tr("Promemoria umore disattivati", "Mood reminders off"));
   }
 
   // --- SVEGLIA BUONGIORNO + NOTIFICA ---
@@ -11379,8 +11358,6 @@
     }
 
     const st = getResolvedAlarmPermissionStatus(statusObj);
-    const en = getLang() === 'en';
-
     // 1) Notification / alarm channel readiness banner (strictly separate from FSI and exact alarms)
     if (notifBanner && notifTextEl) {
       if (isAlarmNotificationBlocked(st)) {
@@ -11390,21 +11367,13 @@
         const hadSkippedAlarm = Boolean(st.lastAlarmBlockedReason);
 
         if (reason === 'alarm_channel_disabled' || reason === 'alarm_channel_group_blocked') {
-          notifTextEl.textContent = en
-            ? (hadSkippedAlarm
-                ? 'The last morning alarm could not ring because the "Sveglia Buongiorno" notification channel is disabled. Re-enable it in Android settings.'
-                : 'The "Sveglia Buongiorno" notification channel is disabled. Re-enable it in Android settings so the alarm can ring.')
-            : (hadSkippedAlarm
-                ? 'L\'ultima sveglia non ha potuto suonare perché il canale notifiche "Sveglia Buongiorno" è disattivato. Riabilitalo nelle impostazioni Android.'
-                : 'Il canale notifiche "Sveglia Buongiorno" è disattivato. Riabilitalo nelle impostazioni Android affinché la sveglia possa suonare.');
+          notifTextEl.textContent = hadSkippedAlarm
+            ? _tr('L\'ultima sveglia non ha potuto suonare perché il canale notifiche "Sveglia Buongiorno" è disattivato. Riabilitalo nelle impostazioni Android.', 'The last morning alarm could not ring because the "Sveglia Buongiorno" notification channel is disabled. Re-enable it in Android settings.')
+            : _tr('Il canale notifiche "Sveglia Buongiorno" è disattivato. Riabilitalo nelle impostazioni Android affinché la sveglia possa suonare.', 'The "Sveglia Buongiorno" notification channel is disabled. Re-enable it in Android settings so the alarm can ring.');
         } else {
-          notifTextEl.textContent = en
-            ? (hadSkippedAlarm
-                ? 'The last morning alarm was skipped because notifications are disabled. Re-enable notifications for the app so the alarm can work.'
-                : 'Notifications are currently disabled: the morning alarm cannot ring until you re-enable notifications for the app.')
-            : (hadSkippedAlarm
-                ? 'L\'ultima sveglia non è suonata perché le notifiche sono disattivate. Riabilita le notifiche dell\'app affinché la sveglia possa funzionare.'
-                : 'Le notifiche sono disattivate: la sveglia non potrà suonare finché non riabiliti le notifiche dell\'app.');
+          notifTextEl.textContent = hadSkippedAlarm
+            ? _tr("L'ultima sveglia non è suonata perché le notifiche sono disattivate. Riabilita le notifiche dell'app affinché la sveglia possa funzionare.", "The last morning alarm was skipped because notifications are disabled. Re-enable notifications for the app so the alarm can work.")
+            : _tr("Le notifiche sono disattivate: la sveglia non potrà suonare finché non riabiliti le notifiche dell'app.", "Notifications are currently disabled: the morning alarm cannot ring until you re-enable notifications for the app.");
         }
 
         if (notifBtnEl) {
@@ -11449,7 +11418,7 @@
     const time = localStorage.getItem('alarm_time') || '08:00';
     document.getElementById('alarm-time').value = time;
     const btn = document.getElementById('btn-alarm-toggle');
-    btn.textContent = getLang() === 'en' ? (enabled ? 'On ✓' : 'Off') : (enabled ? 'Attiva ✓' : 'Spenta');
+    btn.textContent = enabled ? _tr("Attiva ✓", "On ✓") : _tr("Spenta", "Off");
     btn.classList.toggle('active', enabled);
     renderAlarmPermissionBanner();
   }
@@ -11461,7 +11430,6 @@
     syncNativeAlarmIfEnabled();
     if (localStorage.getItem('alarm_enabled') === 'true') {
       const st = getResolvedAlarmPermissionStatus();
-      const en = getLang() === 'en';
       if (isAlarmNotificationBlocked(st)) {
         showToast(_tf("Orario sveglia salvato ({0}), ma le notifiche sono disattivate: riabilitale per farla suonare.", "Alarm time saved ({0}), but notifications are disabled: enable them so it can ring.", [time]));
       } else {
@@ -11486,7 +11454,6 @@
     alarmTriggeredToday = "";
     syncNativeAlarmIfEnabled();
     renderAlarmUI();
-    const en = getLang() === 'en';
     if (!next) {
       showToast(_tr("Sveglia disattivata", "Alarm off"));
       return;
@@ -11503,7 +11470,6 @@
     const prof = getUserProfile();
     const userName = prof ? prof.name : '';
     const phrase = pickMorningPhrase();
-    const en = getLang() === 'en';
     document.getElementById('lbl-morning-title').textContent = userName
       ? (_tf("Buongiorno {0}!", "Good morning {0}!", [userName]))
       : (_tr("Buongiorno!", "Good morning!"));
@@ -11530,7 +11496,6 @@
       if (currentHHMM === target && alarmTriggeredToday !== todayKey) {
         alarmTriggeredToday = todayKey;
         const phrase = pickMorningPhrase();
-        const en = getLang() === 'en';
         document.getElementById('lbl-morning-title').textContent = userName
           ? (_tf("Buongiorno {0}!", "Good morning {0}!", [userName]))
           : (_tr("Buongiorno!", "Good morning!"));
@@ -15814,7 +15779,6 @@
       return;
     }
 
-    const en = getLang() === 'en';
     const setBtnTone = (btn, tone) => {
       if (!btn) return;
       btn.style.background = '';
@@ -15917,9 +15881,9 @@
         noBtn.textContent = _tr("Annulla", "Cancel");
       } else {
         title.textContent = _tr("🩺 Verifica importante", "🩺 Medical check");
-        text.textContent = en
-          ? 'Are you sure that no doctor has prescribed you medication to take regularly?'
-          : `Sei ${cert} che nessun medico ti abbia prescritto farmaci da assumere regolarmente?`;
+        text.textContent = getLang() === 'it'
+          ? `Sei ${cert} che nessun medico ti abbia prescritto farmaci da assumere regolarmente?`
+          : _tr("Sei sicuro/a che nessun medico ti abbia prescritto farmaci da assumere regolarmente?", "Are you sure that no doctor has prescribed you medication to take regularly?");
         yesBtn.textContent = _tr("Sì, confermo e disattiva", "Yes, confirm and disable");
         setBtnTone(yesBtn, 'danger');
         noBtn.textContent = _tr("Annulla, mantieni attiva", "Cancel, keep active");
