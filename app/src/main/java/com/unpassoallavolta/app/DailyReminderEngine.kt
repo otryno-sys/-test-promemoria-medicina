@@ -67,7 +67,7 @@ data class DailyReminderConfig(
  */
 object DailyReminderEngine {
 
-    const val MAX_ITEMS = 12
+    const val MAX_ITEMS = 20
     const val MAX_TIMES_PER_ITEM = 10
     const val REQ_CODE_BASE = 70000
     const val REQ_CODE_RANGE = 10000 // 70000..79999

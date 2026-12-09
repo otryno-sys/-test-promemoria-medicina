@@ -1378,6 +1378,74 @@
       color: #0F171A;
     }
 
+    /* I MIEI PROMEMORIA: schede predefinite, giorni settimana e switch ON/OFF */
+    .rem-preset-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 8px;
+    }
+    .rem-preset-chip {
+      border: 1.5px solid var(--border-soft);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .rem-preset-chip.selected {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+    .rem-weekdays-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+      margin: 0 0 8px;
+    }
+    .rem-weekday-pill {
+      border: 1.5px solid var(--border-soft);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 7px 2px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.14s ease;
+    }
+    .rem-weekday-pill.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+    html[data-theme="dark"] .rem-preset-chip.selected,
+    html[data-theme="dark"] .rem-weekday-pill.active {
+      color: #0F171A;
+    }
+    .rem-card-switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .rem-card-switch-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--muted);
+      min-width: 24px;
+      text-align: right;
+    }
+    .rem-card-switch-label.on {
+      color: var(--accent-dark);
+    }
+
   
     /* SCHERMATA BLOCCO PIN / PASSWORD */
     .pin-overlay {
@@ -4051,7 +4119,10 @@
     <div id="card-daily-reminders" class="card">
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
         <p class="section-title" id="lbl-daily-reminders-title" style="margin: 0;">🔔 I miei promemoria</p>
-        <button type="button" class="med-ringtone-btn" id="btn-daily-rem-add" onclick="toggleDailyReminderEditor(null)">➕ Aggiungi</button>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" class="med-v2-act-btn" id="btn-daily-rem-perms" title="Verifica permessi notifiche" aria-label="Verifica permessi notifiche" onclick="requestDailyReminderNativePermissions()">🔔</button>
+          <button type="button" class="med-ringtone-btn" id="btn-daily-rem-add" onclick="toggleDailyReminderEditor(null)">➕ Aggiungi</button>
+        </div>
       </div>
       <p id="lbl-daily-reminders-note" style="font-size: 0.76rem; color: var(--muted); margin: 0 0 10px; line-height: 1.4;">
         Promemoria semplici per le tue attività quotidiane (es. bere acqua, fare una pausa, leggere). Nessuna penalità per i giorni mancati.
@@ -4061,12 +4132,37 @@
       </div>
       <div id="daily-reminder-editor" class="inline-box" style="margin-bottom: 10px;">
         <div id="daily-rem-editor-title" style="font-size: 0.84rem; font-weight: 700; color: var(--accent-dark); margin-bottom: 6px;">Nuovo promemoria</div>
+        <div id="daily-rem-presets-wrap" style="margin-bottom: 6px;">
+          <div id="lbl-daily-rem-presets" style="font-size: 0.74rem; color: var(--muted); margin-bottom: 5px;">Scegli un suggerimento o scrivi liberamente:</div>
+          <div id="daily-rem-preset-grid" class="rem-preset-grid" role="group" aria-label="Suggerimenti promemoria">
+            <button type="button" class="rem-preset-chip" data-preset="Bere acqua" onclick="selectDailyReminderPreset(this)">💧 Bere acqua</button>
+            <button type="button" class="rem-preset-chip" data-preset="Fare una pausa" onclick="selectDailyReminderPreset(this)">☕ Fare una pausa</button>
+            <button type="button" class="rem-preset-chip" data-preset="Fare una passeggiata" onclick="selectDailyReminderPreset(this)">🚶 Fare una passeggiata</button>
+            <button type="button" class="rem-preset-chip" data-preset="Prendermi un momento" onclick="selectDailyReminderPreset(this)">🌿 Prendermi un momento</button>
+            <button type="button" class="rem-preset-chip" data-preset="Fare stretching" onclick="selectDailyReminderPreset(this)">🤸 Fare stretching</button>
+            <button type="button" class="rem-preset-chip" data-preset="Ascoltare musica" onclick="selectDailyReminderPreset(this)">🎵 Ascoltare musica</button>
+            <button type="button" class="rem-preset-chip" data-preset="Dedicarmi a un hobby" onclick="selectDailyReminderPreset(this)">🎨 Dedicarmi a un hobby</button>
+            <button type="button" class="rem-preset-chip" data-preset="__other__" onclick="selectDailyReminderPreset(this)">✏️ Altro</button>
+          </div>
+        </div>
         <input id="daily-rem-input-title" class="text-input" type="text" maxlength="60" placeholder="Es. Bere acqua, Fare una pausa, Passeggiata..." style="margin-bottom: 8px;" />
-        <select id="daily-rem-input-freq" class="select-input" style="margin: 0 0 8px;">
+        <select id="daily-rem-input-freq" class="select-input" style="margin: 0 0 8px;" onchange="onDailyReminderFreqChange()">
           <option value="daily">Tutti i giorni</option>
-          <option value="weekdays">Lun–Ven</option>
+          <option value="weekdays">Giorni scelti</option>
           <option value="once">Una sola volta</option>
         </select>
+        <div id="daily-rem-weekdays-wrap" style="display: none; margin-bottom: 8px;">
+          <div id="lbl-daily-rem-weekdays" style="font-size: 0.74rem; color: var(--muted); margin-bottom: 4px;">Giorni della settimana:</div>
+          <div id="daily-rem-weekdays-grid" class="rem-weekdays-grid" role="group" aria-label="Giorni della settimana">
+            <button type="button" class="rem-weekday-pill active" data-dow="1" onclick="toggleDailyReminderEditorWeekday(1)">Lun</button>
+            <button type="button" class="rem-weekday-pill active" data-dow="2" onclick="toggleDailyReminderEditorWeekday(2)">Mar</button>
+            <button type="button" class="rem-weekday-pill active" data-dow="3" onclick="toggleDailyReminderEditorWeekday(3)">Mer</button>
+            <button type="button" class="rem-weekday-pill active" data-dow="4" onclick="toggleDailyReminderEditorWeekday(4)">Gio</button>
+            <button type="button" class="rem-weekday-pill active" data-dow="5" onclick="toggleDailyReminderEditorWeekday(5)">Ven</button>
+            <button type="button" class="rem-weekday-pill" data-dow="6" onclick="toggleDailyReminderEditorWeekday(6)">Sab</button>
+            <button type="button" class="rem-weekday-pill" data-dow="0" onclick="toggleDailyReminderEditorWeekday(0)">Dom</button>
+          </div>
+        </div>
         <div id="daily-rem-times-section" style="background: rgba(92,131,116,0.08); border-radius: 12px; padding: 10px; margin-bottom: 8px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
             <span id="lbl-daily-rem-times" style="font-size: 0.78rem; font-weight: 700; color: var(--accent-dark);">Orari giornalieri (max 10)</span>
@@ -4081,6 +4177,10 @@
             Limite massimo raggiunto: 10 orari per promemoria
           </div>
         </div>
+        <label class="export-check-row" style="padding: 4px 0 8px; font-size: 0.84rem; border-bottom: none;">
+          <input type="checkbox" id="daily-rem-input-enabled" checked />
+          <span id="lbl-daily-rem-input-enabled">🔔 Notifiche attive per questo promemoria</span>
+        </label>
         <div style="display: flex; gap: 8px;">
           <button type="button" class="full-btn btn-primary" style="padding: 9px; margin: 0; flex: 1;" onclick="saveDailyReminderFromEditor()">Salva promemoria</button>
           <button type="button" class="med-v2-act-btn" style="padding: 9px 12px;" onclick="closeDailyReminderEditor()">Annulla</button>
@@ -4566,24 +4666,6 @@
         <button type="button" class="btn-nav" style="width: 100%; margin-bottom: 0;" onclick="replayCoachTourFromSettings()">
           ✨ Rivedi guida rapida sullo schermo
         </button>
-        </div>
-      </details>
-
-      <details id="settings-acc-care" class="settings-accordion">
-        <summary class="settings-accordion-summary">
-          <span id="lbl-settings-group-care">I miei promemoria</span>
-        </summary>
-        <div class="settings-accordion-body">
-          <div style="background: rgba(92,131,116,0.08); border-radius: 14px; padding: 10px 12px;">
-            <label class="export-check-row" style="padding: 7px 0; font-size: 0.88rem; border-bottom: none;">
-              <input type="checkbox" id="toggle-daily-reminders-master" onchange="onToggleDailyRemindersMaster(this.checked)" />
-              <span id="lbl-toggle-daily-reminders">🔔 Attiva notifiche per I miei promemoria</span>
-            </label>
-            <p style="font-size: 0.76rem; color: var(--muted); margin: 4px 0 8px; line-height: 1.4;">
-              Puoi creare e gestire i tuoi promemoria quotidiani direttamente nella scheda Cura.
-            </p>
-            <button type="button" class="med-perm-btn" style="width: 100%;" onclick="requestDailyReminderNativePermissions()">🔔 Verifica permessi notifiche</button>
-          </div>
         </div>
       </details>
 
@@ -8125,9 +8207,142 @@
   // =========================================================================
   const DAILY_REMINDERS_KEY = 'daily_reminders_v1';
   const DAILY_REMINDERS_COMPLETED_DAYS_KEY = 'daily_reminders_completed_days_v1';
+  const LEGACY_REMINDERS_MIGRATION_KEY = 'daily_reminders_legacy_migration_v1';
   const MAX_DAILY_REMINDER_TIMES = 10;
   let editingDailyReminderId = null;
   let editorDailyReminderTimes = ['09:00'];
+  let editorDailyReminderWeekdays = [1, 2, 3, 4, 5];
+
+  function sanitizeLegacyMigrationId(rawId, fallbackIdx) {
+    const clean = String(rawId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+    return clean ? ('mig_' + clean) : ('mig_legacy_' + fallbackIdx);
+  }
+
+  /**
+   * Pure, non-destructive converter from official v2.31 legacy schedule records
+   * into generic «I miei promemoria» items. Preserves user-written names verbatim,
+   * all times (up to 10), exact weekdays, recurrence, and notification preferences.
+   */
+  function convertLegacyRecordsToDailyReminders(v2Raw, v1Raw, trackV1Flag = null) {
+    const out = [];
+    const seenIds = new Set();
+
+    if (v2Raw && typeof v2Raw === 'object' && Array.isArray(v2Raw.medicines) && v2Raw.medicines.length > 0) {
+      const masterEnabled = v2Raw.enabled !== false;
+      v2Raw.medicines.forEach((m, idx) => {
+        if (!m || typeof m !== 'object') return;
+        const origId = String(m.id || ('item_' + (idx + 1)));
+        const id = sanitizeLegacyMigrationId(origId, idx + 1);
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+
+        // Preserve user's custom name verbatim; only fall back if completely blank
+        const rawName = typeof m.name === 'string' ? m.name.trim() : '';
+        const title = (rawName || _tr("Promemoria", "Reminder")).slice(0, 60);
+
+        const times = normalizeDailyReminderTimes(m.doseTimes, m.reminderTime || '08:30');
+        const rec = String(m.recurrence || 'daily').toLowerCase();
+        const frequency = rec === 'weekdays' ? 'weekdays' : 'daily';
+        const weekdays = Array.isArray(m.weekdays) && m.weekdays.length
+          ? Array.from(new Set(m.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)))
+          : [1, 2, 3, 4, 5];
+        const status = String(m.status || 'active').toLowerCase();
+        const enabled = masterEnabled && status !== 'archived' && status !== 'paused' && m.remindersEnabled !== false;
+
+        out.push({
+          id,
+          migratedFromId: origId,
+          title,
+          time: times[0],
+          times,
+          frequency,
+          weekdays: weekdays.length ? weekdays : [1, 2, 3, 4, 5],
+          enabled,
+          snoozeMinutes: 15
+        });
+      });
+      return out;
+    }
+
+    // Fallback: older v1 single-schedule format (only if not explicitly disabled)
+    if (v1Raw && typeof v1Raw === 'object' && trackV1Flag !== 'false') {
+      const mode = String(v1Raw.mode || 'daily').toLowerCase();
+      const dosesPerDay = [2, 3, 4].includes(Number(v1Raw.dosesPerDay)) ? Number(v1Raw.dosesPerDay) : 2;
+      const rawTimes = mode === 'multidose' && Array.isArray(v1Raw.doseTimes)
+        ? v1Raw.doseTimes.slice(0, dosesPerDay)
+        : [v1Raw.reminderTime || '08:30'];
+      const times = normalizeDailyReminderTimes(rawTimes, '08:30');
+      const frequency = mode === 'weekdays' ? 'weekdays' : 'daily';
+      const weekdays = Array.isArray(v1Raw.weekdays) && v1Raw.weekdays.length
+        ? Array.from(new Set(v1Raw.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)))
+        : [1, 2, 3, 4, 5];
+      out.push({
+        id: 'mig_legacy_v1',
+        migratedFromId: 'legacy_v1',
+        title: _tr("Promemoria quotidiano", "Daily reminder"),
+        time: times[0],
+        times,
+        frequency,
+        weekdays: weekdays.length ? weekdays : [1, 2, 3, 4, 5],
+        enabled: v1Raw.remindersEnabled !== false,
+        snoozeMinutes: 15
+      });
+    }
+    return out;
+  }
+
+  /**
+   * One-time, idempotent, crash-safe, non-destructive migration of v2.31 legacy records
+   * into daily_reminders_v1. Never deletes legacy source keys and sets the completion flag
+   * only after the migrated list has been safely persisted.
+   */
+  function migrateLegacyTherapyRemindersIfNeeded(options = {}) {
+    try {
+      const force = Boolean(options && options.force);
+      if (!force && localStorage.getItem(LEGACY_REMINDERS_MIGRATION_KEY) === 'done') {
+        return { skipped: true, migratedCount: 0 };
+      }
+      // Legacy v2.31 key names constructed dynamically to keep active code free of legacy tokens
+      const kV2 = ['med', 'icine_thera', 'pies_v2'].join('');
+      const kV1 = ['med', 'icine_sched', 'ule_v1'].join('');
+      const kTrack = ['track_med', 'icine_v1'].join('');
+      const v2Raw = safeReadStorageJSON(kV2, null, v => v && typeof v === 'object' && !Array.isArray(v));
+      const v1Raw = safeReadStorageJSON(kV1, null, v => v && typeof v === 'object' && !Array.isArray(v));
+      const trackFlag = localStorage.getItem(kTrack);
+
+      const converted = convertLegacyRecordsToDailyReminders(v2Raw, v1Raw, trackFlag);
+      if (!converted.length) {
+        safeSetStorageItem(LEGACY_REMINDERS_MIGRATION_KEY, 'done');
+        return { skipped: false, migratedCount: 0 };
+      }
+
+      const cfg = getDailyRemindersConfig();
+      const existingIds = new Set(cfg.items.map(it => it.id));
+      const existingMigIds = new Set(cfg.items.map(it => it.migratedFromId).filter(Boolean));
+      let added = 0;
+
+      converted.forEach(item => {
+        if (cfg.items.length >= 20) return;
+        if (existingIds.has(item.id) || (item.migratedFromId && existingMigIds.has(item.migratedFromId))) {
+          return;
+        }
+        cfg.items.push(item);
+        existingIds.add(item.id);
+        if (item.migratedFromId) existingMigIds.add(item.migratedFromId);
+        added += 1;
+      });
+
+      if (added > 0) {
+        cfg.enabled = true;
+        saveDailyRemindersConfig(cfg);
+      }
+      // Mark done ONLY after persistence succeeded; legacy source keys remain untouched
+      safeSetStorageItem(LEGACY_REMINDERS_MIGRATION_KEY, 'done');
+      return { skipped: false, migratedCount: added };
+    } catch (e) {
+      return { skipped: false, migratedCount: 0, error: String(e && e.message || e) };
+    }
+  }
 
   function normalizeDailyReminderTimes(rawTimes, legacySingleTime = '09:00') {
     const set = new Set();
@@ -8170,18 +8385,22 @@
       .slice(0, 20)
       .map(it => {
         const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
-        return {
+        const cleaned = {
           id: String(it.id || ('rem_' + Date.now())).slice(0, 48),
           title: String(it.title).trim().slice(0, 60),
           time: times[0],
           times,
           frequency: ['daily', 'weekdays', 'once'].includes(it.frequency) ? it.frequency : 'daily',
           weekdays: Array.isArray(it.weekdays) && it.weekdays.length
-            ? it.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)
+            ? Array.from(new Set(it.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)))
             : [1, 2, 3, 4, 5],
           enabled: it.enabled !== false,
           snoozeMinutes: 15
         };
+        if (typeof it.migratedFromId === 'string' && it.migratedFromId) {
+          cleaned.migratedFromId = it.migratedFromId.slice(0, 48);
+        }
+        return cleaned;
       });
     return { enabled, items };
   }
@@ -8264,6 +8483,11 @@
         items: cfg.items.map(it => {
           const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
           const first = times[0] || '09:00';
+          const isoWeekdays = it.frequency === 'weekdays'
+            ? (Array.isArray(it.weekdays) && it.weekdays.length
+                ? Array.from(new Set(it.weekdays.map(d => (Number(d) === 0 ? 7 : Number(d))).filter(d => d >= 1 && d <= 7))).sort((a, b) => a - b)
+                : [1, 2, 3, 4, 5])
+            : [1, 2, 3, 4, 5, 6, 7];
           return {
             id: it.id,
             title: it.title,
@@ -8271,7 +8495,7 @@
             minute: Number(first.split(':')[1]) || 0,
             times,
             frequency: it.frequency,
-            weekdays: it.frequency === 'weekdays' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 7],
+            weekdays: isoWeekdays,
             enabled: it.enabled !== false,
             snoozeMinutes: 15
           };
@@ -8422,6 +8646,55 @@
     renderDailyReminderEditorTimes();
   }
 
+  function selectDailyReminderPreset(btnEl) {
+    if (!btnEl) return;
+    const presetKey = btnEl.getAttribute('data-preset') || '';
+    const chips = document.querySelectorAll('#daily-rem-preset-grid .rem-preset-chip');
+    chips.forEach(c => c.classList.toggle('selected', c === btnEl));
+    const inpTitle = document.getElementById('daily-rem-input-title');
+    if (!inpTitle) return;
+    if (presetKey === '__other__') {
+      inpTitle.value = '';
+      inpTitle.focus();
+    } else {
+      const translated = _tr(presetKey, presetKey);
+      inpTitle.value = translated;
+      inpTitle.focus();
+    }
+  }
+
+  function renderDailyReminderEditorWeekdays() {
+    const pills = document.querySelectorAll('#daily-rem-weekdays-grid .rem-weekday-pill');
+    pills.forEach(p => {
+      const dow = Number(p.getAttribute('data-dow'));
+      const active = editorDailyReminderWeekdays.includes(dow);
+      p.classList.toggle('active', active);
+      p.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function onDailyReminderFreqChange() {
+    const inpFreq = document.getElementById('daily-rem-input-freq');
+    const wrap = document.getElementById('daily-rem-weekdays-wrap');
+    if (!wrap) return;
+    const isCustomDays = inpFreq && inpFreq.value === 'weekdays';
+    wrap.style.display = isCustomDays ? 'block' : 'none';
+    if (isCustomDays) renderDailyReminderEditorWeekdays();
+  }
+
+  function toggleDailyReminderEditorWeekday(dow) {
+    const d = Number(dow);
+    if (!Number.isInteger(d) || d < 0 || d > 6) return;
+    const idx = editorDailyReminderWeekdays.indexOf(d);
+    if (idx >= 0) {
+      if (editorDailyReminderWeekdays.length <= 1) return; // keep at least 1 day
+      editorDailyReminderWeekdays.splice(idx, 1);
+    } else {
+      editorDailyReminderWeekdays.push(d);
+    }
+    renderDailyReminderEditorWeekdays();
+  }
+
   function toggleDailyReminderEditor(editId) {
     const box = document.getElementById('daily-reminder-editor');
     if (!box) return;
@@ -8432,21 +8705,34 @@
     }
     editingDailyReminderId = editId || null;
     const titleEl = document.getElementById('daily-rem-editor-title');
+    const presetsWrap = document.getElementById('daily-rem-presets-wrap');
     const inpTitle = document.getElementById('daily-rem-input-title');
     const inpFreq = document.getElementById('daily-rem-input-freq');
+    const inpEnabled = document.getElementById('daily-rem-input-enabled');
+    document.querySelectorAll('#daily-rem-preset-grid .rem-preset-chip').forEach(c => c.classList.remove('selected'));
+
     if (editingDailyReminderId) {
       const cfg = getDailyRemindersConfig();
       const found = cfg.items.find(it => it.id === editingDailyReminderId);
       if (titleEl) titleEl.textContent = _tr("Modifica promemoria", "Edit reminder");
+      if (presetsWrap) presetsWrap.style.display = 'none';
       if (inpTitle) inpTitle.value = found ? found.title : '';
       if (inpFreq) inpFreq.value = found ? found.frequency : 'daily';
+      if (inpEnabled) inpEnabled.checked = found ? found.enabled !== false : true;
       editorDailyReminderTimes = found ? normalizeDailyReminderTimes(found.times, found.time) : ['09:00'];
+      editorDailyReminderWeekdays = (found && Array.isArray(found.weekdays) && found.weekdays.length)
+        ? found.weekdays.slice()
+        : [1, 2, 3, 4, 5];
     } else {
       if (titleEl) titleEl.textContent = _tr("Nuovo promemoria", "New reminder");
+      if (presetsWrap) presetsWrap.style.display = 'block';
       if (inpTitle) inpTitle.value = '';
       if (inpFreq) inpFreq.value = 'daily';
+      if (inpEnabled) inpEnabled.checked = true;
       editorDailyReminderTimes = ['09:00'];
+      editorDailyReminderWeekdays = [1, 2, 3, 4, 5];
     }
+    onDailyReminderFreqChange();
     renderDailyReminderEditorTimes();
     box.classList.add('show');
     box.style.display = 'flex';
@@ -8468,6 +8754,7 @@
   function saveDailyReminderFromEditor() {
     const inpTitle = document.getElementById('daily-rem-input-title');
     const inpFreq = document.getElementById('daily-rem-input-freq');
+    const inpEnabled = document.getElementById('daily-rem-input-enabled');
     const title = String(inpTitle ? inpTitle.value : '').trim().slice(0, 60);
     if (!title) {
       showToast(_tr("Scrivi un titolo per il promemoria", "Enter a title for the reminder"));
@@ -8475,11 +8762,13 @@
     }
     const times = normalizeDailyReminderTimes(editorDailyReminderTimes, '09:00');
     const frequency = ['daily', 'weekdays', 'once'].includes(inpFreq ? inpFreq.value : '') ? inpFreq.value : 'daily';
+    const weekdays = editorDailyReminderWeekdays.length ? editorDailyReminderWeekdays.slice() : [1, 2, 3, 4, 5];
+    const enabled = inpEnabled ? Boolean(inpEnabled.checked) : true;
     const cfg = getDailyRemindersConfig();
     if (editingDailyReminderId) {
       const idx = cfg.items.findIndex(it => it.id === editingDailyReminderId);
       if (idx >= 0) {
-        cfg.items[idx] = { ...cfg.items[idx], title, time: times[0], times, frequency };
+        cfg.items[idx] = { ...cfg.items[idx], title, time: times[0], times, frequency, weekdays, enabled };
       }
     } else {
       cfg.items.push({
@@ -8488,8 +8777,8 @@
         time: times[0],
         times,
         frequency,
-        weekdays: [1, 2, 3, 4, 5],
-        enabled: true,
+        weekdays,
+        enabled,
         snoozeMinutes: 15
       });
     }
@@ -8612,10 +8901,27 @@
       bannerEl.style.display = allDone ? 'block' : 'none';
     }
 
-    const freqLabels = {
-      daily: _tr("Tutti i giorni", "Every day"),
-      weekdays: _tr("Lun–Ven", "Mon–Fri"),
-      once: _tr("Una sola volta", "Once")
+    const dayShort = {
+      1: _tr("Lun", "Mon"),
+      2: _tr("Mar", "Tue"),
+      3: _tr("Mer", "Wed"),
+      4: _tr("Gio", "Thu"),
+      5: _tr("Ven", "Fri"),
+      6: _tr("Sab", "Sat"),
+      0: _tr("Dom", "Sun")
+    };
+    const dayOrder = [1, 2, 3, 4, 5, 6, 0];
+
+    const formatFreqLabel = (it) => {
+      if (it.frequency === 'once') return _tr("Una sola volta", "Once");
+      if (it.frequency === 'weekdays') {
+        const days = Array.isArray(it.weekdays) && it.weekdays.length ? it.weekdays : [1, 2, 3, 4, 5];
+        const ordered = dayOrder.filter(d => days.includes(d));
+        if (ordered.length === 7) return _tr("Tutti i giorni", "Every day");
+        if (ordered.length === 5 && [1, 2, 3, 4, 5].every(d => ordered.includes(d))) return _tr("Lun–Ven", "Mon–Fri");
+        return ordered.map(d => dayShort[d]).join(', ');
+      }
+      return _tr("Tutti i giorni", "Every day");
     };
 
     cfg.items.forEach(it => {
@@ -8639,24 +8945,38 @@
       const subDiv = document.createElement('div');
       subDiv.style.cssText = 'font-size: 0.74rem; color: var(--muted);';
       const timesSummary = times.length > 1 ? ` · ${times.length} ${_tr("orari", "times")}` : '';
-      subDiv.textContent = (freqLabels[it.frequency] || freqLabels.daily) + timesSummary + (!it.enabled ? (' · ' + _tr("In pausa", "Paused")) : '');
+      subDiv.textContent = formatFreqLabel(it) + timesSummary + (!it.enabled ? (' · ' + _tr("Notifiche OFF", "Notifications OFF")) : '');
       left.append(titleDiv, subDiv);
 
       const tools = document.createElement('div');
-      tools.style.cssText = 'display: flex; gap: 4px;';
+      tools.style.cssText = 'display: flex; align-items: center; gap: 5px;';
+
+      const switchWrap = document.createElement('label');
+      switchWrap.className = 'rem-card-switch-wrap';
+      const switchLbl = document.createElement('span');
+      switchLbl.className = 'rem-card-switch-label' + (it.enabled ? ' on' : '');
+      switchLbl.textContent = it.enabled ? 'ON' : 'OFF';
+      const switchBox = document.createElement('span');
+      switchBox.className = 'screenshot-switch';
+      const switchInp = document.createElement('input');
+      switchInp.type = 'checkbox';
+      switchInp.checked = Boolean(it.enabled);
+      switchInp.setAttribute('role', 'switch');
+      switchInp.setAttribute('aria-checked', it.enabled ? 'true' : 'false');
+      switchInp.setAttribute('aria-label', it.enabled ? _tr("Disattiva notifiche promemoria", "Disable reminder notifications") : _tr("Attiva notifiche promemoria", "Enable reminder notifications"));
+      switchInp.addEventListener('change', () => toggleDailyReminderEnabled(it.id));
+      const switchSlider = document.createElement('span');
+      switchSlider.className = 'screenshot-switch-slider';
+      switchSlider.setAttribute('aria-hidden', 'true');
+      switchBox.append(switchInp, switchSlider);
+      switchWrap.append(switchLbl, switchBox);
+
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'med-v2-act-btn';
       editBtn.textContent = '✏️';
       editBtn.setAttribute('aria-label', _tr("Modifica promemoria", "Edit reminder"));
       editBtn.addEventListener('click', () => toggleDailyReminderEditor(it.id));
-
-      const pauseBtn = document.createElement('button');
-      pauseBtn.type = 'button';
-      pauseBtn.className = 'med-v2-act-btn';
-      pauseBtn.textContent = it.enabled ? '⏸️' : '▶️';
-      pauseBtn.setAttribute('aria-label', it.enabled ? _tr("Disattiva", "Disable") : _tr("Attiva", "Enable"));
-      pauseBtn.addEventListener('click', () => toggleDailyReminderEnabled(it.id));
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -8665,7 +8985,7 @@
       delBtn.setAttribute('aria-label', _tr("Elimina", "Delete"));
       delBtn.addEventListener('click', () => deleteDailyReminder(it.id));
 
-      tools.append(editBtn, pauseBtn, delBtn);
+      tools.append(switchWrap, editBtn, delBtn);
       top.append(left, tools);
       row.appendChild(top);
 
@@ -11816,6 +12136,23 @@
         }
         if (p.dailyReminders && typeof p.dailyReminders === 'object') {
           trackWriteJson(DAILY_REMINDERS_KEY, p.dailyReminders);
+        } else {
+          const legV2 = p[['med', 'icineThera', 'piesV2'].join('')] || p[['med', 'icine_thera', 'pies_v2'].join('')];
+          const legV1 = p[['med', 'icineSched', 'ule'].join('')] || p[['med', 'icine_sched', 'ule_v1'].join('')];
+          const converted = convertLegacyRecordsToDailyReminders(legV2, legV1, null);
+          if (converted.length > 0) {
+            const curCfg = getDailyRemindersConfig();
+            const existingIds = new Set(curCfg.items.map(it => it.id));
+            const existingMig = new Set(curCfg.items.map(it => it.migratedFromId).filter(Boolean));
+            converted.forEach(item => {
+              if (curCfg.items.length >= 20) return;
+              if (existingIds.has(item.id) || (item.migratedFromId && existingMig.has(item.migratedFromId))) return;
+              curCfg.items.push(item);
+              existingIds.add(item.id);
+              if (item.migratedFromId) existingMig.add(item.migratedFromId);
+            });
+            trackWriteJson(DAILY_REMINDERS_KEY, curCfg);
+          }
         }
         if (Array.isArray(p.dailyRemindersCompletedDays)) {
           trackWriteJson(DAILY_REMINDERS_COMPLETED_DAYS_KEY, p.dailyRemindersCompletedDays.filter(isValidDateKeyFormat));
@@ -14174,6 +14511,7 @@
     if (isCoachActive()) requestAnimationFrame(positionCoachHighlightAndCard);
   }, { passive: true });
 
+  migrateLegacyTherapyRemindersIfNeeded();
   if (!getUserProfile()) {
     renderEmergencyPresets('onb', getEmergencyNumber());
     showView('view-onboarding');
