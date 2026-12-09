@@ -264,7 +264,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         cleanupTempCacheDirs()
         NotificationHelper.ensureChannels(this)
-        DailyReminderManager.cleanupLegacyMedicineArtifactsOnce(this)
         appLockConfig = AppLockPolicy.loadConfig(this)
         screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
         isSessionUnlocked = !appLockConfig.pinConfigured

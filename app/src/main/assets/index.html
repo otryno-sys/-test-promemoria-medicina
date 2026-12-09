@@ -1944,260 +1944,7 @@
       cursor: pointer;
     }
 
-    .med-schedule-box {
-      background: rgba(92, 131, 116, 0.08);
-      border-radius: 14px;
-      padding: 10px 12px;
-      margin-top: 8px;
-      text-align: left;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-      overflow-x: hidden;
-    }
-
-    .med-mode-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      margin-top: 6px;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-mode-btn {
-      border: 1.5px solid rgba(92, 131, 116, 0.32);
-      background: #FFFFFF;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 7px 8px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      line-height: 1.25;
-      min-width: 0;
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-mode-btn.selected {
-      background: var(--accent);
-      color: #FFFFFF;
-      border-color: var(--accent-dark);
-    }
-
-    .med-day-pills {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 4px;
-      margin-top: 8px;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-day-pill {
-      border: 1.5px solid rgba(92, 131, 116, 0.32);
-      background: #FFFFFF;
-      color: var(--text);
-      border-radius: 9px;
-      padding: 6px 2px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      min-width: 0;
-      box-sizing: border-box;
-    }
-
-    .med-day-pill.active {
-      background: var(--accent);
-      color: #FFFFFF;
-      border-color: var(--accent-dark);
-    }
-
-    .med-doses-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      justify-content: flex-end;
-    }
-
-    .med-dose-chip {
-      border: 1.5px solid #C8E6C9;
-      background: var(--green-soft);
-      color: var(--green-btn);
-      border-radius: 10px;
-      padding: 7px 9px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .med-dose-chip.done {
-      background: var(--green-btn);
-      color: #FFFFFF;
-      border-color: var(--green-btn);
-    }
-
-    .med-dose-times-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-      margin-top: 8px;
-    }
-
-    @media (min-width: 520px) {
-      .med-dose-times-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    .med-dose-time-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-      background: #FFFFFF;
-      border: 1px solid rgba(92, 131, 116, 0.25);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-
-    .med-dose-time-row > span {
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-
-    .med-dose-time-input {
-      border: 1px solid #CBD5E1;
-      border-radius: 8px;
-      padding: 5px 8px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text);
-      background: #F8F9FA;
-      width: auto;
-      max-width: 100%;
-      min-width: 0;
-      flex-shrink: 0;
-      box-sizing: border-box;
-    }
-
-    .med-dose-cards {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-      margin-top: 8px;
-    }
-
-    .med-dose-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-      background: rgba(92, 131, 116, 0.06);
-      border: 1px solid rgba(92, 131, 116, 0.22);
-      border-radius: 10px;
-      padding: 7px 10px;
-    }
-
-    .med-dose-card > div:first-child {
-      min-width: 0;
-      flex: 1 1 auto;
-    }
-
-    .med-dose-card-label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .med-dose-card-time {
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--muted);
-      margin-left: 4px;
-    }
-
-    .med-dose-card-btns {
-      display: flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .med-dose-mini-btn {
-      border-radius: 8px;
-      padding: 5px 10px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      cursor: pointer;
-      border: 1.5px solid transparent;
-    }
-
-    .med-dose-mini-btn.yes {
-      background: var(--green-soft);
-      color: var(--green-btn);
-      border-color: #C8E6C9;
-    }
-
-    .med-dose-mini-btn.yes.active {
-      background: var(--green-btn);
-      color: #FFFFFF;
-      border-color: var(--green-btn);
-    }
-
-    .med-dose-mini-btn.no {
-      background: #FDECEA;
-      color: #B3261E;
-      border-color: #F5C2C0;
-    }
-
-    .med-dose-mini-btn.no.active {
-      background: #B3261E;
-      color: #FFFFFF;
-      border-color: #B3261E;
-    }
-
-    .med-notif-settings {
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(92, 131, 116, 0.2);
-    }
-
-    .med-ringtone-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: #FFFFFF;
-      border: 1px solid rgba(92, 131, 116, 0.25);
-      border-radius: 10px;
-      padding: 7px 10px;
-      margin-top: 6px;
-      font-size: 0.8rem;
-    }
-
-    .med-ringtone-btn {
+    .rem-pill-btn {
       border: 1.5px solid var(--accent);
       background: rgba(92, 131, 116, 0.12);
       color: var(--accent-dark);
@@ -2209,136 +1956,7 @@
       flex-shrink: 0;
     }
 
-    .med-perm-banner {
-      display: none;
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: #FFF6E5;
-      border: 1px solid #F2C97D;
-      font-size: 0.76rem;
-      color: #6B4700;
-      line-height: 1.4;
-    }
-
-    .med-perm-btn {
-      margin-top: 6px;
-      border: none;
-      background: #C97A00;
-      color: #FFFFFF;
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.76rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* Cura Cards & Daily Reminders Controls */
-    .med-v2-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-
-    .med-v2-counter {
-      font-size: 0.76rem;
-      font-weight: 700;
-      color: var(--accent-dark);
-      background: rgba(92, 131, 116, 0.14);
-      padding: 4px 9px;
-      border-radius: 999px;
-    }
-
-    .med-v2-add-btn {
-      border: 1.5px solid var(--accent);
-      background: var(--accent);
-      color: #FFFFFF;
-      border-radius: 10px;
-      padding: 7px 12px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-      width: 100%;
-      box-sizing: border-box;
-      margin-bottom: 8px;
-    }
-
-    .med-v2-add-btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .med-v2-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-v2-item {
-      background: #FFFFFF;
-      border: 1px solid rgba(92, 131, 116, 0.25);
-      border-radius: 12px;
-      padding: 10px 11px;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-v2-item.paused {
-      opacity: 0.82;
-      border-style: dashed;
-    }
-
-    .med-v2-item-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .med-v2-item-name {
-      font-size: 0.9rem;
-      font-weight: 800;
-      color: var(--text);
-      word-break: break-word;
-    }
-
-    .med-v2-badge {
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(92, 131, 116, 0.14);
-      color: var(--accent-dark);
-      flex-shrink: 0;
-    }
-
-    .med-v2-badge.paused {
-      background: rgba(180, 126, 32, 0.16);
-      color: #7D5408;
-    }
-
-    .med-v2-meta {
-      font-size: 0.76rem;
-      color: var(--muted);
-      margin-top: 4px;
-      line-height: 1.45;
-    }
-
-    .med-v2-actions {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-    }
-
-    .med-v2-act-btn {
+    .rem-act-btn {
       border: 1px solid rgba(92, 131, 116, 0.35);
       background: rgba(92, 131, 116, 0.08);
       color: var(--accent-dark);
@@ -2349,280 +1967,11 @@
       cursor: pointer;
     }
 
-    .med-v2-act-btn.danger {
+    .rem-act-btn.danger {
       border-color: rgba(179, 38, 30, 0.32);
       background: #FDECEA;
       color: #B3261E;
     }
-
-    .med-v2-editor {
-      display: none;
-      margin-top: 8px;
-      margin-bottom: 10px;
-      padding: 11px;
-      border-radius: 12px;
-      background: #FFFFFF;
-      border: 1.5px solid var(--accent);
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-v2-editor-title {
-      font-size: 0.86rem;
-      font-weight: 800;
-      color: var(--accent-dark);
-      margin-bottom: 8px;
-    }
-
-    .med-v2-quick-days {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin: 4px 0 6px;
-    }
-
-    .med-v2-quick-day-btn {
-      border: 1px solid rgba(92, 131, 116, 0.3);
-      background: transparent;
-      color: var(--accent-dark);
-      border-radius: 8px;
-      padding: 3px 8px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .med-v2-dose-count-row {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 5px;
-      margin-top: 4px;
-    }
-
-    .med-v2-count-btn {
-      border: 1.5px solid rgba(92, 131, 116, 0.3);
-      background: #F8FBF9;
-      color: var(--text);
-      border-radius: 8px;
-      padding: 6px 0;
-      font-size: 0.8rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .med-v2-count-btn.active {
-      background: var(--accent);
-      color: #FFFFFF;
-      border-color: var(--accent);
-    }
-
-    .med-v2-editor-footer {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .med-v2-editor-footer button {
-      flex: 1 1 0;
-      padding: 9px 10px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    /* Cura tab group card */
-    .med-cura-group {
-      background: rgba(92, 131, 116, 0.05);
-      border: 1px solid rgba(92, 131, 116, 0.22);
-      border-radius: 14px;
-      padding: 10px 11px;
-      margin-bottom: 10px;
-      width: 100%;
-      max-width: 100%;
-      box-sizing: border-box;
-    }
-
-    .med-cura-group:last-child {
-      margin-bottom: 0;
-    }
-
-    .med-cura-group-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-
-    .med-cura-group-name {
-      font-size: 0.92rem;
-      font-weight: 800;
-      color: var(--text);
-      word-break: break-word;
-    }
-
-    .med-cura-group-prog {
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: var(--accent-dark);
-      flex-shrink: 0;
-    }
-
-    .med-dose-state-tag {
-      display: inline-block;
-      font-size: 0.68rem;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 5px;
-      vertical-align: middle;
-    }
-
-    .med-dose-state-tag.taken { background: #E3F3E7; color: #266A36; }
-    .med-dose-state-tag.missed { background: #FDECEA; color: #B3261E; }
-    .med-dose-state-tag.pending { background: #FFF4DF; color: #8A5A00; }
-    .med-dose-state-tag.upcoming { background: rgba(92, 131, 116, 0.14); color: var(--accent-dark); }
-
-    /* Therapeutic Adherence & Individual History Module */
-    .adh-range-row {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    .adh-range-btn {
-      border: 1.5px solid rgba(92, 131, 116, 0.28);
-      background: #F8FBF9;
-      color: var(--text);
-      border-radius: 10px;
-      padding: 7px 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .adh-range-btn.active {
-      background: var(--accent);
-      color: #FFFFFF;
-      border-color: var(--accent);
-    }
-
-    .adh-summary-box {
-      background: rgba(92, 131, 116, 0.08);
-      border: 1px solid rgba(92, 131, 116, 0.22);
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-    }
-
-    .adh-summary-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .adh-pct-big {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--accent-dark);
-    }
-
-    .adh-bar-track {
-      height: 7px;
-      border-radius: 999px;
-      background: rgba(92, 131, 116, 0.18);
-      overflow: hidden;
-      margin: 7px 0;
-    }
-
-    .adh-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background: var(--accent);
-      transition: width 0.25s ease;
-    }
-
-    .adh-counts-row {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-size: 0.74rem;
-      font-weight: 700;
-    }
-
-    .adh-pill {
-      padding: 2px 8px;
-      border-radius: 999px;
-    }
-
-    .adh-pill.taken { background: #E3F3E7; color: #266A36; }
-    .adh-pill.missed { background: #FDECEA; color: #B3261E; }
-    .adh-pill.pending { background: #FFF4DF; color: #8A5A00; }
-    .adh-pill.upcoming { background: rgba(92, 131, 116, 0.14); color: var(--accent-dark); }
-
-    .adh-med-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .adh-med-card {
-      background: #FFFFFF;
-      border: 1px solid rgba(92, 131, 116, 0.22);
-      border-radius: 12px;
-      padding: 9px 11px;
-      box-sizing: border-box;
-    }
-
-    .adh-history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      margin-top: 8px;
-      max-height: 290px;
-      overflow-y: auto;
-    }
-
-    .adh-hist-row {
-      background: rgba(92, 131, 116, 0.05);
-      border: 1px solid rgba(92, 131, 116, 0.18);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
-
-    .adh-hist-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--text);
-      margin-bottom: 5px;
-    }
-
-    .adh-hist-chips {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-
-    .adh-hist-chip {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 3px 7px;
-      border-radius: 8px;
-    }
-
-    .adh-hist-chip.taken { background: #E3F3E7; color: #266A36; }
-    .adh-hist-chip.missed { background: #FDECEA; color: #B3261E; }
-    .adh-hist-chip.pending { background: #FFF4DF; color: #8A5A00; }
-    .adh-hist-chip.upcoming { background: rgba(92, 131, 116, 0.14); color: var(--accent-dark); }
 
     .mood-times-box {
       display: none;
@@ -3202,79 +2551,7 @@
       color: #F6DCAA;
     }
 
-    #med-confirm-overlay .med-confirm-btn-primary {
-      background: var(--accent);
-      color: #FFFFFF;
-      transition: transform 0.14s ease, opacity 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
-    }
-
-    #med-confirm-overlay .med-confirm-btn-danger {
-      background: #B3261E;
-      color: #FFFFFF;
-      transition: transform 0.14s ease, opacity 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
-    }
-
-    #med-confirm-overlay .sos-btn:active {
-      transform: scale(0.985);
-    }
-
-    #med-confirm-overlay .sos-btn:focus-visible {
-      outline: 2px solid var(--accent-dark);
-      outline-offset: 2px;
-    }
-
-    html[data-theme="dark"] #med-confirm-overlay {
-      background: rgba(8, 12, 10, 0.78);
-      backdrop-filter: blur(2px);
-    }
-
-    html[data-theme="dark"] #med-confirm-overlay .sos-box {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border-soft);
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
-    }
-
-    html[data-theme="dark"] #med-confirm-title {
-      color: var(--accent-dark);
-    }
-
-    html[data-theme="dark"] #med-confirm-text {
-      color: var(--text);
-    }
-
-    html[data-theme="dark"] #med-confirm-warning {
-      background: rgba(180, 126, 32, 0.22);
-      border: 1px solid rgba(242, 201, 125, 0.44);
-      color: #F6DCAA;
-    }
-
-    html[data-theme="dark"] #med-confirm-overlay .med-confirm-btn-primary {
-      background: var(--accent);
-      color: #13201B;
-      border: 1px solid rgba(181, 213, 200, 0.35);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
-    }
-
-    html[data-theme="dark"] #med-confirm-overlay .med-confirm-btn-danger {
-      background: #9E332E;
-      color: #FFF5F4;
-      border: 1px solid rgba(242, 160, 155, 0.42);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
-    }
-
-    html[data-theme="dark"] #med-confirm-overlay .sos-no {
-      background: var(--surface-elevated);
-      color: var(--text);
-      border: 1px solid var(--border-soft);
-    }
-
-    html[data-theme="dark"] #med-confirm-overlay .sos-btn:focus-visible {
-      outline: 2px solid var(--accent-dark);
-      outline-offset: 2px;
-    }
-
-    html[data-theme="dark"] .med-v2-item,
+    html[data-theme="dark"] html[data-theme="dark"] .med-v2-item,
     html[data-theme="dark"] .med-v2-editor,
     html[data-theme="dark"] .adh-med-card {
       background: var(--surface-elevated);
@@ -3301,13 +2578,13 @@
       border-color: var(--accent);
     }
 
-    html[data-theme="dark"] .med-v2-act-btn {
+    html[data-theme="dark"] .rem-act-btn {
       background: rgba(122, 168, 150, 0.16);
       color: var(--text);
       border-color: var(--border-soft);
     }
 
-    html[data-theme="dark"] .med-v2-act-btn.danger {
+    html[data-theme="dark"] .rem-act-btn.danger {
       background: var(--red-soft);
       color: var(--red-btn);
       border-color: rgba(232, 135, 130, 0.35);
@@ -4120,8 +3397,8 @@
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
         <p class="section-title" id="lbl-daily-reminders-title" style="margin: 0;">🔔 I miei promemoria</p>
         <div style="display: flex; align-items: center; gap: 6px;">
-          <button type="button" class="med-v2-act-btn" id="btn-daily-rem-perms" title="Verifica permessi notifiche" aria-label="Verifica permessi notifiche" onclick="requestDailyReminderNativePermissions()">🔔</button>
-          <button type="button" class="med-ringtone-btn" id="btn-daily-rem-add" onclick="toggleDailyReminderEditor(null)">➕ Aggiungi</button>
+          <button type="button" class="rem-act-btn" id="btn-daily-rem-perms" title="Verifica permessi notifiche" aria-label="Verifica permessi notifiche" onclick="requestDailyReminderNativePermissions()">🔔</button>
+          <button type="button" class="rem-pill-btn" id="btn-daily-rem-add" onclick="toggleDailyReminderEditor(null)">➕ Aggiungi</button>
         </div>
       </div>
       <p id="lbl-daily-reminders-note" style="font-size: 0.76rem; color: var(--muted); margin: 0 0 10px; line-height: 1.4;">
@@ -4171,7 +3448,7 @@
           <div id="daily-rem-times-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;"></div>
           <div id="daily-rem-add-time-row" style="display: flex; gap: 6px; align-items: center;">
             <input id="daily-rem-new-time" class="alarm-time-input" type="time" value="12:00" style="flex: 1;" />
-            <button type="button" id="btn-daily-rem-add-time" class="med-ringtone-btn" style="white-space: nowrap;" onclick="addTimeToDailyReminderEditor()">➕ Aggiungi orario</button>
+            <button type="button" id="btn-daily-rem-add-time" class="rem-pill-btn" style="white-space: nowrap;" onclick="addTimeToDailyReminderEditor()">➕ Aggiungi orario</button>
           </div>
           <div id="daily-rem-max-times-msg" style="display: none; font-size: 0.76rem; color: var(--accent-dark); font-weight: 700; margin-top: 6px;">
             Limite massimo raggiunto: 10 orari per promemoria
@@ -4183,7 +3460,7 @@
         </label>
         <div style="display: flex; gap: 8px;">
           <button type="button" class="full-btn btn-primary" style="padding: 9px; margin: 0; flex: 1;" onclick="saveDailyReminderFromEditor()">Salva promemoria</button>
-          <button type="button" class="med-v2-act-btn" style="padding: 9px 12px;" onclick="closeDailyReminderEditor()">Annulla</button>
+          <button type="button" class="rem-act-btn" style="padding: 9px 12px;" onclick="closeDailyReminderEditor()">Annulla</button>
         </div>
       </div>
       <div id="daily-reminders-today-list"></div>
@@ -4715,7 +3992,6 @@
         </div>
       </div>
     </div>
-    <p style="font-size: 0.78rem; color: var(--muted); text-align: center; margin: 2px 6px 0; line-height: 1.45;">Nota: l'app non sostituisce il parere o il supporto di medici o professionisti della salute mentale.</p>
     <button class="full-btn btn-nav" onclick="showView('view-home')">⬅️ Torna alla home</button>
   </div>
 
@@ -6360,62 +5636,7 @@
       }
     } catch (e) {}
 
-    // 3. Controlla anche eventuali giornate salvate nelle versioni precedenti (v2 e v1)
-    try {
-      const datesV2 = JSON.parse(localStorage.getItem('all_dates_v2') || '[]');
-      if (Array.isArray(datesV2)) {
-        datesV2.forEach(dateKey => {
-          try {
-            if (!isValidDateKeyFormat(dateKey)) return;
-            const rawV2 = localStorage.getItem('day_v2_' + dateKey);
-            if (rawV2) {
-              const d2 = JSON.parse(rawV2);
-              let pts = 0;
-              if (d2.medicine === 'green') pts++;
-              if (d2.colazione === 'green') pts++;
-              if (d2.pranzo === 'green') pts++;
-              if (d2.cena === 'green') pts++;
-              if (d2.alcol === 'red') pts++;
-              if (d2.sostanze === 'red') pts++;
-              const pct2 = Math.round((pts / 6) * 100);
-              [30, 50, 70, 100].forEach(th => {
-                if (pct2 >= th && !unlocked[th]) {
-                  unlocked[th] = { unlockedAt: dateKey };
-                  changed = true;
-                }
-              });
-            }
-          } catch (e) {}
-        });
-      }
-    } catch (e) {}
-
-    try {
-      const datesV1 = JSON.parse(localStorage.getItem('all_dates') || '[]');
-      if (Array.isArray(datesV1)) {
-        datesV1.forEach(dateKey => {
-          try {
-            if (!isValidDateKeyFormat(dateKey)) return;
-            const rawV1 = localStorage.getItem('day_' + dateKey);
-            if (rawV1) {
-              const d1 = JSON.parse(rawV1);
-              let pts = 0;
-              if (d1.medicine) pts++;
-              if (d1.pasto) pts++;
-              const pct1 = Math.round((pts / 2) * 100);
-              [30, 50, 70, 100].forEach(th => {
-                if (pct1 >= th && !unlocked[th]) {
-                  unlocked[th] = { unlockedAt: dateKey };
-                  changed = true;
-                }
-              });
-            }
-          } catch (e) {}
-        });
-      }
-    } catch (e) {}
-
-    // 4. Se esiste almeno una giornata con traguardo raggiunto (streak_count_v3 > 0), garantisce almeno 30, 50, 70
+    // 3. Se esiste almeno una giornata con traguardo raggiunto (streak_count_v3 > 0), garantisce almeno 30, 50, 70
     const pastGoalDays = parseInt(localStorage.getItem('streak_count_v3') || '0', 10);
     const lastSuccessDate = localStorage.getItem('last_success_date_v3') || getDateKey(0);
     if (pastGoalDays > 0) {
@@ -8207,142 +7428,10 @@
   // =========================================================================
   const DAILY_REMINDERS_KEY = 'daily_reminders_v1';
   const DAILY_REMINDERS_COMPLETED_DAYS_KEY = 'daily_reminders_completed_days_v1';
-  const LEGACY_REMINDERS_MIGRATION_KEY = 'daily_reminders_legacy_migration_v1';
   const MAX_DAILY_REMINDER_TIMES = 10;
   let editingDailyReminderId = null;
   let editorDailyReminderTimes = ['09:00'];
   let editorDailyReminderWeekdays = [1, 2, 3, 4, 5];
-
-  function sanitizeLegacyMigrationId(rawId, fallbackIdx) {
-    const clean = String(rawId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
-    return clean ? ('mig_' + clean) : ('mig_legacy_' + fallbackIdx);
-  }
-
-  /**
-   * Pure, non-destructive converter from official v2.31 legacy schedule records
-   * into generic «I miei promemoria» items. Preserves user-written names verbatim,
-   * all times (up to 10), exact weekdays, recurrence, and notification preferences.
-   */
-  function convertLegacyRecordsToDailyReminders(v2Raw, v1Raw, trackV1Flag = null) {
-    const out = [];
-    const seenIds = new Set();
-
-    if (v2Raw && typeof v2Raw === 'object' && Array.isArray(v2Raw.medicines) && v2Raw.medicines.length > 0) {
-      const masterEnabled = v2Raw.enabled !== false;
-      v2Raw.medicines.forEach((m, idx) => {
-        if (!m || typeof m !== 'object') return;
-        const origId = String(m.id || ('item_' + (idx + 1)));
-        const id = sanitizeLegacyMigrationId(origId, idx + 1);
-        if (seenIds.has(id)) return;
-        seenIds.add(id);
-
-        // Preserve user's custom name verbatim; only fall back if completely blank
-        const rawName = typeof m.name === 'string' ? m.name.trim() : '';
-        const title = (rawName || _tr("Promemoria", "Reminder")).slice(0, 60);
-
-        const times = normalizeDailyReminderTimes(m.doseTimes, m.reminderTime || '08:30');
-        const rec = String(m.recurrence || 'daily').toLowerCase();
-        const frequency = rec === 'weekdays' ? 'weekdays' : 'daily';
-        const weekdays = Array.isArray(m.weekdays) && m.weekdays.length
-          ? Array.from(new Set(m.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)))
-          : [1, 2, 3, 4, 5];
-        const status = String(m.status || 'active').toLowerCase();
-        const enabled = masterEnabled && status !== 'archived' && status !== 'paused' && m.remindersEnabled !== false;
-
-        out.push({
-          id,
-          migratedFromId: origId,
-          title,
-          time: times[0],
-          times,
-          frequency,
-          weekdays: weekdays.length ? weekdays : [1, 2, 3, 4, 5],
-          enabled,
-          snoozeMinutes: 15
-        });
-      });
-      return out;
-    }
-
-    // Fallback: older v1 single-schedule format (only if not explicitly disabled)
-    if (v1Raw && typeof v1Raw === 'object' && trackV1Flag !== 'false') {
-      const mode = String(v1Raw.mode || 'daily').toLowerCase();
-      const dosesPerDay = [2, 3, 4].includes(Number(v1Raw.dosesPerDay)) ? Number(v1Raw.dosesPerDay) : 2;
-      const rawTimes = mode === 'multidose' && Array.isArray(v1Raw.doseTimes)
-        ? v1Raw.doseTimes.slice(0, dosesPerDay)
-        : [v1Raw.reminderTime || '08:30'];
-      const times = normalizeDailyReminderTimes(rawTimes, '08:30');
-      const frequency = mode === 'weekdays' ? 'weekdays' : 'daily';
-      const weekdays = Array.isArray(v1Raw.weekdays) && v1Raw.weekdays.length
-        ? Array.from(new Set(v1Raw.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)))
-        : [1, 2, 3, 4, 5];
-      out.push({
-        id: 'mig_legacy_v1',
-        migratedFromId: 'legacy_v1',
-        title: _tr("Promemoria quotidiano", "Daily reminder"),
-        time: times[0],
-        times,
-        frequency,
-        weekdays: weekdays.length ? weekdays : [1, 2, 3, 4, 5],
-        enabled: v1Raw.remindersEnabled !== false,
-        snoozeMinutes: 15
-      });
-    }
-    return out;
-  }
-
-  /**
-   * One-time, idempotent, crash-safe, non-destructive migration of v2.31 legacy records
-   * into daily_reminders_v1. Never deletes legacy source keys and sets the completion flag
-   * only after the migrated list has been safely persisted.
-   */
-  function migrateLegacyTherapyRemindersIfNeeded(options = {}) {
-    try {
-      const force = Boolean(options && options.force);
-      if (!force && localStorage.getItem(LEGACY_REMINDERS_MIGRATION_KEY) === 'done') {
-        return { skipped: true, migratedCount: 0 };
-      }
-      // Legacy v2.31 key names constructed dynamically to keep active code free of legacy tokens
-      const kV2 = ['med', 'icine_thera', 'pies_v2'].join('');
-      const kV1 = ['med', 'icine_sched', 'ule_v1'].join('');
-      const kTrack = ['track_med', 'icine_v1'].join('');
-      const v2Raw = safeReadStorageJSON(kV2, null, v => v && typeof v === 'object' && !Array.isArray(v));
-      const v1Raw = safeReadStorageJSON(kV1, null, v => v && typeof v === 'object' && !Array.isArray(v));
-      const trackFlag = localStorage.getItem(kTrack);
-
-      const converted = convertLegacyRecordsToDailyReminders(v2Raw, v1Raw, trackFlag);
-      if (!converted.length) {
-        safeSetStorageItem(LEGACY_REMINDERS_MIGRATION_KEY, 'done');
-        return { skipped: false, migratedCount: 0 };
-      }
-
-      const cfg = getDailyRemindersConfig();
-      const existingIds = new Set(cfg.items.map(it => it.id));
-      const existingMigIds = new Set(cfg.items.map(it => it.migratedFromId).filter(Boolean));
-      let added = 0;
-
-      converted.forEach(item => {
-        if (cfg.items.length >= 20) return;
-        if (existingIds.has(item.id) || (item.migratedFromId && existingMigIds.has(item.migratedFromId))) {
-          return;
-        }
-        cfg.items.push(item);
-        existingIds.add(item.id);
-        if (item.migratedFromId) existingMigIds.add(item.migratedFromId);
-        added += 1;
-      });
-
-      if (added > 0) {
-        cfg.enabled = true;
-        saveDailyRemindersConfig(cfg);
-      }
-      // Mark done ONLY after persistence succeeded; legacy source keys remain untouched
-      safeSetStorageItem(LEGACY_REMINDERS_MIGRATION_KEY, 'done');
-      return { skipped: false, migratedCount: added };
-    } catch (e) {
-      return { skipped: false, migratedCount: 0, error: String(e && e.message || e) };
-    }
-  }
 
   function normalizeDailyReminderTimes(rawTimes, legacySingleTime = '09:00') {
     const set = new Set();
@@ -8385,7 +7474,7 @@
       .slice(0, 20)
       .map(it => {
         const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
-        const cleaned = {
+        return {
           id: String(it.id || ('rem_' + Date.now())).slice(0, 48),
           title: String(it.title).trim().slice(0, 60),
           time: times[0],
@@ -8397,10 +7486,6 @@
           enabled: it.enabled !== false,
           snoozeMinutes: 15
         };
-        if (typeof it.migratedFromId === 'string' && it.migratedFromId) {
-          cleaned.migratedFromId = it.migratedFromId.slice(0, 48);
-        }
-        return cleaned;
       });
     return { enabled, items };
   }
@@ -8592,7 +7677,7 @@
       if (editorDailyReminderTimes.length > 1) {
         const rmBtn = document.createElement('button');
         rmBtn.type = 'button';
-        rmBtn.className = 'med-v2-act-btn daily-rem-time-remove-btn';
+        rmBtn.className = 'rem-act-btn daily-rem-time-remove-btn';
         rmBtn.textContent = '✕';
         rmBtn.setAttribute('aria-label', _tr("Elimina orario", "Remove time"));
         rmBtn.addEventListener('click', () => removeTimeFromDailyReminderEditor(idx));
@@ -8973,14 +8058,14 @@
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
-      editBtn.className = 'med-v2-act-btn';
+      editBtn.className = 'rem-act-btn';
       editBtn.textContent = '✏️';
       editBtn.setAttribute('aria-label', _tr("Modifica promemoria", "Edit reminder"));
       editBtn.addEventListener('click', () => toggleDailyReminderEditor(it.id));
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'med-v2-act-btn';
+      delBtn.className = 'rem-act-btn';
       delBtn.textContent = '🗑️';
       delBtn.setAttribute('aria-label', _tr("Elimina", "Delete"));
       delBtn.addEventListener('click', () => deleteDailyReminder(it.id));
@@ -9014,13 +8099,13 @@
 
           const snoozeBtn = document.createElement('button');
           snoozeBtn.type = 'button';
-          snoozeBtn.className = 'med-v2-act-btn';
+          snoozeBtn.className = 'rem-act-btn';
           snoozeBtn.textContent = state === 'snoozed' ? _tr("⏰ Rimandato", "⏰ Snoozed") : _tr("⏰ Rimanda", "⏰ Snooze");
           snoozeBtn.addEventListener('click', () => markDailyReminderAction(it.id, t, 'snooze'));
 
           const dismissBtn = document.createElement('button');
           dismissBtn.type = 'button';
-          dismissBtn.className = 'med-v2-act-btn';
+          dismissBtn.className = 'rem-act-btn';
           dismissBtn.textContent = _tr("Ignora", "Dismiss");
           dismissBtn.addEventListener('click', () => markDailyReminderAction(it.id, t, 'dismiss'));
 
@@ -9132,7 +8217,7 @@
       nameEl.textContent = h.name;
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
-      delBtn.className = 'med-v2-act-btn';
+      delBtn.className = 'rem-act-btn';
       delBtn.textContent = '✕';
       delBtn.setAttribute('aria-label', _tr("Elimina", "Delete"));
       delBtn.addEventListener('click', () => deletePersonalHabit(h.id));
@@ -9265,7 +8350,7 @@
 
     const savedPhone = localStorage.getItem('emergency_phone') || '';
     document.getElementById('btn-toggle-phone').textContent = savedPhone
-      ? _tf("⚙️ Numero SOS impostato ({0}) - Modifica", "⚙️ SOS number set ({0}) - Edit", [savedPhone])
+      ? _tf("⚙️ Numero contatto fidato impostato ({0}) - Modifica", "⚙️ Trusted contact number set ({0}) - Edit", [savedPhone])
       : _tr("⚙️ Imposta contatto fidato", "⚙️ Set trusted contact");
 
     renderDedication();
@@ -12136,23 +11221,6 @@
         }
         if (p.dailyReminders && typeof p.dailyReminders === 'object') {
           trackWriteJson(DAILY_REMINDERS_KEY, p.dailyReminders);
-        } else {
-          const legV2 = p[['med', 'icineThera', 'piesV2'].join('')] || p[['med', 'icine_thera', 'pies_v2'].join('')];
-          const legV1 = p[['med', 'icineSched', 'ule'].join('')] || p[['med', 'icine_sched', 'ule_v1'].join('')];
-          const converted = convertLegacyRecordsToDailyReminders(legV2, legV1, null);
-          if (converted.length > 0) {
-            const curCfg = getDailyRemindersConfig();
-            const existingIds = new Set(curCfg.items.map(it => it.id));
-            const existingMig = new Set(curCfg.items.map(it => it.migratedFromId).filter(Boolean));
-            converted.forEach(item => {
-              if (curCfg.items.length >= 20) return;
-              if (existingIds.has(item.id) || (item.migratedFromId && existingMig.has(item.migratedFromId))) return;
-              curCfg.items.push(item);
-              existingIds.add(item.id);
-              if (item.migratedFromId) existingMig.add(item.migratedFromId);
-            });
-            trackWriteJson(DAILY_REMINDERS_KEY, curCfg);
-          }
         }
         if (Array.isArray(p.dailyRemindersCompletedDays)) {
           trackWriteJson(DAILY_REMINDERS_COMPLETED_DAYS_KEY, p.dailyRemindersCompletedDays.filter(isValidDateKeyFormat));
@@ -14511,7 +13579,6 @@
     if (isCoachActive()) requestAnimationFrame(positionCoachHighlightAndCard);
   }, { passive: true });
 
-  migrateLegacyTherapyRemindersIfNeeded();
   if (!getUserProfile()) {
     renderEmergencyPresets('onb', getEmergencyNumber());
     showView('view-onboarding');

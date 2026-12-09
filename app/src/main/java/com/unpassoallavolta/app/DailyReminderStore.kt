@@ -16,7 +16,6 @@ object DailyReminderStore {
     private const val KEY_PENDING_DONE_JSON = "pending_done_json"
     private const val KEY_DONE_TODAY_DATE = "done_today_date"
     private const val KEY_DONE_TODAY_KEYS = "done_today_keys_json"
-    private const val KEY_LEGACY_CLEANUP_DONE = "legacy_medicine_cleanup_done_v1"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -108,12 +107,5 @@ object DailyReminderStore {
 
     fun clearPendingDone(context: Context) {
         prefs(context).edit().putString(KEY_PENDING_DONE_JSON, "[]").apply()
-    }
-
-    fun isLegacyCleanupDone(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_LEGACY_CLEANUP_DONE, false)
-
-    fun markLegacyCleanupDone(context: Context) {
-        prefs(context).edit().putBoolean(KEY_LEGACY_CLEANUP_DONE, true).apply()
     }
 }

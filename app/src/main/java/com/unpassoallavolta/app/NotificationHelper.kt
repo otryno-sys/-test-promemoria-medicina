@@ -410,7 +410,6 @@ object NotificationHelper {
     const val CHANNEL_ALARM = "un_passo_morning_alarm_v2"
     const val CHANNEL_MOOD = "un_passo_mood_reminders_v1"
     const val CHANNEL_DAILY_REMINDERS = "un_passo_daily_reminders_v1"
-    private const val LEGACY_CHANNEL_MEDICINE_PREFIX = "un_passo_medicine_v1_"
     const val NOTIF_ID_ALARM = 1001
     const val REQ_MORNING_OPEN = 1001
     const val REQ_MORNING_STOP_ACTION = 1002
@@ -472,17 +471,6 @@ object NotificationHelper {
             alarmChannelImportance = channelImportance,
             alarmChannelGroupBlocked = channelGroupBlocked
         )
-    }
-
-    fun cleanupLegacyMedicineChannels(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        try {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.notificationChannels
-                .filter { it.id.startsWith(LEGACY_CHANNEL_MEDICINE_PREFIX) }
-                .forEach { oldCh -> nm.deleteNotificationChannel(oldCh.id) }
-        } catch (_: Throwable) {
-        }
     }
 
     fun ensureChannels(context: Context) {

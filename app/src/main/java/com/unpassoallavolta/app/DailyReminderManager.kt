@@ -38,26 +38,11 @@ object DailyReminderManager {
 
     fun handleBootReschedule(context: Context) {
         val appCtx = context.applicationContext
-        cleanupLegacyMedicineArtifactsOnce(appCtx)
         val config = DailyReminderStore.loadConfig(appCtx)
         if (config.enabled) {
             scheduleAll(appCtx, config)
         } else {
             config.items.forEach { cancelAllAlarmsForItem(appCtx, it) }
-        }
-    }
-
-    fun cleanupLegacyMedicineArtifactsOnce(context: Context) {
-        val appCtx = context.applicationContext
-        if (DailyReminderStore.isLegacyCleanupDone(appCtx)) return
-        try {
-            NotificationHelper.cleanupLegacyMedicineChannels(appCtx)
-            appCtx.deleteSharedPreferences("un_passo_medicine_store_v1")
-            appCtx.deleteSharedPreferences("un_passo_med_debug_log_v1")
-        } catch (t: Throwable) {
-            Log.w(TAG, "Legacy cleanup warning: ${t.message}")
-        } finally {
-            DailyReminderStore.markLegacyCleanupDone(appCtx)
         }
     }
 
