@@ -499,16 +499,6 @@ object AlarmScheduler {
     }
 
     /**
-     * Pure JVM-testable policy: determines whether in-window medicine notifications
-     * may be delivered immediately during a system reschedule.
-     * Only BOOT_COMPLETED restores active notifications cleared by device reboot.
-     * Clock/timezone changes, app updates, or permission changes never fire retroactive bursts.
-     */
-    internal fun shouldDeliverInWindowMedicinesOnReschedule(source: RescheduleTriggerSource): Boolean {
-        return source == RescheduleTriggerSource.BOOT_COMPLETED
-    }
-
-    /**
      * Pure JVM-testable staleness & deduplication gate for morning alarm and mood reminders.
      * Prevents stale RTC_WAKEUP alarms (e.g. fired immediately after advancing the system clock
      * by days or hours) and duplicate deliveries from triggering obsolete notifications.
@@ -665,12 +655,7 @@ object AlarmScheduler {
             cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_AFTERNOON, REQ_MOOD_AFTERNOON)
             cancelMoodSlot(context, AlarmReceiver.ACTION_MOOD_EVENING, REQ_MOOD_EVENING)
         }
-        val deliverInWindow = shouldDeliverInWindowMedicinesOnReschedule(source)
-        MedicineReminderManager.handleBootReschedule(
-            context,
-            isBoot = isBoot,
-            deliverInWindow = deliverInWindow
-        )
+        DailyReminderManager.handleBootReschedule(context)
     }
 
     /**

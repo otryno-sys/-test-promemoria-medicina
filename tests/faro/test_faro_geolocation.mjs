@@ -630,21 +630,21 @@ await runTest('G10 — Integrazione Kotlin: permesso = flusso interno temporaneo
 });
 
 await runTest('G11 — Informativa privacy IT + EN aggiornata (nessun background, nessun backup, revoca)', () => {
-  assert.ok(/Posizione \(facoltativa, solo tema/.test(privacy));
+  assert.ok(/Posizione \(facoltativa, solo temi/.test(privacy));
   assert.ok(/nessuna posizione viene rilevata in background/i.test(privacy));
   assert.ok(/non sono incluse nei backup/i.test(privacy));
   assert.ok(/Revoca consenso e cancella coordinate/.test(privacy));
-  assert.ok(/Optional location \(Il Faro theme only\)/.test(privacy));
+  assert.ok(/Optional location \(Il Faro &amp; Le Stagioni themes only\)/.test(privacy));
   assert.ok(/no background location/i.test(privacy));
   assert.ok(/never included in backups or exports/i.test(privacy));
-  assert.ok(/Revoke consent and delete coordinates/.test(privacy));
+  assert.ok(/revoke consent and delete coordinates/i.test(privacy));
   assert.ok(/<html lang="it">/.test(privacy) && /<\/html>/.test(privacy));
 });
 
 await runTest('G12 — Integrità index.html (script chiusi, funzioni chiave) e La Radice invariata', () => {
   assert.ok(indexHtml.trimEnd().endsWith('</html>'));
   assert.equal((indexHtml.match(/<script\b/g) || []).length, (indexHtml.match(/<\/script>/g) || []).length);
-  for (const fn of ['buildSelectedExportPayload', 'confirmPendingImport', 'initPinProtection', 'isAppCurrentlyLocked', 'syncNativeMedicineReminders', 'switchHomeTab']) {
+  for (const fn of ['buildSelectedExportPayload', 'confirmPendingImport', 'initPinProtection', 'isAppCurrentlyLocked', 'syncNativeDailyReminders', 'switchHomeTab']) {
     assert.ok(indexHtml.includes(`function ${fn}`), `function ${fn} present`);
   }
   new vm.Script(mainScript, { filename: 'index-main-script' });

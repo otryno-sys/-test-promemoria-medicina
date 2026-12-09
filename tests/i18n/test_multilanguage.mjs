@@ -162,7 +162,7 @@ test('M7: #view-guide has complete 5-language translations including bold Cura/R
     '🌿 Oggi',
     'Trovi un pensiero gentile per te e il pulsante per segnare come ti senti al mattino, al pomeriggio o alla sera.',
     '🍽️ Cura',
-    "Segna i piccoli gesti quotidiani (pasti, eventuali medicine, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare **Oggi mi concedo riposo** in alto.",
+    "Segna i piccoli gesti quotidiani (pasti, promemoria quotidiani, abitudini personali, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare **Oggi mi concedo riposo** in alto.",
     '🧱 Risorse',
     'Salva una cosa bella della giornata, le tue **ancore**, i **mattoncini** di cui sei fiero e guarda la **bacheca dei traguardi**.',
     '🧭 Percorso',
@@ -202,13 +202,12 @@ test('M8: Phase 1 static strings, #view-export strong note, placeholders, aria-l
     'Disattiva protezione',
     'Impedisce screenshot e registrazioni dello schermo per proteggere i tuoi contenuti personali.',
     '✨ Rivedi guida rapida sullo schermo',
-    '🔔 Suono, vibrazione e autorizzazioni promemoria',
-    '🛠️ Diagnostica promemoria (solo Debug · max 80 righe)',
-    'Mostra / Aggiorna',
-    'Copia log diagnostici',
-    'Pulisci',
-    '🗓️ Storico individuale somministrazioni',
-    'Pausa prevista oggi secondo lo schema impostato: nessun peso sulla percentuale di oggi.',
+    '🔔 I miei promemoria',
+    'Hai ricordato tutto! Ottimo lavoro',
+    '📝 Le mie abitudini',
+    '📝 Appunti personali',
+    'Contatto fidato',
+    'Acquisti non disponibili nella versione di test',
     '👁️ Anteprima: Il Faro (non salvato)',
     '🌅 Alba',
     '☀️ Giorno',
@@ -236,7 +235,8 @@ test('M8: Phase 1 static strings, #view-export strong note, placeholders, aria-l
   ];
   const phase1Ph = [
     'Cerca città (es. Roma, Milano, Córdoba, Tokyo...)',
-    'Es. Vitamina D, Eutirox...',
+    'Es. Bere acqua, Fare una pausa, Passeggiata...',
+    'Es. Camminata, Lettura, Acqua...',
     'PIN (4-6 numeri)'
   ];
   for (const lang of ['en', 'es', 'fr', 'de']) {

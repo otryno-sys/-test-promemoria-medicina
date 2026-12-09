@@ -47,16 +47,19 @@ class NativeStringsTest {
 
             assertTrue(NativeStrings.alarmChannelName(lang).isNotBlank())
             assertTrue(NativeStrings.moodChannelName(lang).isNotBlank())
-            assertTrue(NativeStrings.medicineChannelName(lang).isNotBlank())
+            assertTrue(NativeStrings.dailyRemindersChannelName(lang).isNotBlank())
+            assertTrue(NativeStrings.dailyRemindersChannelDesc(lang).isNotBlank())
             assertTrue(NativeStrings.morningGreeting(lang, "Alex").contains("Alex"))
             assertTrue(NativeStrings.turnOffAlarm(lang).isNotBlank())
             assertTrue(NativeStrings.moodMorningTitle(lang).isNotBlank())
             assertTrue(NativeStrings.moodAfternoonTitle(lang).isNotBlank())
             assertTrue(NativeStrings.moodEveningTitle(lang).isNotBlank())
-            assertTrue(NativeStrings.medicineReminderTitle(lang).isNotBlank())
-            assertTrue(NativeStrings.medicineDoseBodyV2(lang, "Vitamina D").contains("Vitamina D"))
-            assertTrue(NativeStrings.actionTaken(lang).isNotBlank())
-            assertTrue(NativeStrings.actionNotTaken(lang).isNotBlank())
+            assertTrue(NativeStrings.dailyReminderNotifTitle(lang, "Bere acqua").contains("Bere acqua"))
+            assertTrue(NativeStrings.dailyReminderNotifBody(lang).isNotBlank())
+            assertTrue(NativeStrings.dailyReminderActionDone(lang).isNotBlank())
+            assertTrue(NativeStrings.dailyReminderActionSnooze(lang).isNotBlank())
+            assertTrue(NativeStrings.dailyReminderActionDismiss(lang).isNotBlank())
+            assertTrue(NativeStrings.billingTestUnavailable(lang).isNotBlank())
             assertTrue(NativeStrings.biometricTitle(lang, true).isNotBlank())
             assertTrue(NativeStrings.biometricTitle(lang, false).isNotBlank())
             assertTrue(NativeStrings.biometricUsePin(lang).isNotBlank())
@@ -69,7 +72,8 @@ class NativeStringsTest {
         for (lang in listOf("en", "es", "fr", "de")) {
             assertNotEquals(NativeStrings.turnOffAlarm("it"), NativeStrings.turnOffAlarm(lang))
             assertNotEquals(NativeStrings.alarmChannelName("it"), NativeStrings.alarmChannelName(lang))
-            assertNotEquals(NativeStrings.actionTaken("it"), NativeStrings.actionTaken(lang))
+            assertNotEquals(NativeStrings.dailyReminderActionDone("it"), NativeStrings.dailyReminderActionDone(lang))
+            assertNotEquals(NativeStrings.billingTestUnavailable("it"), NativeStrings.billingTestUnavailable(lang))
         }
     }
 

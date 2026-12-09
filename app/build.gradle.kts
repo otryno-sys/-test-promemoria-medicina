@@ -11,16 +11,21 @@ android {
         applicationId = "com.unpassoallavolta.app.experimental"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "2.30-exp-i18n"
+        versionCode = 3201
+        versionName = "2.32-test.1"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
         create("release") {
-            storeFile = file("../release.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("KEY_ALIAS")
-            keyPassword = System.getenv("KEY_PASSWORD")
+            val expStorePath = System.getenv("EXP_KEYSTORE_FILE")
+            storeFile = if (!expStorePath.isNullOrBlank()) file(expStorePath) else file("../release.jks")
+            storePassword = System.getenv("EXP_KEYSTORE_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("EXP_KEY_ALIAS") ?: System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("EXP_KEY_PASSWORD") ?: System.getenv("KEY_PASSWORD")
         }
     }
 

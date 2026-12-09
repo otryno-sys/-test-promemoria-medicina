@@ -122,7 +122,7 @@ def main() -> int:
                 updateHomeLetterBanner();
                 renderAppearanceModeUI();
                 renderPaletteGrid();
-                renderMedicineScheduleSettings();
+                renderDailyRemindersSettingsUI();
                 renderAlarmUI();
                 renderEmergencyPresets('onb', '112');
                 openHistory();
@@ -153,10 +153,11 @@ def main() -> int:
                 const faroDirNE = window.FaroAstronomy.azimuthToCardinalDirection(45, l);
                 const faroMoon = window.FaroTheme.computeInteractiveMoonInfo(Date.UTC(2026, 6, 15, 14, 0, 0));
 
-                // Medicine V2 editor
-                openMedicineV2Editor(null);
-                const medEditorTitle = document.getElementById('med-v2-editor-title')?.textContent?.trim();
-                const medEditorPh = document.getElementById('med-v2-edit-name')?.placeholder;
+                // Daily Reminders editor (Strada B)
+                toggleDailyReminderEditor(null);
+                const remEditorTitle = document.getElementById('daily-rem-editor-title')?.textContent?.trim();
+                const remEditorPh = document.getElementById('daily-rem-input-title')?.placeholder;
+                closeDailyReminderEditor();
 
                 // PIN overlay
                 openPinOverlay('unlock');
@@ -172,7 +173,7 @@ def main() -> int:
                 const expHtml = buildReadableExportHtml({
                     categories: {
                         profile: { userProfile: { name: 'Alex' } },
-                        trophies: { 30: { unlockedAt: today }, therapy_7: { unlockedAt: today } },
+                        trophies: { 30: { unlockedAt: today }, reminder_days_1: { unlockedAt: today } },
                         futureLetters: [{ title: '', body: 'Hi', createdAt: today, unlockDate: today }]
                     }
                 });
@@ -181,6 +182,7 @@ def main() -> int:
                 // Coach & Breathing & Billing
                 const coach0 = getCoachSteps()[0]?.title + ' | ' + getCoachSteps()[0]?.body;
                 const tipMsg = getTipTestNotReadyMessage();
+                const expBillingMsg = getExperimentalBillingUnavailableMessage();
 
                 // Collect placeholders & aria-labels
                 const placeholders = Array.from(document.querySelectorAll('input[placeholder], textarea[placeholder]'))
@@ -196,7 +198,7 @@ def main() -> int:
                     weeklyTitle: document.getElementById('weekly-range-title')?.textContent?.trim(),
                     weeklyLbls: Array.from(document.querySelectorAll('#weekly-content-card .stat-lbl')).map(e => e.textContent.trim()),
                     trophyNames: Array.from(document.querySelectorAll('#trophy-full-grid .trophy-name')).map(e => e.textContent.trim()),
-                    therapyNames: Array.from(document.querySelectorAll('#therapy-trophy-full-grid .trophy-name')).map(e => e.textContent.trim()),
+                    reminderTrophyNames: Array.from(document.querySelectorAll('#reminder-trophy-full-grid .trophy-name')).map(e => e.textContent.trim()),
                     historyText: document.getElementById('history-list')?.textContent?.replace(/\\s+/g, ' ').trim().slice(0, 220),
                     appBtns: Array.from(document.querySelectorAll('#appearance-mode-segmented .appearance-opt-btn')).map(b => b.textContent.trim()),
                     appHelp: document.getElementById('lbl-appearance-help')?.textContent?.trim(),
@@ -206,9 +208,9 @@ def main() -> int:
                     presets: Array.from(document.querySelectorAll('#onb-emergency-presets button')).map(b => b.textContent.trim()),
                     faroPreviewTitle, faroPreviewPhases, faroSkyBtns, faroLocBtns, faroNavBtns,
                     faroCityMatch, faroCityEmpty, faroDirNE_phrase: faroDirNE?.phrase, faroMoon_title: faroMoon?.title,
-                    medEditorTitle, medEditorPh, pinTitle, pinSub,
+                    remEditorTitle, remEditorPh, pinTitle, pinSub,
                     expHasLangAttr: expHtml.includes('<html lang="' + l + '">'),
-                    expStrong, coach0, tipMsg,
+                    expStrong, coach0, tipMsg, expBillingMsg,
                     prog0: getProgressNote(0),
                     placeholders, ariaLabels
                 };

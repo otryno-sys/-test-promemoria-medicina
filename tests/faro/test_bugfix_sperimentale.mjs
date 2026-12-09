@@ -299,32 +299,27 @@ test('A8: Advancing date forward (leaving future history entries) and restoring 
   assert.ok(sb.__getStorage('day_v3_2026-12-20'), 'Future history key still untouched after restore');
 });
 
-// --- BUG C TESTS: CURA PRESENTATION ---
+// --- STRADA B CURA PRESENTATION TESTS ---
 
-test('C1: #card-medicine-adherence is hidden at presentation layer only, while data/logic and Storico giorni remain intact', () => {
-  assert.ok(
-    html.includes('#card-medicine-adherence.cura-hidden-presentation {\n      display: none !important;\n    }'),
-    'CSS presentation-only hide rule must exist'
-  );
-  assert.ok(
-    html.includes('<div id="card-medicine-adherence" class="card cura-hidden-presentation" style="display: none;" aria-hidden="true">'),
-    '#card-medicine-adherence must carry cura-hidden-presentation and aria-hidden=true'
-  );
-  // Internal IDs and functions must remain untouched
+test('C1: Strada B removes therapeutic/medicine cards and provides Daily Reminders + Personal Habits separate from Personal Goals', () => {
+  assert.ok(!html.includes('id="card-medicine-adherence"'), 'Legacy therapeutic adherence card must be removed');
+  assert.ok(!html.includes('id="card-medicine-therapies"'), 'Legacy medicine therapies card must be removed');
+  assert.ok(!html.includes('id="row-medicine"'), 'Legacy medicine row must be removed');
+  assert.ok(!html.includes('id="card-protection"'), 'Legacy alcohol/substances card must be removed');
   for (const id of [
-    'card-medicine-therapies',
-    'med-v2-today-list',
-    'row-medicine',
-    'adh-overall-box',
-    'adh-per-med-list',
-    'adh-history-med-filter',
-    'adh-history-list',
+    'card-daily-reminders',
+    'daily-reminders-today-list',
+    'daily-reminders-all-done-banner',
+    'card-personal-habits',
+    'personal-habits-list',
+    'custom-goals-container',
+    'reminder-trophies-board-card',
     'view-calendar'
   ]) {
-    assert.ok(html.includes(`id="${id}"`), `Required element id="${id}" must be preserved`);
+    assert.ok(html.includes(`id="${id}"`), `Required Strada B element id="${id}" must exist`);
   }
-  assert.ok(html.includes('function computeTherapeuticAdherenceStats('), 'computeTherapeuticAdherenceStats must remain intact');
-  assert.ok(html.includes('function renderTherapeuticAdherenceCard('), 'renderTherapeuticAdherenceCard must remain intact');
+  assert.ok(html.includes('function renderDailyRemindersCard('), 'renderDailyRemindersCard must exist');
+  assert.ok(html.includes('function renderPersonalHabitsCard('), 'renderPersonalHabitsCard must exist');
 });
 
 // --- BUG D TESTS: COLLAPSIBLE SETTINGS ---
@@ -387,16 +382,9 @@ test('D1: #view-settings has exactly 4 closed-by-default <details> accordions, S
     'settings-autolock-box',
     'settings-autolock-timeout',
     'settings-autolock-screen-off',
-    'toggle-track-alcol',
-    'toggle-track-sostanze',
-    'toggle-track-medicine',
-    'med-schedule-settings-box',
-    'med-v2-editor',
-    'med-v2-list',
-    'med-notif-settings-wrap',
-    'med-sound-enabled',
-    'med-vibration-enabled',
+    'toggle-daily-reminders-master',
     'settings-lang',
+    'tip-experimental-notice',
     'tip-price-tip_small',
     'tip-price-tip_medium',
     'tip-price-tip_large'

@@ -113,7 +113,7 @@
     <div class="badge">🌿 Un Passo Alla Volta</div>
     <h1>Informativa sulla Privacy</h1>
     <div class="meta">
-      <strong>Ultimo aggiornamento / Last updated:</strong> 7 dicembre 2026<br />
+      <strong>Ultimo aggiornamento / Last updated:</strong> 9 dicembre 2026<br />
       <strong>Titolare / Sviluppatore:</strong> Otryno — Contatto: <code>otryno@gmail.com</code>
     </div>
 
@@ -123,14 +123,14 @@
 
     <h2>1. Quali dati vengono inseriti nell'app</h2>
     <p>
-      Durante l'utilizzo dell'applicazione puoi inserire volontariamente informazioni personali e sensibili relative al tuo benessere quotidiano, tra cui:
+      Durante l'utilizzo dell'applicazione puoi inserire volontariamente informazioni personali relative alla tua organizzazione e routine quotidiana, tra cui:
     </p>
     <ul>
       <li>nome o appellativo, giorno e mese del compleanno, genere scelto per le frasi e lingua dell'interfaccia;</li>
-      <li>abitudini quotidiane, obiettivi personali, pasti, sonno/riposino, umore, cose belle della giornata, mattoncini, ancore, diario libero, lettere al futuro e appunti personali;</li>
-      <li><strong>terapie e promemoria medicinali</strong> (nomi delle terapie inseriti da te, orari delle dosi, frequenze, conferme giornaliere di assunzione o mancata assunzione) e, se attivati volontariamente nelle impostazioni, il <strong>monitoraggio personale di alcol o altre sostanze</strong>;</li>
-      <li>impostazioni dell'app (tema colore, modalità chiara/scura, sveglia mattutina e promemoria dell'umore, numeri di emergenza personalizzabili e contatto rapido SOS, preferenze di blocco tramite PIN, chiave personale di recupero o biometria);</li>
-      <li>eventuali foto o videomessaggi selezionati o registrati da te per la personalizzazione o i traguardi dell'app.</li>
+      <li>abitudini personali registrate liberamente, obiettivi personali, pasti, sonno/riposino, umore, cose belle della giornata, mattoncini, ancore, diario libero, lettere al futuro e appunti personali;</li>
+      <li><strong>promemoria quotidiani personalizzati</strong> (titolo, orario, frequenza e stato di completamento giornaliero per attività quotidiane non terapeutiche);</li>
+      <li>impostazioni dell'app (tema visivo, modalità chiara/scura, sveglia mattutina e promemoria dell'umore, numero di emergenza configurabile e contatto fidato scelto da te, preferenze di blocco tramite PIN, chiave personale di recupero o biometria);</li>
+      <li>eventuali foto o videomessaggi selezionati o registrati da te tramite le app di sistema del dispositivo per la personalizzazione o i traguardi dell'app.</li>
     </ul>
 
     <h2>2. Come vengono conservati i dati (Architettura locale)</h2>
@@ -138,15 +138,15 @@
       Tutti i dati inseriti e le impostazioni vengono salvati <strong>esclusivamente in locale sul tuo dispositivo</strong> tramite:
     </p>
     <ul>
-      <li><code>localStorage</code> della WebView per diario, statistiche, terapie, preferenze e impostazioni di sicurezza;</li>
+      <li><code>localStorage</code> della WebView per diario, statistiche, abitudini personali, promemoria quotidiani, preferenze e impostazioni di sicurezza;</li>
       <li><code>IndexedDB</code> locale del dispositivo per foto di sfondo e videomessaggi privati;</li>
-      <li><code>SharedPreferences</code> locali di Android esclusivamente per consentire il funzionamento affidabile di sveglia mattutina, promemoria dell'umore, orari/nomi dei promemoria medicinali e stato delle conferme dalle notifiche anche quando l'app è chiusa;</li>
+      <li><code>SharedPreferences</code> locali di Android esclusivamente per consentire il funzionamento affidabile di sveglia mattutina, promemoria dell'umore e promemoria quotidiani anche quando l'app è chiusa;</li>
       <li>file temporanei nella cache privata dell'app (esportazioni condivise e acquisizioni video) che vengono puliti automaticamente al riavvio dell'app.</li>
     </ul>
     <ul>
       <li>I dati non vengono inviati a server esterni gestiti dallo sviluppatore.</li>
       <li>Puoi esportare o ripristinare i tuoi dati in autonomia tramite le funzioni di backup/esportazione dell'app. I file di backup JSON o i report HTML generati vengono salvati o condivisi tramite gli strumenti che scegli tu e non includono foto/video salvati in <code>IndexedDB</code>, il PIN né le coordinate GPS.</li>
-      <li>L'archiviazione locale non è cifrata a livello di database personalizzato: il PIN, la chiave di recupero e la biometria proteggono l'accesso dall'interfaccia dell'app (con protezione <code>FLAG_SECURE</code> per schermate recenti e screenshot quando il PIN è attivo).</li>
+      <li>L'archiviazione locale non è cifrata a livello di database personalizzato: il PIN, la chiave di recupero e la biometria proteggono l'accesso dall'interfaccia dell'app (con protezione <code>FLAG_SECURE</code> per schermate recenti e screenshot quando attivata).</li>
     </ul>
 
     <h2>3. Blocco con PIN e autenticazione biometrica</h2>
@@ -156,20 +156,20 @@
 
     <h2>4. Contributi opzionali e Google Play Billing</h2>
     <p>
-      L'applicazione è gratuita e priva di pubblicità e tracker di terze parti. All'interno delle impostazioni è presente una funzione opzionale di supporto volontario (<em>Tip Jar</em>) tramite <strong>Google Play Billing Library</strong>.
+      L'applicazione è gratuita e priva di pubblicità e tracker di terze parti. All'interno delle impostazioni è presente una funzione opzionale di supporto volontario (<em>Tip Jar</em>) tramite <strong>Google Play Billing Library</strong> (nelle versioni sperimentali di test gli acquisti sono disabilitati).
     </p>
     <p>
       Le transazioni, i metodi di pagamento, le verifiche antifrode e le relative informazioni diagnostiche/di fatturazione sono gestiti direttamente da <strong>Google Play</strong> secondo le relative condizioni e informative sulla privacy (l'SDK Google Play Billing può scambiare con i server Google dati tecnici necessari al completamento e alla sicurezza dell'acquisto). Lo sviluppatore non riceve né conserva i dati della tua carta o delle credenziali di pagamento.
     </p>
 
-    <h2>5. Funzioni di chiamata, SMS e notifiche</h2>
+    <h2>5. Funzioni di chiamata, SMS, notifiche e permessi</h2>
     <p>
-      Le scorciatoie di chiamata o SMS (incluso il pulsante rapido per i numeri di emergenza — configurabili in base al proprio Paese, predefiniti 112/1522 — o per un contatto fidato salvato da te) avviano le applicazioni telefoniche o di messaggistica del dispositivo solo su tua azione esplicita. Le notifiche locali e la sveglia servono unicamente per i promemoria che imposti nell'app. Sulle schermate di blocco, le notifiche dei medicinali mostrano testo generico per tutelare la tua riservatezza.
+      Le scorciatoie di chiamata o SMS (incluso il pulsante rapido configurabile per il numero di emergenza — predefinito 112 — o per un contatto fidato salvato da te) avviano le applicazioni telefoniche o di messaggistica del dispositivo solo su tua azione esplicita. Le notifiche locali e la sveglia servono unicamente per i promemoria che imposti nell'app. L'app non dichiara permessi diretti per fotocamera o microfono: eventuali selezioni di file o registrazioni video avvengono tramite gli intent di sistema Android su tua iniziativa.
     </p>
 
-    <h2>6. Posizione (facoltativa, solo tema «Il Faro»)</h2>
+    <h2>6. Posizione (facoltativa, solo temi «Il Faro» e «Le Stagioni»)</h2>
     <p>
-      Il tema <em>Il Faro</em> può calcolare alba e tramonto reali per il luogo in cui ti trovi. La posizione è <strong>del tutto facoltativa</strong>: l'app non la richiede finché non scegli esplicitamente una modalità GPS nelle impostazioni del tema. Puoi scegliere tra:
+      I temi <em>Il Faro</em> e <em>Le Stagioni</em> possono calcolare alba, tramonto e posizione di Sole e Luna reali per il luogo in cui ti trovi. La posizione è <strong>del tutto facoltativa</strong>: l'app non la richiede finché non scegli esplicitamente una modalità GPS nelle impostazioni del tema. Puoi scegliere tra:
     </p>
     <ul>
       <li><strong>GPS una tantum</strong>: un singolo rilevamento, solo quando lo richiedi tu;</li>
@@ -177,7 +177,7 @@
       <li><strong>Città manuale</strong>: scegli una città da un catalogo offline, senza usare il GPS e senza alcun permesso.</li>
     </ul>
     <p>
-      Se scegli il GPS, Android ti chiede il permesso di posizione (approssimativa e/o precisa: puoi concedere anche solo quella approssimativa). Le coordinate sono usate solo sul dispositivo per calcolare il ciclo solare, vengono salvate solo localmente, <strong>non vengono mai inviate a server né condivise</strong> e <strong>non sono incluse nei backup/esportazioni</strong> (il backup può contenere solo la città scelta manualmente). Nessun servizio di terze parti o Google Play Services aggiuntivo è usato per la posizione.
+      Se scegli il GPS, Android ti chiede il permesso di posizione (approssimativa <code>ACCESS_COARSE_LOCATION</code> e/o precisa <code>ACCESS_FINE_LOCATION</code>: puoi concedere anche solo quella approssimativa). Le coordinate sono usate solo sul dispositivo per calcolare il ciclo solare e lunare, vengono salvate solo localmente, <strong>non vengono mai inviate a server né condivise</strong> e <strong>non sono incluse nei backup/esportazioni</strong> (il backup può contenere solo la città scelta manualmente). Nessun servizio di terze parti o Google Play Services aggiuntivo è usato per la posizione.
     </p>
     <p>
       Puoi in ogni momento passare alla città manuale o toccare «Revoca consenso e cancella coordinate»: le coordinate GPS salvate vengono cancellate subito. Il permesso di sistema può essere modificato dalle impostazioni Android. Se il permesso è negato o revocato, o i servizi di localizzazione sono disattivati, l'app mantiene l'ultima posizione valida (se presente) o la curva solare predefinita.
@@ -185,7 +185,7 @@
 
     <h2>7. Finalità non mediche</h2>
     <p>
-      <em>Un Passo Alla Volta</em> è uno strumento di organizzazione, riflessione e benessere personale. Non fornisce consulenza medica, diagnosi, prescrizioni o trattamenti sanitari e non sostituisce il parere di medici o professionisti della salute mentale. I promemoria medicinali sono un semplice ausilio organizzativo locale e non garantiscono la consegna in condizioni di risparmio energetico estremo o permessi negati.
+      <em>Un Passo Alla Volta</em> è uno strumento di organizzazione personale, riflessione e benessere quotidiano. Non fornisce consulenza medica, diagnosi, prescrizioni, monitoraggio terapeutico o trattamenti sanitari e non sostituisce il parere di medici o professionisti. I promemoria quotidiani sono un semplice ausilio organizzativo locale e non garantiscono la consegna in condizioni di risparmio energetico estremo o permessi negati.
     </p>
 
     <h2>8. Contatti</h2>
@@ -198,15 +198,15 @@
     <section lang="en">
       <h1>Privacy Policy (English Summary)</h1>
       <p>
-        <strong>Un Passo Alla Volta</strong> is an offline-first personal wellness and daily-routine app developed by Otryno (<code>otryno@gmail.com</code>). We do not operate proprietary backend servers and do not sell, profile, or share your personal entries.
+        <strong>Un Passo Alla Volta</strong> is an offline-first personal organization and daily-routine app developed by Otryno (<code>otryno@gmail.com</code>). We do not operate proprietary backend servers and do not sell, profile, or share your personal entries.
       </p>
       <ul>
-        <li><strong>Data you enter:</strong> profile preferences, daily habits, mood, diary notes, milestones, optional personal tracking of medicines (therapy names, dose times, adherence logs) and optional alcohol/substance tracking, emergency/SOS contacts, and photos/videos you choose to store locally.</li>
-        <li><strong>Local storage:</strong> stored exclusively on your device via WebView <code>localStorage</code>, <code>IndexedDB</code> (media), and Android <code>SharedPreferences</code> (needed for local alarms, mood notifications, and medicine reminders when the app is closed). Temporary export/video cache files are automatically cleaned on app startup.</li>
+        <li><strong>Data you enter:</strong> profile preferences, free-form personal habits, personal goals, meals, sleep, mood, diary notes, milestones, generic daily activity reminders (title, time, frequency), configurable emergency shortcut (default 112) and trusted contact, and photos/videos you choose to store locally.</li>
+        <li><strong>Local storage:</strong> stored exclusively on your device via WebView <code>localStorage</code>, <code>IndexedDB</code> (media), and Android <code>SharedPreferences</code> (needed for local alarms, mood notifications, and daily reminders when the app is closed). Temporary export/video cache files are automatically cleaned on app startup.</li>
         <li><strong>PIN, Biometrics &amp; Screen Protection:</strong> verified strictly on-device; PIN/recovery secrets are stored locally as PBKDF2-SHA256 hashes, and biometric authentication is handled solely by Android. Native screenshot/recents protection (<code>FLAG_SECURE</code>) can be configured in settings.</li>
-        <li><strong>Optional Tip Jar (Google Play Billing):</strong> the app is free and ad-free. Voluntary in-app contributions use Google Play Billing; Google processes payment and technical billing/fraud-prevention telemetry under Google's own privacy policy. The developer never sees your payment credentials.</li>
-        <li><strong>Optional location (Il Faro theme only):</strong> the app never asks for location until you explicitly choose a GPS mode in the theme settings: <em>GPS once</em> (a single fix on request), <em>GPS every 24 hours</em> (a single fix when you open the app or return to it, at most once per 24 hours; no continuous tracking and <strong>no background location</strong>, the background-location permission is never requested), or <em>Manual city</em> (offline catalogue, no permission). Android's approximate or precise location is supported. Coordinates are used only on-device to compute sunrise/sunset, stored only locally, <strong>never sent to any server</strong> and <strong>never included in backups or exports</strong> (only a manually chosen city may be). You can switch to manual city or tap “Revoke consent and delete coordinates” at any time to delete stored coordinates immediately; system permission can be changed in Android settings.</li>
-        <li><strong>Non-medical notice:</strong> this app is a personal organization tool and does not provide medical advice, diagnosis, or treatment.</li>
+        <li><strong>Optional Tip Jar (Google Play Billing):</strong> the app is free and ad-free. Voluntary in-app contributions use Google Play Billing (disabled in experimental test builds); Google processes payment and technical billing/fraud-prevention telemetry under Google's own privacy policy. The developer never sees your payment credentials.</li>
+        <li><strong>Optional location (Il Faro &amp; Le Stagioni themes only):</strong> the app never asks for location until you explicitly choose a GPS mode in the theme settings: <em>GPS once</em> (a single fix on request), <em>GPS every 24 hours</em> (a single fix when you open the app or return to it, at most once per 24 hours; no continuous tracking and <strong>no background location</strong>, the background-location permission is never requested), or <em>Manual city</em> (offline catalogue, no permission). Android's approximate or precise location is supported. Coordinates are used only on-device for solar/lunar calculations, stored only locally, <strong>never sent to any server</strong> and <strong>never included in backups or exports</strong>. You can revoke consent and delete coordinates at any time.</li>
+        <li><strong>Non-medical notice:</strong> this app is a personal organization tool and does not provide medical advice, therapy tracking, diagnosis, or treatment.</li>
       </ul>
     </section>
 
@@ -215,15 +215,15 @@
     <section lang="es">
       <h1>Política de Privacidad (Resumen en Español)</h1>
       <p>
-        <strong>Un Passo Alla Volta</strong> es una aplicación de bienestar personal y rutina diaria diseñada para funcionar sin conexión, desarrollada por Otryno (<code>otryno@gmail.com</code>). No utilizamos servidores propios ni vendemos, perfilamos o compartimos tus datos personales.
+        <strong>Un Passo Alla Volta</strong> es una aplicación de organización personal y rutina diaria diseñada para funcionar sin conexión, desarrollada por Otryno (<code>otryno@gmail.com</code>). No utilizamos servidores propios ni vendemos, perfilamos o compartimos tus datos personales.
       </p>
       <ul>
-        <li><strong>Datos que introduces:</strong> preferencias de perfil e idioma, hábitos diarios, estado de ánimo, diario, metas, seguimiento personal opcional de medicamentos (nombres de terapias, horarios, confirmaciones) y seguimiento opcional de alcohol o sustancias, contactos de emergencia/SOS y fotos o vídeos guardados localmente.</li>
-        <li><strong>Almacenamiento local:</strong> todos los datos permanecen exclusivamente en tu dispositivo mediante <code>localStorage</code> de WebView, <code>IndexedDB</code> (archivos multimedia) y <code>SharedPreferences</code> de Android (necesario para despertador, recordatorios de ánimo y avisos de medicamentos con la app cerrada). Los archivos temporales de exportación/vídeo se eliminan automáticamente al iniciar la app.</li>
+        <li><strong>Datos que introduces:</strong> preferencias de perfil e idioma, hábitos personales libres, metas personales, comidas, sueño, estado de ánimo, diario, logros, recordatorios cotidianos genéricos (título, hora y frecuencia), acceso directo de emergencia configurable (112 por defecto), contacto de confianza y fotos o vídeos guardados localmente.</li>
+        <li><strong>Almacenamiento local:</strong> todos los datos permanecen exclusivamente en tu dispositivo mediante <code>localStorage</code> de WebView, <code>IndexedDB</code> (archivos multimedia) y <code>SharedPreferences</code> de Android (necesario para despertador, recordatorios de ánimo y recordatorios cotidianos con la app cerrada). Los archivos temporales de exportación/vídeo se eliminan automáticamente al iniciar la app.</li>
         <li><strong>PIN, biometría y protección de pantalla:</strong> verificados íntegramente en el dispositivo; el PIN y las claves de recuperación se guardan como hashes PBKDF2-SHA256 locales y la biometría la gestiona únicamente Android. La protección nativa frente a capturas y apps recientes (<code>FLAG_SECURE</code>) es configurable en los ajustes.</li>
-        <li><strong>Aportaciones voluntarias (Google Play Billing):</strong> la app es gratuita y sin anuncios. Las contribuciones opcionales usan Google Play Billing; Google gestiona el pago según su propia política de privacidad y el desarrollador nunca accede a tus credenciales de pago.</li>
-        <li><strong>Ubicación opcional (solo tema «Il Faro»):</strong> la app nunca solicita ubicación salvo elección explícita de un modo GPS: <em>GPS una vez</em>, <em>GPS cada 24 horas</em> (una única lectura en primer plano tras al menos 24 horas; sin seguimiento continuo ni <strong>ubicación en segundo plano</strong>) o <em>Ciudad manual</em> (catálogo sin conexión, sin permisos). Las coordenadas se usan solo en el dispositivo para calcular amanecer y atardecer, <strong>nunca se envían a servidores</strong> ni se incluyen en copias de seguridad o exportaciones. Puedes revocar el consentimiento y borrar las coordenadas en cualquier momento.</li>
-        <li><strong>Aviso no médico:</strong> esta aplicación es una herramienta de organización personal y no ofrece consejo médico, diagnóstico ni tratamiento.</li>
+        <li><strong>Aportaciones voluntarias (Google Play Billing):</strong> la app es gratuita y sin anuncios. Las contribuciones opcionales usan Google Play Billing (deshabilitado en versiones de prueba); Google gestiona el pago según su propia política de privacidad y el desarrollador nunca accede a tus credenciales de pago.</li>
+        <li><strong>Ubicación opcional (solo temas «Il Faro» y «Le Stagioni»):</strong> la app nunca solicita ubicación salvo elección explícita de un modo GPS: <em>GPS una vez</em>, <em>GPS cada 24 horas</em> (una única lectura en primer plano tras al menos 24 horas; sin seguimiento continuo ni <strong>ubicación en segundo plano</strong>) o <em>Ciudad manual</em> (catálogo sin conexión, sin permisos). Las coordenadas se usan solo en el dispositivo para cálculos solares y lunares, <strong>nunca se envían a servidores</strong> ni se incluyen en copias de seguridad o exportaciones. Puedes revocar el consentimiento y borrar las coordenadas en cualquier momento.</li>
+        <li><strong>Aviso no médico:</strong> esta aplicación es una herramienta de organización personal y no ofrece consejo médico, seguimiento terapéutico, diagnóstico ni tratamiento.</li>
       </ul>
     </section>
 
@@ -232,15 +232,15 @@
     <section lang="fr">
       <h1>Politique de Confidentialité (Résumé en Français)</h1>
       <p>
-        <strong>Un Passo Alla Volta</strong> est une application de bien-être personnel et de routine quotidienne conçue pour fonctionner hors ligne, développée par Otryno (<code>otryno@gmail.com</code>). Nous n'exploitons aucun serveur propriétaire et ne vendons, ne profilons ni ne partageons vos données personnelles.
+        <strong>Un Passo Alla Volta</strong> est une application d'organisation personnelle et de routine quotidienne conçue pour fonctionner hors ligne, développée par Otryno (<code>otryno@gmail.com</code>). Nous n'exploitons aucun serveur propriétaire et ne vendons, ne profilons ni ne partageons vos données personnelles.
       </p>
       <ul>
-        <li><strong>Données saisies :</strong> préférences de profil et de langue, habitudes quotidiennes, humeur, journal, étapes, suivi personnel facultatif des médicaments (noms des traitements, horaires, confirmations) et suivi facultatif d'alcool ou de substances, contacts d'urgence/SOS ainsi que photos ou vidéos enregistrées localement.</li>
-        <li><strong>Stockage local :</strong> toutes les données restent exclusivement sur votre appareil via <code>localStorage</code> de la WebView, <code>IndexedDB</code> (médias) et <code>SharedPreferences</code> d'Android (nécessaires au réveil, aux rappels d'humeur et aux rappels de médicaments lorsque l'application est fermée). Les fichiers temporaires d'export ou de vidéo sont nettoyés automatiquement au démarrage.</li>
+        <li><strong>Données saisies :</strong> préférences de profil et de langue, habitudes personnelles libres, objectifs personnels, repas, sommeil, humeur, journal, étapes, rappels quotidiens génériques (titre, heure, fréquence), raccourci d'appel d'urgence configurable (112 par défaut), contact de confiance ainsi que photos ou vidéos enregistrées localement.</li>
+        <li><strong>Stockage local :</strong> toutes les données restent exclusivement sur votre appareil via <code>localStorage</code> de la WebView, <code>IndexedDB</code> (médias) et <code>SharedPreferences</code> d'Android (nécessaires au réveil, aux rappels d'humeur et aux rappels quotidiens lorsque l'application est fermée). Les fichiers temporaires d'export ou de vidéo sont nettoyés automatiquement au démarrage.</li>
         <li><strong>Code PIN, biométrie et protection d'écran :</strong> vérifiés entièrement sur l'appareil ; le PIN et les clés de récupération sont stockés localement sous forme de hachages PBKDF2-SHA256 et la biométrie est gérée exclusivement par Android. La protection native contre les captures d'écran et l'aperçu des applications récentes (<code>FLAG_SECURE</code>) est configurable dans les paramètres.</li>
-        <li><strong>Soutien volontaire (Google Play Billing) :</strong> l'application est gratuite et sans publicité. Les contributions facultatives passent par Google Play Billing selon la politique de confidentialité de Google ; le développeur ne reçoit jamais vos identifiants de paiement.</li>
-        <li><strong>Localisation facultative (thème « Il Faro » uniquement) :</strong> l'application ne demande jamais la position tant que vous ne choisissez pas explicitement un mode GPS : <em>GPS ponctuel</em>, <em>GPS toutes les 24 heures</em> (une seule mesure au premier plan après au moins 24 heures ; aucun suivi continu et <strong>aucune localisation en arrière-plan</strong>) ou <em>Ville manuelle</em> (catalogue hors ligne, sans autorisation). Les coordonnées servent uniquement sur l'appareil au calcul du lever et du coucher du soleil, <strong>ne sont jamais envoyées à un serveur</strong> et ne figurent jamais dans les sauvegardes ni exports. Vous pouvez révoquer votre consentement et supprimer immédiatement les coordonnées à tout moment.</li>
-        <li><strong>Avis non médical :</strong> cette application est un outil d'organisation personnelle et ne fournit ni avis médical, ni diagnostic, ni traitement.</li>
+        <li><strong>Soutien volontaire (Google Play Billing) :</strong> l'application est gratuite et sans publicité. Les contributions facultatives passent par Google Play Billing (désactivé dans les versions de test) selon la politique de confidentialité de Google ; le développeur ne reçoit jamais vos identifiants de paiement.</li>
+        <li><strong>Localisation facultative (thèmes « Il Faro » et « Le Stagioni » uniquement) :</strong> l'application ne demande jamais la position tant que vous ne choisissez pas explicitement un mode GPS : <em>GPS ponctuel</em>, <em>GPS toutes les 24 heures</em> (une seule mesure au premier plan après au moins 24 heures ; aucun suivi continu et <strong>aucune localisation en arrière-plan</strong>) ou <em>Ville manuelle</em> (catalogue hors ligne, sans autorisation). Les coordonnées servent uniquement sur l'appareil au calcul solaire et lunaire, <strong>ne sont jamais envoyées à un serveur</strong> et ne figurent jamais dans les sauvegardes ni exports. Vous pouvez révoquer votre consentement et supprimer immédiatement les coordonnées à tout moment.</li>
+        <li><strong>Avis non médical :</strong> cette application est un outil d'organisation personnelle et ne fournit ni avis médical, ni suivi thérapeutique, ni diagnostic, ni traitement.</li>
       </ul>
     </section>
 
@@ -249,15 +249,15 @@
     <section lang="de">
       <h1>Datenschutzerklärung (Zusammenfassung auf Deutsch)</h1>
       <p>
-        <strong>Un Passo Alla Volta</strong> ist eine Offline-App für persönliches Wohlbefinden und Tagesroutinen, entwickelt von Otryno (<code>otryno@gmail.com</code>). Wir betreiben keine eigenen Server und verkaufen, profilieren oder teilen keine personenbezogenen Daten.
+        <strong>Un Passo Alla Volta</strong> ist eine Offline-App für persönliche Organisation und Tagesroutinen, entwickelt von Otryno (<code>otryno@gmail.com</code>). Wir betreiben keine eigenen Server und verkaufen, profilieren oder teilen keine personenbezogenen Daten.
       </p>
       <ul>
-        <li><strong>Von dir eingegebene Daten:</strong> Profil- und Spracheinstellungen, tägliche Gewohnheiten, Stimmung, Tagebuch, Meilensteine, optionale persönliche Medikamentenverfolgung (Therapienamen, Einnahmezeiten, Bestätigungen) sowie optionale Alkohol-/Substanzverfolgung, Notfall-/SOS-Kontakte und lokal gespeicherte Fotos oder Videos.</li>
-        <li><strong>Lokale Speicherung:</strong> Alle Daten verbleiben ausschließlich auf deinem Gerät in WebView-<code>localStorage</code>, <code>IndexedDB</code> (Medien) und Android-<code>SharedPreferences</code> (erforderlich für Wecker, Stimmungserinnerungen und Medikamentenerinnerungen bei geschlossener App). Temporäre Export- und Videodateien werden beim App-Start automatisch gelöscht.</li>
+        <li><strong>Von dir eingegebene Daten:</strong> Profil- und Spracheinstellungen, frei erfasste persönliche Gewohnheiten, persönliche Ziele, Mahlzeiten, Schlaf, Stimmung, Tagebuch, Meilensteine, allgemeine tägliche Aktivitätserinnerungen (Titel, Uhrzeit, Häufigkeit), konfigurierbare Notruf-Kurzwahl (Standard 112), Vertrauenskontakt und lokal gespeicherte Fotos oder Videos.</li>
+        <li><strong>Lokale Speicherung:</strong> Alle Daten verbleiben ausschließlich auf deinem Gerät in WebView-<code>localStorage</code>, <code>IndexedDB</code> (Medien) und Android-<code>SharedPreferences</code> (erforderlich für Wecker, Stimmungserinnerungen und tägliche Erinnerungen bei geschlossener App). Temporäre Export- und Videodateien werden beim App-Start automatisch gelöscht.</li>
         <li><strong>PIN, Biometrie &amp; Bildschirmschutz:</strong> Die Prüfung erfolgt vollständig auf dem Gerät; PIN und Wiederherstellungsschlüssel werden lokal als PBKDF2-SHA256-Hashes gespeichert, die Biometrie wird ausschließlich von Android verwaltet. Der native Screenshot- und App-Vorschau-Schutz (<code>FLAG_SECURE</code>) lässt sich in den Einstellungen steuern.</li>
-        <li><strong>Freiwillige Unterstützung (Google Play Billing):</strong> Die App ist kostenlos und werbefrei. Optionale Beiträge laufen über Google Play Billing gemäß den Datenschutzbestimmungen von Google; der Entwickler erhält niemals Zahlungsdaten.</li>
-        <li><strong>Optionale Standortnutzung (nur Thema „Il Faro“):</strong> Die App fragt niemals nach dem Standort, solange du keinen GPS-Modus wählst: <em>Einmaliges GPS</em>, <em>GPS alle 24 Stunden</em> (eine einzelne Abfrage im Vordergrund nach mindestens 24 Stunden; kein Dauer-Tracking und <strong>kein Hintergrundstandort</strong>) oder <em>Manuelle Stadt</em> (Offline-Katalog, ohne Berechtigung). Koordinaten werden nur lokal auf dem Gerät für Sonnenauf- und -untergang verwendet, <strong>niemals an Server gesendet</strong> und niemals in Backups oder Exporte aufgenommen. Einwilligung und gespeicherte Koordinaten können jederzeit sofort gelöscht werden.</li>
-        <li><strong>Kein medizinisches Produkt:</strong> Diese App dient der persönlichen Organisation und ersetzt weder medizinische Beratung noch Diagnose oder Behandlung.</li>
+        <li><strong>Freiwillige Unterstützung (Google Play Billing):</strong> Die App ist kostenlos und werbefrei. Optionale Beiträge laufen über Google Play Billing (in experimentellen Testversionen deaktiviert) gemäß den Datenschutzbestimmungen von Google; der Entwickler erhält niemals Zahlungsdaten.</li>
+        <li><strong>Optionale Standortnutzung (nur Themen „Il Faro“ und „Le Stagioni“):</strong> Die App fragt niemals nach dem Standort, solange du keinen GPS-Modus wählst: <em>Einmaliges GPS</em>, <em>GPS alle 24 Stunden</em> (eine einzelne Abfrage im Vordergrund nach mindestens 24 Stunden; kein Dauer-Tracking und <strong>kein Hintergrundstandort</strong>) oder <em>Manuelle Stadt</em> (Offline-Katalog, ohne Berechtigung). Koordinaten werden nur lokal auf dem Gerät für Sonnen- und Mondberechnungen verwendet, <strong>niemals an Server gesendet</strong> und niemals in Backups oder Exporte aufgenommen. Einwilligung und gespeicherte Koordinaten können jederzeit sofort gelöscht werden.</li>
+        <li><strong>Kein medizinisches Produkt:</strong> Diese App dient der persönlichen Organisation und bietet weder medizinische Beratung noch Therapieüberwachung, Diagnose oder Behandlung.</li>
       </ul>
     </section>
 

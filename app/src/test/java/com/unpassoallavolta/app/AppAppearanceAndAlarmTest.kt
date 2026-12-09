@@ -469,17 +469,14 @@ class AppAppearanceAndAlarmTest {
             morningAllCodes.toSet().size
         )
 
-        // All Notification IDs across Morning Alarm, Mood, Medicine v1, and Medicine v2
+        // All Notification IDs across Morning Alarm, Mood, and Daily Reminders
         val notifIds = mutableSetOf<Int>()
         assertTrue(notifIds.add(NotificationHelper.NOTIF_ID_ALARM))
         for (moodNotifId in listOf(2001, 2002, 2003)) {
             assertTrue("Mood notifId $moodNotifId collided", notifIds.add(moodNotifId))
         }
-        for (v1NotifId in 3000..3069) {
-            assertTrue("Medicine v1 notifId $v1NotifId collided", notifIds.add(v1NotifId))
-        }
-        for (v2NotifId in 20000..20699) {
-            assertTrue("Medicine v2 notifId $v2NotifId collided", notifIds.add(v2NotifId))
+        for (dailyNotifId in DailyReminderEngine.NOTIF_ID_BASE until (DailyReminderEngine.NOTIF_ID_BASE + 1900)) {
+            assertTrue("Daily reminder notifId $dailyNotifId collided", notifIds.add(dailyNotifId))
         }
 
         // All Broadcast PendingIntent request codes across all subsystems
@@ -497,14 +494,9 @@ class AppAppearanceAndAlarmTest {
         for (code in morningBroadcasts + moodBroadcasts) {
             assertTrue("Broadcast reqCode $code collided", broadcastReqCodes.add(code))
         }
-        for (code in 3000..3069) assertTrue(broadcastReqCodes.add(code)) // Med v1 trigger
-        for (code in 3100..3169) assertTrue(broadcastReqCodes.add(code)) // Med v1 expire
-        for (code in 4100..4169) assertTrue(broadcastReqCodes.add(code)) // Med v1 YES
-        for (code in 4200..4269) assertTrue(broadcastReqCodes.add(code)) // Med v1 NO
-        for (code in 10000..10035) assertTrue(broadcastReqCodes.add(code)) // Med v2 trigger
-        for (code in 11000..11035) assertTrue(broadcastReqCodes.add(code)) // Med v2 expire
-        for (code in 40000..40699) assertTrue(broadcastReqCodes.add(code)) // Med v2 YES
-        for (code in 50000..50699) assertTrue(broadcastReqCodes.add(code)) // Med v2 NO
+        for (code in DailyReminderEngine.REQ_CODE_BASE until (DailyReminderEngine.REQ_CODE_BASE + DailyReminderEngine.REQ_CODE_RANGE)) {
+            assertTrue("Daily reminder reqCode $code collided", broadcastReqCodes.add(code))
+        }
 
         // All Activity PendingIntent request codes across all subsystems
         val activityReqCodes = mutableSetOf<Int>()
@@ -515,8 +507,6 @@ class AppAppearanceAndAlarmTest {
         )) {
             assertTrue("Activity reqCode $code collided", activityReqCodes.add(code))
         }
-        for (code in 4000..4069) assertTrue(activityReqCodes.add(code)) // Med v1 open
-        for (code in 30000..30699) assertTrue(activityReqCodes.add(code)) // Med v2 open
 
         // Verify deleteIntent code 1003 is strictly distinct from stop action 1002 and open 1001
         assertEquals(1001, NotificationHelper.REQ_MORNING_OPEN)
@@ -941,15 +931,6 @@ class AppAppearanceAndAlarmTest {
             ScheduledTriggerDecision.SKIP_EXPIRED,
             AlarmScheduler.evaluateScheduledAlarmTrigger(true, scheduledRome, nowNy, null, 8, 0, ny)
         )
-    }
-
-    @Test
-    fun rescheduleTriggerSource_onlyBootCompletedAllowsInWindowMedicineDelivery() {
-        assertTrue(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.BOOT_COMPLETED))
-        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.TIME_CHANGED))
-        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.TIMEZONE_CHANGED))
-        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.PACKAGE_REPLACED))
-        assertFalse(AlarmScheduler.shouldDeliverInWindowMedicinesOnReschedule(RescheduleTriggerSource.EXACT_ALARM_PERMISSION_CHANGED))
     }
 }
 

@@ -13,11 +13,11 @@ on:
       release_title:
         description: 'Pre-Release title'
         required: false
-        default: 'Experimental Debug APK (Test Promemoria Medicinali)'
+        default: 'Un Passo Alla Volta – Test (Experimental APK)'
       apk_filename:
         description: 'Attached APK filename'
         required: false
-        default: 'un-passo-alla-volta-experimental-debug.apk'
+        default: 'un-passo-alla-volta-experimental.apk'
       target_ref:
         description: 'Optional exact commit SHA to build and tag'
         required: false
@@ -74,17 +74,17 @@ jobs:
             "build-tools;36.0.0" \
             "platform-tools"
 
-      - name: Run unit tests and build Debug APK
+      - name: Run unit tests and build Experimental APK
         run: |
           gradle testDebugUnitTest assembleDebug --no-daemon
 
-      - name: Verify Debug APK, package name, and signature
+      - name: Verify Experimental APK, package name, and signature
         env:
-          APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental-debug.apk' }}
+          APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental.apk' }}
         run: |
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -s "$APK_PATH" ]; then
-            echo "ERROR: Debug APK not found or empty at $APK_PATH"
+            echo "ERROR: APK not found or empty at $APK_PATH"
             exit 1
           fi
 
@@ -98,10 +98,13 @@ jobs:
           BADGING=$("$AAPT2" dump badging "$APK_PATH")
           echo "$BADGING" | head -n 5
 
-          if ! echo "$BADGING" | grep -qE "package: name='com\.unpassoallavolta\.app(\.experimental)?'"; then
-            echo "ERROR: Unexpected package name (expected com.unpassoallavolta.app or com.unpassoallavolta.app.experimental)"
+          if ! echo "$BADGING" | grep -qE "package: name='com\.unpassoallavolta\.app\.experimental'"; then
+            echo "ERROR: Unexpected package name (expected com.unpassoallavolta.app.experimental)"
             exit 1
           fi
+
+          VER_CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -n 1)
+          VER_NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)
 
           SIGN_INFO=$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")
           echo "$SIGN_INFO"
@@ -110,26 +113,28 @@ jobs:
 
           echo "CERT_SHA256=$CERT_SHA256" >> "$GITHUB_ENV"
           echo "APK_SHA256=$APK_SHA256" >> "$GITHUB_ENV"
+          echo "VER_CODE=$VER_CODE" >> "$GITHUB_ENV"
+          echo "VER_NAME=$VER_NAME" >> "$GITHUB_ENV"
 
-          echo "OK: Verified Debug APK, package name com.unpassoallavolta.app, and Debug signature"
+          echo "OK: Verified Experimental APK com.unpassoallavolta.app.experimental (${VER_NAME} / ${VER_CODE})"
           cp "$APK_PATH" "$APK_FILENAME"
           ls -lh "$APK_FILENAME"
 
-      - name: Upload Debug APK artifact
+      - name: Upload Experimental APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.release_tag || 'un-passo-alla-volta-experimental-debug-apk' }}
+          name: ${{ inputs.release_tag || 'un-passo-alla-volta-experimental-apk' }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Experimental Pre-Release with Debug APK
+      - name: Publish Experimental Pre-Release with APK
         if: ${{ inputs.publish_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || 'experimental-debug-latest' }}
-          TITLE: ${{ inputs.release_title || 'Experimental Debug APK (Test Promemoria Medicinali)' }}
-          APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental-debug.apk' }}
+          TITLE: ${{ inputs.release_title || 'Un Passo Alla Volta – Test (Experimental APK)' }}
+          APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental.apk' }}
           TARGET_COMMIT: ${{ inputs.target_ref || github.sha }}
         run: |
           APP_COMMIT=$(git log -n 1 --format=%h -- app/)
@@ -137,13 +142,13 @@ jobs:
           NOTES=$(cat <<EOF
           ⚠️ **PRE-RELEASE SPERIMENTALE — SOLO PER TEST**
 
-          - **Tipo build**: Android Debug APK (firmata esclusivamente con chiave Debug standard di Android, nessun certificato/secret di produzione).
-          - **Package name verificato**: \`com.unpassoallavolta.app\` (\`versionCode=24\`, \`versionName=2.24\`)
+          - **Tipo build**: Android Experimental APK (nessun certificato/secret di produzione).
+          - **Package name verificato**: \`com.unpassoallavolta.app.experimental\` (\`versionCode=${VER_CODE}\`, \`versionName=${VER_NAME}\`)
           - **Commit codice applicazione**: \`${APP_COMMIT}\`
           - **Commit compilato**: \`${BUILT_COMMIT}\`
           - **Repository**: sperimentale \`otryno-sys/-test-promemoria-medicina\`
           - **SHA-256 file APK**: \`${APK_SHA256}\`
-          - **SHA-256 certificato Debug**: \`${CERT_SHA256}\`
+          - **SHA-256 certificato**: \`${CERT_SHA256}\`
 
           Scarica direttamente il file \`${APK_FILENAME}\` qui sotto per installarlo sul telefono di test.
           EOF

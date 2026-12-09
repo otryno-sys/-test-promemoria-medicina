@@ -132,20 +132,20 @@ object NativeStrings {
         else -> "Promemoria gentili per annotare come ti senti"
     }
 
-    fun medicineChannelName(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Medicine Reminders"
-        "es" -> "Recordatorios de medicamentos"
-        "fr" -> "Rappels de médicaments"
-        "de" -> "Medikamentenerinnerungen"
-        else -> "Promemoria Medicinali"
+    fun dailyRemindersChannelName(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "My Reminders"
+        "es" -> "Mis recordatorios"
+        "fr" -> "Mes rappels"
+        "de" -> "Meine Erinnerungen"
+        else -> "I miei promemoria"
     }
 
-    fun medicineChannelDesc(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Medication reminders with Taken / Not taken confirmation"
-        "es" -> "Recordatorios de medicamentos con confirmación Tomada / No tomada"
-        "fr" -> "Rappels de médicaments avec confirmation Pris / Non pris"
-        "de" -> "Medikamentenerinnerungen mit Bestätigung Eingenommen / Nicht eingenommen"
-        else -> "Promemoria terapie con conferma Assunta / Non assunta"
+    fun dailyRemindersChannelDesc(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "Personal reminders for everyday activities"
+        "es" -> "Recordatorios personales para tus actividades diarias"
+        "fr" -> "Rappels personnels pour tes activités du quotidien"
+        "de" -> "Persönliche Erinnerungen für alltägliche Aktivitäten"
+        else -> "Promemoria personali per le tue attività quotidiane"
     }
 
     // --- Morning Alarm Notification & Lockscreen Activity ---
@@ -249,88 +249,51 @@ object NativeStrings {
         else -> "Come ti senti stasera? Annota un pensiero prima di riposare."
     }
 
-    // --- Medicine Notifications (v1 & v2) ---
-    fun medicineReminderTitle(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Medicine reminder"
-        "es" -> "Recordatorio de medicamento"
-        "fr" -> "Rappel de médicament"
-        "de" -> "Medikamentenerinnerung"
-        else -> "Promemoria medicina"
+    // --- Daily Personal Reminders («I miei promemoria») ---
+    fun dailyReminderNotifTitle(lang: String, title: String): String {
+        val clean = title.trim()
+        if (clean.isNotEmpty()) return clean
+        return dailyRemindersChannelName(lang)
     }
 
-    fun medicineUnlockToConfirm(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Unlock to confirm your dose"
-        "es" -> "Desbloquea para confirmar tu dosis"
-        "fr" -> "Déverrouille pour confirmer ta dose"
-        "de" -> "Entsperren, um deine Dosis zu bestätigen"
-        else -> "Sblocca per confermare la dose"
+    fun dailyReminderNotifBody(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "A gentle reminder for your day. Mark it done or snooze for later."
+        "es" -> "Un pequeño recordatorio para tu día. Márcalo como hecho o pospónlo."
+        "fr" -> "Un petit rappel pour ta journée. Marque-le comme fait ou reporte-le."
+        "de" -> "Eine kleine Erinnerung für deinen Tag. Als erledigt markieren oder später erinnern."
+        else -> "Un piccolo promemoria per la tua giornata. Segnalo come fatto o rimandalo."
     }
 
-    fun medicineDoseTitleV1(lang: String, doseNumber: Int, totalDoses: Int, timeHHMM: String): String {
-        val base = medicineReminderTitle(lang)
-        if (totalDoses <= 1) return "$base ($timeHHMM)"
-        val doseWord = when (normalizeLang(lang)) {
-            "es" -> "Dosis"
-            "de" -> "Dosis"
-            else -> "Dose"
-        }
-        return "$base · $doseWord $doseNumber ($timeHHMM)"
+    fun dailyReminderActionDone(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "Done"
+        "es" -> "Hecho"
+        "fr" -> "Fait"
+        "de" -> "Erledigt"
+        else -> "Fatto"
     }
 
-    fun medicineDoseTitleV2(lang: String, medName: String, doseNumber: Int, totalDoses: Int, timeHHMM: String): String {
-        if (totalDoses <= 1) return "$medName ($timeHHMM)"
-        val doseWord = when (normalizeLang(lang)) {
-            "es" -> "Dosis"
-            "de" -> "Dosis"
-            else -> "Dose"
-        }
-        return "$medName · $doseWord $doseNumber ($timeHHMM)"
+    fun dailyReminderActionSnooze(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "Snooze"
+        "es" -> "Posponer"
+        "fr" -> "Reporter"
+        "de" -> "Später"
+        else -> "Rimanda"
     }
 
-    fun medicineDoseBodyV1(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Did you take this dose? Choose YES or NO (valid for 30 minutes)."
-        "es" -> "¿Has tomado esta dosis? Elige SÍ o NO (válido durante 30 minutos)."
-        "fr" -> "As-tu pris cette dose ? Choisis OUI ou NON (valable 30 minutes)."
-        "de" -> "Hast du diese Dosis eingenommen? Wähle JA oder NEIN (30 Minuten gültig)."
-        else -> "Hai assunto questa dose? Scegli SÌ o NO (valido per 30 minuti)."
+    fun dailyReminderActionDismiss(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "Dismiss"
+        "es" -> "Ignorar"
+        "fr" -> "Ignorer"
+        "de" -> "Ignorieren"
+        else -> "Ignora"
     }
 
-    fun medicineDoseBodyV2(lang: String, medName: String): String = when (normalizeLang(lang)) {
-        "en" -> "Time for $medName. Confirm Taken or Not taken (valid for 30 minutes)."
-        "es" -> "Hora de $medName. Confirma Tomada o No tomada (válido durante 30 minutos)."
-        "fr" -> "C'est l'heure de $medName. Confirme Pris ou Non pris (valable 30 minutes)."
-        "de" -> "Zeit für $medName. Bestätige Eingenommen oder Nicht eingenommen (30 Minuten gültig)."
-        else -> "È l'ora di $medName. Conferma Assunta o Non assunta (valido per 30 minuti)."
-    }
-
-    fun actionYes(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "YES"
-        "es" -> "SÍ"
-        "fr" -> "OUI"
-        "de" -> "JA"
-        else -> "SÌ"
-    }
-
-    fun actionNo(lang: String): String = when (normalizeLang(lang)) {
-        "fr" -> "NON"
-        "de" -> "NEIN"
-        else -> "NO"
-    }
-
-    fun actionTaken(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Taken"
-        "es" -> "Tomada"
-        "fr" -> "Pris"
-        "de" -> "Eingenommen"
-        else -> "Assunta"
-    }
-
-    fun actionNotTaken(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Not taken"
-        "es" -> "No tomada"
-        "fr" -> "Non pris"
-        "de" -> "Nicht eingenommen"
-        else -> "Non assunta"
+    fun billingTestUnavailable(lang: String): String = when (normalizeLang(lang)) {
+        "en" -> "Purchases are not available in the test version."
+        "es" -> "Las compras no están disponibles en la versión de prueba."
+        "fr" -> "Les achats ne sont pas disponibles dans la version de test."
+        "de" -> "Käufe sind in der Testversion nicht verfügbar."
+        else -> "Acquisti non disponibili nella versione di test."
     }
 
     // --- MainActivity: Choosers, Biometrics, Ringtone, Play Billing ---

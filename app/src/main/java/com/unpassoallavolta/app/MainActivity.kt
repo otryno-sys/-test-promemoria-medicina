@@ -6,15 +6,12 @@ import android.app.Activity
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -75,7 +72,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     private var pendingCaptureUri: Uri? = null
     private var pendingCaptureFile: File? = null
     private var pageLoaded = false
-    private var pendingOpenMedicineTab = false
     private var lastKnownExactAlarmsGranted: Boolean? = null
 
     private var appLockConfig: AppLockConfig = AppLockConfig()
@@ -106,15 +102,14 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
-    private val confirmationsCallback: () -> Unit = {
-        triggerMedicineSyncInJs()
-    }
-
     private var billingClient: BillingClient? = null
     private var isBillingConnected = false
     private val productDetailsMap = ConcurrentHashMap<String, ProductDetails>()
 
     private val tipProductIds = listOf("tip_small", "tip_medium", "tip_large")
+
+    private fun isExperimentalBuildInternal(): Boolean =
+        BuildConfig.APPLICATION_ID == "com.unpassoallavolta.app.experimental"
 
     private fun currentLang(): String = AlarmScheduler.getSavedLanguage(this)
 
@@ -199,9 +194,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         if (NotificationHelper.checkMorningAlarmNotificationReadiness(this).canDeliver) {
             AlarmScheduler.clearMorningAlarmBlocked(this)
         }
-        pushMedicinePermissionStatusToJs()
         pushAlarmPermissionStatusToJs()
-        MedicineReminderManager.rescheduleAllFuture(this)
+        DailyReminderManager.handleBootReschedule(this)
     }
 
     private val faroLocationPermissionLauncher = registerForActivityResult(
@@ -223,25 +217,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 reason
             )
         }
-    }
-
-    private val ringtonePickerLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        clearTransientInternalFlow()
-        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        val data = result.data ?: return@registerForActivityResult
-        val pickedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-        }
-        val uriStr = pickedUri?.toString().orEmpty()
-        val titleStr = resolveRingtoneTitle(uriStr)
-        MedicineReminderStore.updateRingtone(this, uriStr, titleStr)
-        MedicineReminderManager.refreshChannelAndReschedule(this)
-        pushMedicineRingtoneToJs(uriStr, titleStr)
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -289,7 +264,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
         cleanupTempCacheDirs()
         NotificationHelper.ensureChannels(this)
-        MedicineReminderManager.onConfirmationsUpdated = confirmationsCallback
+        DailyReminderManager.cleanupLegacyMedicineArtifactsOnce(this)
         appLockConfig = AppLockPolicy.loadConfig(this)
         screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
         isSessionUnlocked = !appLockConfig.pinConfigured
@@ -308,10 +283,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             screenStateReceiverRegistered = true
         } catch (_: Exception) {
             screenStateReceiverRegistered = false
-        }
-
-        if (intent?.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false) == true) {
-            pendingOpenMedicineTab = true
         }
 
         val initialDark = AppAppearanceHelper.resolveCurrentIsDark(this)
@@ -404,10 +375,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 super.onPageFinished(view, url)
                 pageLoaded = true
                 AlarmScheduler.consumeAlarmLockRequired(this@MainActivity)
-                if (pendingOpenMedicineTab && isSessionUnlocked && !lockPending) {
-                    pendingOpenMedicineTab = false
-                    triggerOpenMedicineTab()
-                }
                 if (!appLockConfig.pinConfigured) {
                     hidePrivacyCurtain()
                 } else if (lockPending && !lockOverlayReadyInJs) {
@@ -419,8 +386,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     }, 400L)
                 }
                 pushTipPricesToJs()
-                triggerMedicineSyncInJs()
-                pushMedicinePermissionStatusToJs()
+                triggerDailyReminderSyncInJs()
                 pushAlarmPermissionStatusToJs()
                 pushSystemNightModeToJs()
             }
@@ -569,7 +535,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         applyScreenshotProtectionFlag(screenshotProtectionEnabled)
         val exactNow = isExactAlarmPermissionGranted()
         if (lastKnownExactAlarmsGranted == false && exactNow) {
-            MedDebugLog.d(this, "ON_RESUME_EXACT_PERM_GAINED rescheduling all")
             AlarmScheduler.rescheduleAllFromPrefs(this, isBoot = false)
         }
         lastKnownExactAlarmsGranted = exactNow
@@ -578,10 +543,12 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             AlarmScheduler.clearMorningAlarmBlocked(this)
         }
 
-        if (isBillingConnected) {
-            queryExistingPurchasesAndConsume()
-        } else {
-            setupBillingClient()
+        if (!isExperimentalBuildInternal()) {
+            if (isBillingConnected) {
+                queryExistingPurchasesAndConsume()
+            } else {
+                setupBillingClient()
+            }
         }
 
         val alarmReq = AlarmScheduler.consumeAlarmLockRequired(this)
@@ -629,15 +596,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         } else {
             hidePrivacyCurtain()
-            if (pageLoaded && pendingOpenMedicineTab && isSessionUnlocked) {
-                pendingOpenMedicineTab = false
-                triggerOpenMedicineTab()
-            }
         }
 
         if (pageLoaded) {
-            triggerMedicineSyncInJs()
-            pushMedicinePermissionStatusToJs()
+            triggerDailyReminderSyncInJs()
             pushAlarmPermissionStatusToJs()
             pushSystemNightModeToJs()
             if (!decision.shouldLock && !isFaroLocationBlockedByLock()) {
@@ -667,9 +629,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
             screenStateReceiverRegistered = false
         }
-        if (MedicineReminderManager.onConfirmationsUpdated === confirmationsCallback) {
-            MedicineReminderManager.onConfirmationsUpdated = null
-        }
         try {
             billingClient?.endConnection()
         } catch (_: Exception) {
@@ -684,6 +643,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
     }
 
     private fun setupBillingClient() {
+        if (isExperimentalBuildInternal()) {
+            isBillingConnected = false
+            return
+        }
         if (billingClient != null && isBillingConnected) {
             queryTipProducts()
             return
@@ -863,6 +826,10 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
 
     private fun launchTipPurchaseInternal(productId: String) {
         val lang = currentLang()
+        if (isExperimentalBuildInternal()) {
+            notifyTipResultToJs(false, NativeStrings.billingTestUnavailable(lang))
+            return
+        }
         if (!tipProductIds.contains(productId)) {
             notifyTipResultToJs(false, NativeStrings.billingInvalidProduct(lang))
             return
@@ -910,12 +877,8 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         setIntent(intent)
         screenshotProtectionEnabled = AppLockPolicy.isScreenshotProtectionEnabled(this)
         applyScreenshotProtectionFlag(screenshotProtectionEnabled)
-        if (intent.getBooleanExtra(AlarmReceiver.EXTRA_OPEN_MEDICINE_TAB, false)) {
-            // Defer tab switch until onResume verifies auto-lock (or until notifyAppUnlocked after auth)
-            pendingOpenMedicineTab = true
-        }
         if (pageLoaded) {
-            triggerMedicineSyncInJs()
+            triggerDailyReminderSyncInJs()
         }
     }
 
@@ -930,97 +893,14 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
     }
 
-    private fun triggerOpenMedicineTab() {
-        runOnUiThread {
-            if (pageLoaded) {
-                webView.evaluateJavascript("window.onNativeOpenMedicineTab && window.onNativeOpenMedicineTab();", null)
-            }
-        }
-    }
-
-    private fun triggerMedicineSyncInJs() {
+    private fun triggerDailyReminderSyncInJs() {
         runOnUiThread {
             if (pageLoaded) {
                 webView.evaluateJavascript(
-                    "window.syncNativeMedicineConfirmations && window.syncNativeMedicineConfirmations();",
+                    "window.syncNativeDailyReminderDone && window.syncNativeDailyReminderDone();",
                     null
                 )
             }
-        }
-    }
-
-    private fun pushMedicinePermissionStatusToJs() {
-        val statusJson = MedicineReminderManager.getPermissionStatus(this).toString()
-        val arg = JSONObject.quote(statusJson)
-        runOnUiThread {
-            if (pageLoaded) {
-                webView.evaluateJavascript(
-                    "window.onNativeMedicinePermissionChanged && window.onNativeMedicinePermissionChanged($arg);",
-                    null
-                )
-            }
-        }
-    }
-
-    private fun pushMedicineRingtoneToJs(uriStr: String, titleStr: String) {
-        val qUri = JSONObject.quote(uriStr)
-        val qTitle = JSONObject.quote(titleStr)
-        runOnUiThread {
-            if (pageLoaded) {
-                webView.evaluateJavascript(
-                    "window.onNativeMedicineRingtonePicked && window.onNativeMedicineRingtonePicked($qUri, $qTitle);",
-                    null
-                )
-            }
-        }
-    }
-
-    private fun resolveRingtoneTitle(uriStr: String): String {
-        val lang = currentLang()
-        if (uriStr.isBlank()) {
-            return try {
-                val defUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                val title = if (defUri != null) RingtoneManager.getRingtone(this, defUri)?.getTitle(this) else null
-                if (!title.isNullOrBlank()) {
-                    NativeStrings.ringtoneDefaultNamed(lang, title)
-                } else {
-                    NativeStrings.ringtoneSystemDefault(lang)
-                }
-            } catch (_: Exception) {
-                NativeStrings.ringtoneSystemDefault(lang)
-            }
-        }
-        return try {
-            val uri = Uri.parse(uriStr)
-            RingtoneManager.getRingtone(this, uri)?.getTitle(this)?.takeIf { it.isNotBlank() }
-                ?: NativeStrings.ringtoneCustom(lang)
-        } catch (_: Exception) {
-            NativeStrings.ringtoneCustom(lang)
-        }
-    }
-
-    private fun launchMedicineRingtonePicker(currentUriStr: String) {
-        try {
-            val lang = currentLang()
-            val existingUri = if (currentUriStr.isNotBlank()) {
-                Uri.parse(currentUriStr)
-            } else {
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            }
-            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                putExtra(
-                    RingtoneManager.EXTRA_RINGTONE_TITLE,
-                    NativeStrings.ringtonePickerTitle(lang)
-                )
-                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
-            }
-            markTransientInternalFlow(hasCallback = true)
-            ringtonePickerLauncher.launch(intent)
-        } catch (_: Exception) {
-            clearTransientInternalFlow()
         }
     }
 
@@ -1115,7 +995,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
             }
         }
         pushAlarmPermissionStatusToJs()
-        pushMedicinePermissionStatusToJs()
         return action
     }
 
@@ -1424,10 +1303,6 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                 backgroundSinceElapsedMs = null
                 screenTurnedOffDuringBackground = false
                 hidePrivacyCurtain()
-                if (pendingOpenMedicineTab && pageLoaded) {
-                    pendingOpenMedicineTab = false
-                    triggerOpenMedicineTab()
-                }
             }
         }
 
@@ -1707,165 +1582,44 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
 
         @JavascriptInterface
-        fun syncMedicineSchedule(configJson: String, todayStatesJson: String) {
-            MedDebugLog.d(
-                this@MainActivity,
-                "BRIDGE_RX syncMedicineSchedule configLen=${configJson.length} statesLen=${todayStatesJson.length}"
-            )
-            runOnUiThread {
-                try {
-                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncConfigAndReschedule start")
-                    MedicineReminderManager.syncConfigAndReschedule(
-                        this@MainActivity,
-                        configJson,
-                        todayStatesJson
-                    )
-                    pushMedicinePermissionStatusToJs()
-                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncConfigAndReschedule done")
-                } catch (t: Throwable) {
-                    MedDebugLog.e(this@MainActivity, "BRIDGE_UI_ERROR syncMedicineSchedule", t)
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun syncMedicineTherapiesV2(therapiesJson: String, todayStatesJson: String) {
-            MedDebugLog.d(
-                this@MainActivity,
-                "BRIDGE_RX syncMedicineTherapiesV2 therapiesLen=${therapiesJson.length} statesLen=${todayStatesJson.length}"
-            )
-            runOnUiThread {
-                try {
-                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncTherapiesAndRescheduleV2 start")
-                    MedicineReminderManager.syncTherapiesAndRescheduleV2(
-                        this@MainActivity,
-                        therapiesJson,
-                        todayStatesJson
-                    )
-                    pushMedicinePermissionStatusToJs()
-                    MedDebugLog.d(this@MainActivity, "BRIDGE_UI_EXEC syncTherapiesAndRescheduleV2 done")
-                } catch (t: Throwable) {
-                    MedDebugLog.e(this@MainActivity, "BRIDGE_UI_ERROR syncMedicineTherapiesV2", t)
-                }
-            }
+        fun isExperimentalBuild(): Boolean {
+            return isExperimentalBuildInternal()
         }
 
         @JavascriptInterface
         fun isDebugBuild(): Boolean {
-            return MedDebugLog.isDebugBuild(this@MainActivity)
+            return BuildConfig.DEBUG
         }
 
         @JavascriptInterface
-        fun logMedicineDebugEvent(message: String) {
-            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return
-            val safe = message.replace(Regex("[\\r\\n]+"), " ").take(240)
-            MedDebugLog.d(this@MainActivity, safe)
-        }
-
-        @JavascriptInterface
-        fun getMedicineDebugLog(): String {
-            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return ""
-            return MedDebugLog.readBufferedLog(this@MainActivity)
-        }
-
-        @JavascriptInterface
-        fun copyMedicineDebugLog(): Boolean {
-            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return false
-            val text = MedDebugLog.readBufferedLog(this@MainActivity)
-            return try {
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("UPAV_MED_DEBUG", text))
-                true
-            } catch (ex: Exception) {
-                MedDebugLog.e(this@MainActivity, "DEBUG_COPY_ERROR", ex)
-                false
-            }
-        }
-
-        @JavascriptInterface
-        fun clearMedicineDebugLog() {
-            if (!MedDebugLog.isDebugBuild(this@MainActivity)) return
-            MedDebugLog.clearBufferedLog(this@MainActivity)
-        }
-
-        @JavascriptInterface
-        fun recordManualMedicineResponse(dateKey: String, doseIndex: Int, status: String) {
+        fun syncDailyReminders(configJson: String): Boolean {
             runOnUiThread {
-                MedicineReminderManager.handleManualResponseFromApp(
-                    this@MainActivity,
-                    dateKey,
-                    doseIndex,
-                    status
-                )
+                DailyReminderManager.syncFromWeb(this@MainActivity, configJson)
             }
+            return true
         }
 
         @JavascriptInterface
-        fun recordManualMedicineResponseV2(dateKey: String, medId: String, doseIndex: Int, status: String) {
-            runOnUiThread {
-                MedicineReminderManager.handleManualResponseFromAppV2(
-                    this@MainActivity,
-                    dateKey,
-                    medId,
-                    doseIndex,
-                    status
-                )
-            }
+        fun getPendingDailyReminderDone(): String {
+            return DailyReminderStore.getPendingDoneJson(this@MainActivity)
         }
 
         @JavascriptInterface
-        fun getPendingMedicineConfirmations(): String {
-            val pending = MedicineReminderStore.getPendingSyncRecordsV2(this@MainActivity)
-            return MedicineReminderStore.pendingRecordsToJsonArrayV2(pending).toString()
+        fun clearPendingDailyReminderDone() {
+            DailyReminderStore.clearPendingDone(this@MainActivity)
         }
 
         @JavascriptInterface
-        fun acknowledgeMedicineConfirmations(idsJson: String) {
-            try {
-                val arr = JSONArray(idsJson)
-                val ids = mutableListOf<String>()
-                for (i in 0 until arr.length()) {
-                    val id = arr.optString(i, "")
-                    if (id.isNotBlank()) ids.add(id)
-                }
-                MedicineReminderStore.markSyncedV2(this@MainActivity, ids)
-            } catch (_: Exception) {
-            }
-        }
-
-        @JavascriptInterface
-        fun getMedicinePermissionStatus(): String {
-            return MedicineReminderManager.getPermissionStatus(this@MainActivity).toString()
-        }
-
-        @JavascriptInterface
-        fun requestMedicinePermissions() {
+        fun requestDailyReminderPermissions() {
             runOnUiThread {
                 val action = requestNotificationPermissionInternal(
                     allowSettingsRedirect = true,
                     includeAlarmChannel = false
                 )
                 if (action == NotificationPermissionAction.ALREADY_GRANTED) {
-                    if (!NotificationHelper.isMedicineChannelEnabled(this@MainActivity)) {
-                        openAppNotificationSettings(NotificationHelper.getActiveMedicineChannelId(this@MainActivity))
-                    } else {
-                        ensureExactAlarmPermissionHint()
-                    }
+                    ensureExactAlarmPermissionHint()
                 }
-                pushMedicinePermissionStatusToJs()
             }
-        }
-
-        @JavascriptInterface
-        fun pickMedicineRingtone(currentUri: String) {
-            runOnUiThread {
-                launchMedicineRingtonePicker(currentUri)
-            }
-        }
-
-        @JavascriptInterface
-        fun getMedicineRingtoneTitle(uriStr: String): String {
-            return resolveRingtoneTitle(uriStr)
         }
 
         @JavascriptInterface

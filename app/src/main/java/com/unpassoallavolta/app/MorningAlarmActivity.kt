@@ -28,7 +28,7 @@ import java.util.Locale
  *
  * Security model:
  * - Runs in its own isolated task (taskAffinity="", excludeFromRecents=true) and NEVER loads
- *   MainActivity, WebView, or any protected diary/settings/medicine data.
+ *   MainActivity, WebView, or any protected diary/settings/personal data.
  * - Usable over the lock screen without app PIN, password, or biometric authentication so the
  *   user can read the phrase of the day and turn off the alarm.
  * - Never uses FLAG_DISMISS_KEYGUARD or KeyguardManager.requestDismissKeyguard(), so the
