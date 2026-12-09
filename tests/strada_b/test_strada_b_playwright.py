@@ -53,13 +53,15 @@ def main():
 
             # Mock experimental AndroidBridge
             page.add_init_script("""
-                window.__bridgeCalls = { syncDailyReminders: [], launchTipPurchase: [], exportFile: [] };
+                window.__bridgeCalls = { syncDailyReminders: [], recordDailyReminderDone: [], snoozeDailyReminder: [], launchTipPurchase: [], exportFile: [] };
                 window.AndroidBridge = {
                     isExperimentalBuild: () => true,
                     isDebugBuild: () => false,
                     syncDailyReminders: (j) => { window.__bridgeCalls.syncDailyReminders.push(j); return true; },
                     getPendingDailyReminderDone: () => '[]',
                     clearPendingDailyReminderDone: () => {},
+                    recordDailyReminderDone: (id, t, dk, done) => { window.__bridgeCalls.recordDailyReminderDone.push({ id, t, dk, done }); },
+                    snoozeDailyReminder: (id, t) => { window.__bridgeCalls.snoozeDailyReminder.push({ id, t }); },
                     launchTipPurchase: (pid) => { window.__bridgeCalls.launchTipPurchase.push(pid); },
                     exportFile: (fn, content, mime) => { window.__bridgeCalls.exportFile.push({ fn, content, mime }); return true; },
                     setLanguagePreference: () => {},
@@ -92,45 +94,95 @@ def main():
             assert sb1["homeActive"], f"SB1 did not enter Home: {sb1}"
             print("PASS  SB1: Onboarding clean (no alcohol/substances/medicine) and transitions to Home")
 
-            # SB2: I miei promemoria — REAL visible UI clicks: Add, Save, Edit, Snooze, Done, "Hai ricordato tutto! Ottimo lavoro", Reload persistence, Milestones, Delete
+            # SB2: I miei promemoria — Multi-time (1, 3, 10, reject 11th, reject duplicate, edit/delete single time, independent Done/Snooze, Reload, 2.32-test.2 migration, Milestones)
             page.evaluate("() => switchHomeTab(2, false)")
             assert not page.locator("#daily-reminder-editor").is_visible(), "SB2 editor must start hidden"
+
+            # 2a. Create reminder with 1 time
             page.click("#btn-daily-rem-add")
             page.wait_for_selector("#daily-reminder-editor", state="visible", timeout=3000)
-            assert page.locator("#daily-reminder-editor").is_visible(), "SB2 editor did not open on Add click!"
-            page.fill("#daily-rem-input-title", "Bere acqua")
-            page.fill("#daily-rem-input-time", "10:30")
-            page.select_option("#daily-rem-input-freq", "daily")
+            page.fill("#daily-rem-input-title", "Passeggiata")
+            page.fill("#daily-rem-times-list input.daily-rem-time-item-input", "09:30")
+            page.locator("#daily-rem-times-list input.daily-rem-time-item-input").dispatch_event("change")
             page.click("#daily-reminder-editor button.btn-primary")
             page.wait_for_selector("#daily-reminder-editor", state="hidden", timeout=3000)
+            assert page.locator(".daily-rem-occurrence-row").count() == 1, "SB2 1-time reminder should render 1 occurrence"
+            page.click('#daily-reminders-today-list button[aria-label="Elimina"]')
 
-            # Edit via real click on ✏️
-            page.click('#daily-reminders-today-list button[aria-label="Modifica promemoria"]')
+            # 2b. Create reminder with 3 times + reject duplicate + edit single time + delete single time
+            page.click("#btn-daily-rem-add")
             page.wait_for_selector("#daily-reminder-editor", state="visible", timeout=3000)
-            assert page.input_value("#daily-rem-input-title") == "Bere acqua", "SB2 edit prefill failed"
-            page.fill("#daily-rem-input-title", "Bere acqua e pausa")
+            page.fill("#daily-rem-input-title", "Bere acqua")
+            # Change initial 09:00 -> 08:00
+            page.fill("#daily-rem-times-list input.daily-rem-time-item-input", "08:00")
+            page.locator("#daily-rem-times-list input.daily-rem-time-item-input").dispatch_event("change")
+            # Reject duplicate 08:00
+            page.fill("#daily-rem-new-time", "08:00")
+            page.click("#btn-daily-rem-add-time")
+            assert "già presente" in page.locator("#toast").inner_text(), "SB2 duplicate time not rejected"
+            assert page.locator("#daily-rem-times-list input.daily-rem-time-item-input").count() == 1
+            # Add 10:00 and 12:00 (3 times total)
+            page.fill("#daily-rem-new-time", "10:00")
+            page.click("#btn-daily-rem-add-time")
+            page.fill("#daily-rem-new-time", "12:00")
+            page.click("#btn-daily-rem-add-time")
+            assert page.locator("#daily-rem-times-list input.daily-rem-time-item-input").count() == 3, "SB2 expected 3 times"
             page.click("#daily-reminder-editor button.btn-primary")
             page.wait_for_selector("#daily-reminder-editor", state="hidden", timeout=3000)
-            assert "Bere acqua e pausa" in page.locator("#daily-reminders-today-list").inner_text(), "SB2 edited title not shown"
+            assert page.locator(".daily-rem-occurrence-row").count() == 3, "SB2 expected 3 independent occurrence rows"
 
-            # Snooze via real click on ⏰ Rimanda
-            page.locator("#daily-reminders-today-list button", has_text="Rimanda").click()
-            assert "15" in page.locator("#toast").inner_text(), "SB2 snooze toast missing"
+            # 2c. Independent Done (08:00) and Snooze (10:00), while 12:00 stays pending
+            occ_08 = page.locator('.daily-rem-occurrence-row[data-occ-key$="@08:00"]')
+            occ_10 = page.locator('.daily-rem-occurrence-row[data-occ-key$="@10:00"]')
+            occ_12 = page.locator('.daily-rem-occurrence-row[data-occ-key$="@12:00"]')
+            occ_08.locator("button.btn-green").click()
+            assert "✓ Fatto" in occ_08.locator("button.btn-green").inner_text(), "08:00 not marked Done"
+            assert "✓" not in occ_10.locator("button.btn-green").inner_text(), "10:00 was wrongly marked Done!"
+            assert "✓" not in occ_12.locator("button.btn-green").inner_text(), "12:00 was wrongly marked Done!"
+            assert not page.locator("#daily-reminders-all-done-banner").is_visible(), "Banner must not show until all 3 done"
 
-            # Mark Fatto via real click -> positive banner + 1-day milestone
-            page.locator("#daily-reminders-today-list button.btn-green").click()
-            assert page.locator("#daily-reminders-all-done-banner").is_visible(), "SB2 all-done banner not visible"
-            assert "Hai ricordato tutto! Ottimo lavoro" in page.locator("#daily-reminders-all-done-banner").inner_text(), "SB2 banner text mismatch"
+            occ_10.locator("button", has_text="Rimanda").click()
+            assert "Rimandato" in occ_10.inner_text(), "10:00 not marked Snoozed"
+            assert "Rimandato" not in occ_12.inner_text(), "12:00 was wrongly Snoozed!"
 
-            # Verify native sync + persistence after full page reload
-            synced_count = page.evaluate("() => window.__bridgeCalls.syncDailyReminders.length")
-            assert synced_count >= 2, f"SB2 native sync not triggered on save/edit: {synced_count}"
+            # Complete 10:00 and 12:00 -> all 3 done -> positive banner + 1-day milestone unlocked
+            occ_10.locator("button.btn-green").click()
+            occ_12.locator("button.btn-green").click()
+            assert page.locator("#daily-reminders-all-done-banner").is_visible(), "All-done banner must show when all 3 done"
+            assert "Hai ricordato tutto! Ottimo lavoro" in page.locator("#daily-reminders-all-done-banner").inner_text()
+
+            # Verify persistence across full page reload
             page.reload(wait_until="load")
             page.evaluate("() => switchHomeTab(2, false)")
-            assert "Bere acqua e pausa" in page.locator("#daily-reminders-today-list").inner_text(), "SB2 reminder did not persist across reload"
-            assert page.locator("#daily-reminders-all-done-banner").is_visible(), "SB2 done state did not persist across reload"
+            assert page.locator(".daily-rem-occurrence-row").count() == 3, "3 times did not persist across reload"
+            assert page.locator("#daily-reminders-all-done-banner").is_visible(), "Done state did not persist across reload"
 
-            # Verify 1/3/7/30 milestones in Bacheca traguardi
+            # 2d. Edit existing reminder: add up to 10 times, verify 11th blocked, edit 1 time, remove 1 time
+            page.click('#daily-reminders-today-list button[aria-label="Modifica promemoria"]')
+            page.wait_for_selector("#daily-reminder-editor", state="visible", timeout=3000)
+            for extra_t in ["14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"]:
+                page.fill("#daily-rem-new-time", extra_t)
+                page.click("#btn-daily-rem-add-time")
+            assert page.locator("#daily-rem-times-list input.daily-rem-time-item-input").count() == 10, "Expected 10 times"
+            assert page.locator("#daily-rem-max-times-msg").is_visible(), "Max 10 message must be visible"
+            assert not page.locator("#daily-rem-add-time-row").is_visible(), "Add-time row must hide at 10 times"
+            # Attempt 11th programmatically -> still 10
+            page.evaluate("() => addTimeToDailyReminderEditor()")
+            assert page.locator("#daily-rem-times-list input.daily-rem-time-item-input").count() == 10, "11th time must be blocked"
+            # Delete 1 single time -> back to 9 and add row visible again
+            page.locator("#daily-rem-times-list button.daily-rem-time-remove-btn").first.click()
+            assert page.locator("#daily-rem-times-list input.daily-rem-time-item-input").count() == 9, "Single time delete failed"
+            assert page.locator("#daily-rem-add-time-row").is_visible(), "Add-time row must reappear below 10"
+            # Edit 1 single time (first remaining 10:00 -> 08:30)
+            first_inp = page.locator("#daily-rem-times-list input.daily-rem-time-item-input").first
+            first_inp.fill("08:30")
+            first_inp.dispatch_event("change")
+            page.click("#daily-reminder-editor button.btn-primary")
+            page.wait_for_selector("#daily-reminder-editor", state="hidden", timeout=3000)
+            assert page.locator('.daily-rem-occurrence-row[data-occ-key$="@08:30"]').count() == 1, "Edited time 08:30 missing"
+            assert page.locator(".daily-rem-occurrence-row").count() == 9, "Expected 9 persisted times"
+
+            # 2e. Verify 1/3/7/30 milestones in Bacheca traguardi
             sb2_trophies = page.evaluate("""() => {
                 openTrophies();
                 const names = Array.from(document.querySelectorAll('#reminder-trophy-full-grid .trophy-name')).map(e => e.textContent.trim());
@@ -139,13 +191,29 @@ def main():
                 switchHomeTab(2, false);
                 return { names, unlockedCount };
             }""")
-            assert sb2_trophies["names"] == ["1 giorno completato", "3 giorni completati", "7 giorni completati", "30 giorni completati"], f"SB2 milestones mismatch: {sb2_trophies}"
-            assert sb2_trophies["unlockedCount"] == 1, f"SB2 1-day milestone not unlocked: {sb2_trophies}"
+            assert sb2_trophies["names"] == ["1 giorno completato", "3 giorni completati", "7 giorni completati", "30 giorni completati"]
+            assert sb2_trophies["unlockedCount"] == 1
 
-            # Delete via real click on 🗑️
+            # 2f. Verify automatic migration of legacy v2.32-test.2 single-time reminder + legacy remindersDone[id]
+            mig = page.evaluate("""() => {
+                const today = getDateKey(0);
+                localStorage.setItem('daily_reminders_v1', JSON.stringify({
+                    enabled: true,
+                    items: [{ id: 'rem_legacy_1', title: 'Pausa test2', time: '11:15', frequency: 'daily', enabled: true }]
+                }));
+                const d = getDayData(today);
+                d.remindersDone = { rem_legacy_1: 'done' };
+                saveDayData(today, d);
+                const cfg = getDailyRemindersConfig();
+                renderDailyRemindersCard();
+                return {
+                    migratedTimes: cfg.items[0].times,
+                    bannerVisible: document.getElementById('daily-reminders-all-done-banner').style.display === 'block'
+                };
+            }""")
+            assert mig["migratedTimes"] == ["11:15"] and mig["bannerVisible"], f"SB2 migration failed: {mig}"
             page.click('#daily-reminders-today-list button[aria-label="Elimina"]')
-            assert "Bere acqua e pausa" not in page.locator("#daily-reminders-today-list").inner_text(), "SB2 delete failed"
-            print("PASS  SB2: I miei promemoria real-click Add/Edit/Snooze/Done/Reload/Milestones(1/3/7/30)/Delete verified")
+            print("PASS  SB2: Multi-time reminders (1, 3, 10, block 11th, dup reject, edit/delete 1 time, independent Done/Snooze, reload, 2.32-test.2 migration, milestones) verified")
 
             # SB3: Le mie abitudini (NO quantity input!) separate from Obiettivi personali + +1 point for logging
             page.evaluate("() => { toggleCustomGoalBox(); }")

@@ -74,17 +74,30 @@ jobs:
             "build-tools;36.0.0" \
             "platform-tools"
 
-      - name: Run unit tests and build Experimental APK
+      - name: Run unit tests and build Stably Signed Experimental Release APK
+        env:
+          EXP_KEYSTORE_BASE64: ${{ secrets.EXP_KEYSTORE_BASE64 }}
+          EXP_KEYSTORE_PASSWORD: ${{ secrets.EXP_KEYSTORE_PASSWORD }}
+          EXP_KEY_ALIAS: ${{ secrets.EXP_KEY_ALIAS }}
+          EXP_KEY_PASSWORD: ${{ secrets.EXP_KEY_PASSWORD }}
         run: |
-          gradle testDebugUnitTest assembleDebug --no-daemon
+          if [ -z "$EXP_KEYSTORE_BASE64" ] || [ -z "$EXP_KEYSTORE_PASSWORD" ] || [ -z "$EXP_KEY_ALIAS" ]; then
+            echo "ERROR: Stable experimental signing secrets (EXP_KEYSTORE_*) are not configured. Refusing ephemeral debug key."
+            exit 1
+          fi
+          KS_PATH="${RUNNER_TEMP}/exp-release.jks"
+          printf '%s' "$EXP_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+          chmod 600 "$KS_PATH"
+          export EXP_KEYSTORE_FILE="$KS_PATH"
+          gradle testDebugUnitTest assembleRelease --no-daemon
 
-      - name: Verify Experimental APK, package name, and signature
+      - name: Verify Experimental Release APK, package name, and stable signature
         env:
           APK_FILENAME: ${{ inputs.apk_filename || 'un-passo-alla-volta-experimental.apk' }}
         run: |
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
           if [ ! -s "$APK_PATH" ]; then
-            echo "ERROR: APK not found or empty at $APK_PATH"
+            echo "ERROR: Release APK not found or empty at $APK_PATH"
             exit 1
           fi
 
@@ -116,7 +129,7 @@ jobs:
           echo "VER_CODE=$VER_CODE" >> "$GITHUB_ENV"
           echo "VER_NAME=$VER_NAME" >> "$GITHUB_ENV"
 
-          echo "OK: Verified Experimental APK com.unpassoallavolta.app.experimental (${VER_NAME} / ${VER_CODE})"
+          echo "OK: Verified Stably Signed Experimental Release APK com.unpassoallavolta.app.experimental (${VER_NAME} / ${VER_CODE})"
           cp "$APK_PATH" "$APK_FILENAME"
           ls -lh "$APK_FILENAME"
 
@@ -124,7 +137,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.release_tag || 'un-passo-alla-volta-experimental-apk' }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -142,13 +155,13 @@ jobs:
           NOTES=$(cat <<EOF
           ⚠️ **PRE-RELEASE SPERIMENTALE — SOLO PER TEST**
 
-          - **Tipo build**: Android Experimental APK (nessun certificato/secret di produzione).
+          - **Tipo build**: Android Experimental Release APK (firmato con chiave sperimentale stabile dedicata, separata dalla firma ufficiale di produzione).
           - **Package name verificato**: \`com.unpassoallavolta.app.experimental\` (\`versionCode=${VER_CODE}\`, \`versionName=${VER_NAME}\`)
           - **Commit codice applicazione**: \`${APP_COMMIT}\`
           - **Commit compilato**: \`${BUILT_COMMIT}\`
           - **Repository**: sperimentale \`otryno-sys/-test-promemoria-medicina\`
           - **SHA-256 file APK**: \`${APK_SHA256}\`
-          - **SHA-256 certificato**: \`${CERT_SHA256}\`
+          - **SHA-256 certificato stabile**: \`${CERT_SHA256}\`
 
           Scarica direttamente il file \`${APK_FILENAME}\` qui sotto per installarlo sul telefono di test.
           EOF

@@ -541,24 +541,29 @@ object NotificationHelper {
         }
     }
 
-    fun cancelDailyReminderNotification(context: Context, itemId: String) {
+    fun cancelDailyReminderNotification(context: Context, itemId: String, timeHHMM: String? = null) {
+        if (!timeHHMM.isNullOrBlank()) {
+            cancelNotification(context, DailyReminderEngine.notificationIdForOccurrence(itemId, timeHHMM))
+        }
         cancelNotification(context, DailyReminderEngine.notificationIdFor(itemId))
     }
 
     fun showDailyReminderNotification(
         context: Context,
         item: DailyReminderItem,
+        timeHHMM: String,
         lang: String
     ): Boolean {
         return try {
             ensureChannels(context)
-            val notifId = DailyReminderEngine.notificationIdFor(item.id)
+            val occKey = DailyReminderEngine.occurrenceKey(item.id, timeHHMM)
+            val notifId = DailyReminderEngine.notificationIdForOccurrence(item.id, timeHHMM)
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             }
             val openPending = PendingIntent.getActivity(
                 context,
-                DailyReminderEngine.requestCodeFor(item.id, 4),
+                DailyReminderEngine.requestCodeForOccurrence(item.id, timeHHMM, 4),
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -568,12 +573,14 @@ object NotificationHelper {
                     action = actionName
                     setPackage(context.packageName)
                     putExtra(DailyReminderManager.EXTRA_REMINDER_ID, item.id)
+                    putExtra(DailyReminderManager.EXTRA_REMINDER_TIME, timeHHMM)
+                    putExtra(DailyReminderManager.EXTRA_REMINDER_OCC_KEY, occKey)
                     putExtra(DailyReminderManager.EXTRA_REMINDER_TITLE, item.title)
                     putExtra(DailyReminderManager.EXTRA_REMINDER_SNOOZE_MIN, item.snoozeMinutes)
                 }
                 return PendingIntent.getBroadcast(
                     context,
-                    DailyReminderEngine.requestCodeFor(item.id, slotOffset),
+                    DailyReminderEngine.requestCodeForOccurrence(item.id, timeHHMM, slotOffset),
                     i,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
@@ -583,7 +590,8 @@ object NotificationHelper {
             val snoozePending = actionPending(AlarmReceiver.ACTION_DAILY_REMINDER_SNOOZE, 2)
             val dismissPending = actionPending(AlarmReceiver.ACTION_DAILY_REMINDER_DISMISS, 3)
 
-            val title = NativeStrings.dailyReminderNotifTitle(lang, item.title)
+            val displayTitle = "${item.title} ($timeHHMM)"
+            val title = NativeStrings.dailyReminderNotifTitle(lang, displayTitle)
             val body = NativeStrings.dailyReminderNotifBody(lang)
 
             val notif = NotificationCompat.Builder(context, CHANNEL_DAILY_REMINDERS)

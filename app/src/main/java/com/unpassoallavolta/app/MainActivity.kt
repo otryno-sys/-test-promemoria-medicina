@@ -1610,6 +1610,30 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
         }
 
         @JavascriptInterface
+        fun recordDailyReminderDone(itemId: String, timeHHMM: String, dateKey: String, isDone: Boolean) {
+            runOnUiThread {
+                DailyReminderManager.recordOccurrenceDoneFromWeb(
+                    this@MainActivity,
+                    itemId,
+                    timeHHMM,
+                    dateKey,
+                    isDone
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun snoozeDailyReminder(itemId: String, timeHHMM: String) {
+            runOnUiThread {
+                DailyReminderManager.snoozeOccurrenceFromWeb(
+                    this@MainActivity,
+                    itemId,
+                    timeHHMM
+                )
+            }
+        }
+
+        @JavascriptInterface
         fun requestDailyReminderPermissions() {
             runOnUiThread {
                 val action = requestNotificationPermissionInternal(

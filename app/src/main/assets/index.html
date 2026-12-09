@@ -3854,13 +3854,24 @@
       <div id="daily-reminder-editor" class="inline-box" style="margin-bottom: 10px;">
         <div id="daily-rem-editor-title" style="font-size: 0.84rem; font-weight: 700; color: var(--accent-dark); margin-bottom: 6px;">Nuovo promemoria</div>
         <input id="daily-rem-input-title" class="text-input" type="text" maxlength="60" placeholder="Es. Bere acqua, Fare una pausa, Passeggiata..." style="margin-bottom: 8px;" />
-        <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-          <input id="daily-rem-input-time" class="alarm-time-input" type="time" value="09:00" style="flex: 1;" />
-          <select id="daily-rem-input-freq" class="select-input" style="flex: 1.4; margin: 0;">
-            <option value="daily">Tutti i giorni</option>
-            <option value="weekdays">Lun–Ven</option>
-            <option value="once">Una sola volta</option>
-          </select>
+        <select id="daily-rem-input-freq" class="select-input" style="margin: 0 0 8px;">
+          <option value="daily">Tutti i giorni</option>
+          <option value="weekdays">Lun–Ven</option>
+          <option value="once">Una sola volta</option>
+        </select>
+        <div id="daily-rem-times-section" style="background: rgba(92,131,116,0.08); border-radius: 12px; padding: 10px; margin-bottom: 8px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+            <span id="lbl-daily-rem-times" style="font-size: 0.78rem; font-weight: 700; color: var(--accent-dark);">Orari giornalieri (max 10)</span>
+            <span id="daily-rem-times-count" style="font-size: 0.74rem; font-weight: 700; color: var(--muted);">1 / 10</span>
+          </div>
+          <div id="daily-rem-times-list" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;"></div>
+          <div id="daily-rem-add-time-row" style="display: flex; gap: 6px; align-items: center;">
+            <input id="daily-rem-new-time" class="alarm-time-input" type="time" value="12:00" style="flex: 1;" />
+            <button type="button" id="btn-daily-rem-add-time" class="med-ringtone-btn" style="white-space: nowrap;" onclick="addTimeToDailyReminderEditor()">➕ Aggiungi orario</button>
+          </div>
+          <div id="daily-rem-max-times-msg" style="display: none; font-size: 0.76rem; color: var(--accent-dark); font-weight: 700; margin-top: 6px;">
+            Limite massimo raggiunto: 10 orari per promemoria
+          </div>
         </div>
         <div style="display: flex; gap: 8px;">
           <button type="button" class="full-btn btn-primary" style="padding: 9px; margin: 0; flex: 1;" onclick="saveDailyReminderFromEditor()">Salva promemoria</button>
@@ -7787,11 +7798,45 @@
   }
 
   // =========================================================================
-  // I MIEI PROMEMORIA (ATTIVITÀ QUOTIDIANE GENERICHE — NON TERAPEUTICHE)
+  // I MIEI PROMEMORIA (ATTIVITÀ QUOTIDIANE GENERICHE — FINO A 10 ORARI/GIORNO)
   // =========================================================================
   const DAILY_REMINDERS_KEY = 'daily_reminders_v1';
   const DAILY_REMINDERS_COMPLETED_DAYS_KEY = 'daily_reminders_completed_days_v1';
+  const MAX_DAILY_REMINDER_TIMES = 10;
   let editingDailyReminderId = null;
+  let editorDailyReminderTimes = ['09:00'];
+
+  function normalizeDailyReminderTimes(rawTimes, legacySingleTime = '09:00') {
+    const set = new Set();
+    if (Array.isArray(rawTimes)) {
+      rawTimes.forEach(t => {
+        if (set.size >= MAX_DAILY_REMINDER_TIMES) return;
+        const clean = sanitizeTimeHHMM(t, '');
+        if (clean) set.add(clean);
+      });
+    }
+    if (set.size === 0) {
+      set.add(sanitizeTimeHHMM(legacySingleTime, '09:00'));
+    }
+    return Array.from(set).sort().slice(0, MAX_DAILY_REMINDER_TIMES);
+  }
+
+  function getReminderOccurrenceKey(itemId, timeHHMM) {
+    return `${String(itemId)}@${sanitizeTimeHHMM(timeHHMM, '09:00')}`;
+  }
+
+  function getReminderOccurrenceState(doneMap, item, timeHHMM) {
+    if (!doneMap || typeof doneMap !== 'object' || !item) return '';
+    const occKey = getReminderOccurrenceKey(item.id, timeHHMM);
+    if (typeof doneMap[occKey] === 'string' && doneMap[occKey]) {
+      return doneMap[occKey];
+    }
+    // Automatic backward compatibility with v2.32-test.2 single-time state stored under item.id
+    if (Array.isArray(item.times) && item.times.length === 1 && typeof doneMap[item.id] === 'string' && doneMap[item.id]) {
+      return doneMap[item.id];
+    }
+    return '';
+  }
 
   function getDailyRemindersConfig() {
     const raw = safeReadStorageJSON(DAILY_REMINDERS_KEY, null, v => v && typeof v === 'object' && !Array.isArray(v));
@@ -7800,17 +7845,21 @@
     const items = rawItems
       .filter(it => it && typeof it === 'object' && typeof it.title === 'string' && it.title.trim())
       .slice(0, 20)
-      .map(it => ({
-        id: String(it.id || ('rem_' + Date.now())).slice(0, 48),
-        title: String(it.title).trim().slice(0, 60),
-        time: sanitizeTimeHHMM(it.time, '09:00'),
-        frequency: ['daily', 'weekdays', 'once'].includes(it.frequency) ? it.frequency : 'daily',
-        weekdays: Array.isArray(it.weekdays) && it.weekdays.length
-          ? it.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)
-          : [1, 2, 3, 4, 5],
-        enabled: it.enabled !== false,
-        snoozeMinutes: 15
-      }));
+      .map(it => {
+        const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
+        return {
+          id: String(it.id || ('rem_' + Date.now())).slice(0, 48),
+          title: String(it.title).trim().slice(0, 60),
+          time: times[0],
+          times,
+          frequency: ['daily', 'weekdays', 'once'].includes(it.frequency) ? it.frequency : 'daily',
+          weekdays: Array.isArray(it.weekdays) && it.weekdays.length
+            ? it.weekdays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6)
+            : [1, 2, 3, 4, 5],
+          enabled: it.enabled !== false,
+          snoozeMinutes: 15
+        };
+      });
     return { enabled, items };
   }
 
@@ -7829,6 +7878,16 @@
       return allowed.includes(dow);
     }
     return true;
+  }
+
+  function getDueReminderOccurrencesForDate(cfg, dateKey) {
+    const out = [];
+    (cfg.items || []).forEach(it => {
+      if (!isDailyReminderDueOnDate(it, dateKey)) return;
+      const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
+      times.forEach(t => out.push({ item: it, time: t, occKey: getReminderOccurrenceKey(it.id, t) }));
+    });
+    return out;
   }
 
   function getDailyRemindersCompletedDays() {
@@ -7855,11 +7914,11 @@
 
   function checkAndRecordDailyRemindersCompletion(dateKey) {
     const cfg = getDailyRemindersConfig();
-    const due = cfg.items.filter(it => isDailyReminderDueOnDate(it, dateKey));
-    if (!due.length) return false;
+    const dueOccs = getDueReminderOccurrencesForDate(cfg, dateKey);
+    if (!dueOccs.length) return false;
     const data = getDayData(dateKey);
     const doneMap = (data.remindersDone && typeof data.remindersDone === 'object') ? data.remindersDone : {};
-    const allDone = due.every(it => doneMap[it.id] === 'done');
+    const allDone = dueOccs.every(occ => getReminderOccurrenceState(doneMap, occ.item, occ.time) === 'done');
     if (allDone) {
       const days = getDailyRemindersCompletedDays();
       if (!days.includes(dateKey)) {
@@ -7877,17 +7936,23 @@
     try {
       const cfg = cfgOverride || getDailyRemindersConfig();
       const payload = {
+        version: 2,
         enabled: cfg.enabled !== false,
-        items: cfg.items.map(it => ({
-          id: it.id,
-          title: it.title,
-          hour: Number(String(it.time || '09:00').split(':')[0]) || 9,
-          minute: Number(String(it.time || '09:00').split(':')[1]) || 0,
-          frequency: it.frequency === 'weekdays' ? 'custom_days' : it.frequency,
-          daysOfWeek: it.frequency === 'weekdays' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 7],
-          enabled: it.enabled !== false,
-          snoozeMinutes: 15
-        }))
+        items: cfg.items.map(it => {
+          const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
+          const first = times[0] || '09:00';
+          return {
+            id: it.id,
+            title: it.title,
+            hour: Number(first.split(':')[0]) || 9,
+            minute: Number(first.split(':')[1]) || 0,
+            times,
+            frequency: it.frequency,
+            weekdays: it.frequency === 'weekdays' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4, 5, 6, 7],
+            enabled: it.enabled !== false,
+            snoozeMinutes: 15
+          };
+        })
       };
       window.AndroidBridge.syncDailyReminders(JSON.stringify(payload));
     } catch (e) {}
@@ -7904,7 +7969,10 @@
         if (!entry || !entry.id || !isValidDateKeyFormat(entry.dateKey)) return;
         const d = getDayData(entry.dateKey);
         if (!d.remindersDone || typeof d.remindersDone !== 'object') d.remindersDone = {};
-        d.remindersDone[String(entry.id)] = 'done';
+        const key = (typeof entry.occKey === 'string' && entry.occKey.includes('@'))
+          ? entry.occKey
+          : (typeof entry.time === 'string' && entry.time ? getReminderOccurrenceKey(entry.id, entry.time) : String(entry.id));
+        d.remindersDone[key] = 'done';
         saveDayData(entry.dateKey, d, true);
         checkAndRecordDailyRemindersCompletion(entry.dateKey);
         applied++;
@@ -7922,6 +7990,115 @@
     }
   };
 
+  function suggestNextEditorTime(existingTimes) {
+    const used = new Set(existingTimes || []);
+    const candidates = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '09:00', '11:00', '15:00', '17:00', '21:00'];
+    for (const c of candidates) {
+      if (!used.has(c)) return c;
+    }
+    for (let h = 6; h <= 23; h++) {
+      const hh = String(h).padStart(2, '0') + ':00';
+      if (!used.has(hh)) return hh;
+    }
+    return '09:00';
+  }
+
+  function renderDailyReminderEditorTimes() {
+    const listEl = document.getElementById('daily-rem-times-list');
+    const countEl = document.getElementById('daily-rem-times-count');
+    const addRow = document.getElementById('daily-rem-add-time-row');
+    const addBtn = document.getElementById('btn-daily-rem-add-time');
+    const newTimeInp = document.getElementById('daily-rem-new-time');
+    const maxMsg = document.getElementById('daily-rem-max-times-msg');
+    if (!listEl) return;
+
+    editorDailyReminderTimes = normalizeDailyReminderTimes(editorDailyReminderTimes, '09:00');
+    const atMax = editorDailyReminderTimes.length >= MAX_DAILY_REMINDER_TIMES;
+
+    if (countEl) countEl.textContent = `${editorDailyReminderTimes.length} / ${MAX_DAILY_REMINDER_TIMES}`;
+    if (addBtn) addBtn.disabled = atMax;
+    if (addRow) addRow.style.display = atMax ? 'none' : 'flex';
+    if (maxMsg) {
+      maxMsg.textContent = _tr("Limite massimo raggiunto: 10 orari per promemoria", "Maximum limit reached: 10 times per reminder");
+      maxMsg.style.display = atMax ? 'block' : 'none';
+    }
+    if (newTimeInp && !atMax && editorDailyReminderTimes.includes(newTimeInp.value)) {
+      newTimeInp.value = suggestNextEditorTime(editorDailyReminderTimes);
+    }
+
+    listEl.replaceChildren();
+    editorDailyReminderTimes.forEach((tVal, idx) => {
+      const row = document.createElement('div');
+      row.className = 'daily-rem-time-edit-row';
+      row.style.cssText = 'display: flex; align-items: center; gap: 6px;';
+
+      const inp = document.createElement('input');
+      inp.type = 'time';
+      inp.className = 'alarm-time-input daily-rem-time-item-input';
+      inp.style.cssText = 'flex: 1;';
+      inp.value = tVal;
+      inp.dataset.timeIndex = String(idx);
+      inp.addEventListener('change', () => updateTimeInDailyReminderEditor(idx, inp.value));
+
+      row.appendChild(inp);
+
+      if (editorDailyReminderTimes.length > 1) {
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'med-v2-act-btn daily-rem-time-remove-btn';
+        rmBtn.textContent = '✕';
+        rmBtn.setAttribute('aria-label', _tr("Elimina orario", "Remove time"));
+        rmBtn.addEventListener('click', () => removeTimeFromDailyReminderEditor(idx));
+        row.appendChild(rmBtn);
+      }
+      listEl.appendChild(row);
+    });
+  }
+
+  function addTimeToDailyReminderEditor() {
+    if (editorDailyReminderTimes.length >= MAX_DAILY_REMINDER_TIMES) {
+      showToast(_tr("Limite massimo raggiunto: 10 orari per promemoria", "Maximum limit reached: 10 times per reminder"));
+      renderDailyReminderEditorTimes();
+      return;
+    }
+    const newTimeInp = document.getElementById('daily-rem-new-time');
+    const clean = sanitizeTimeHHMM(newTimeInp ? newTimeInp.value : '', '');
+    if (!clean) {
+      showToast(_tr("Seleziona un orario valido", "Select a valid time"));
+      return;
+    }
+    if (editorDailyReminderTimes.includes(clean)) {
+      showToast(_tr("Questo orario è già presente", "This time is already added"));
+      return;
+    }
+    editorDailyReminderTimes.push(clean);
+    editorDailyReminderTimes.sort();
+    renderDailyReminderEditorTimes();
+  }
+
+  function updateTimeInDailyReminderEditor(idx, newVal) {
+    const clean = sanitizeTimeHHMM(newVal, '');
+    if (!clean) {
+      renderDailyReminderEditorTimes();
+      return;
+    }
+    const dupIdx = editorDailyReminderTimes.findIndex((t, i) => t === clean && i !== idx);
+    if (dupIdx !== -1) {
+      showToast(_tr("Questo orario è già presente", "This time is already added"));
+      renderDailyReminderEditorTimes();
+      return;
+    }
+    editorDailyReminderTimes[idx] = clean;
+    editorDailyReminderTimes.sort();
+    renderDailyReminderEditorTimes();
+  }
+
+  function removeTimeFromDailyReminderEditor(idx) {
+    if (editorDailyReminderTimes.length <= 1) return;
+    editorDailyReminderTimes.splice(idx, 1);
+    renderDailyReminderEditorTimes();
+  }
+
   function toggleDailyReminderEditor(editId) {
     const box = document.getElementById('daily-reminder-editor');
     if (!box) return;
@@ -7933,21 +8110,21 @@
     editingDailyReminderId = editId || null;
     const titleEl = document.getElementById('daily-rem-editor-title');
     const inpTitle = document.getElementById('daily-rem-input-title');
-    const inpTime = document.getElementById('daily-rem-input-time');
     const inpFreq = document.getElementById('daily-rem-input-freq');
     if (editingDailyReminderId) {
       const cfg = getDailyRemindersConfig();
       const found = cfg.items.find(it => it.id === editingDailyReminderId);
       if (titleEl) titleEl.textContent = _tr("Modifica promemoria", "Edit reminder");
       if (inpTitle) inpTitle.value = found ? found.title : '';
-      if (inpTime) inpTime.value = found ? found.time : '09:00';
       if (inpFreq) inpFreq.value = found ? found.frequency : 'daily';
+      editorDailyReminderTimes = found ? normalizeDailyReminderTimes(found.times, found.time) : ['09:00'];
     } else {
       if (titleEl) titleEl.textContent = _tr("Nuovo promemoria", "New reminder");
       if (inpTitle) inpTitle.value = '';
-      if (inpTime) inpTime.value = '09:00';
       if (inpFreq) inpFreq.value = 'daily';
+      editorDailyReminderTimes = ['09:00'];
     }
+    renderDailyReminderEditorTimes();
     box.classList.add('show');
     box.style.display = 'flex';
     if (typeof box.scrollIntoView === 'function') {
@@ -7967,26 +8144,26 @@
 
   function saveDailyReminderFromEditor() {
     const inpTitle = document.getElementById('daily-rem-input-title');
-    const inpTime = document.getElementById('daily-rem-input-time');
     const inpFreq = document.getElementById('daily-rem-input-freq');
     const title = String(inpTitle ? inpTitle.value : '').trim().slice(0, 60);
     if (!title) {
       showToast(_tr("Scrivi un titolo per il promemoria", "Enter a title for the reminder"));
       return;
     }
-    const time = sanitizeTimeHHMM(inpTime ? inpTime.value : '09:00', '09:00');
+    const times = normalizeDailyReminderTimes(editorDailyReminderTimes, '09:00');
     const frequency = ['daily', 'weekdays', 'once'].includes(inpFreq ? inpFreq.value : '') ? inpFreq.value : 'daily';
     const cfg = getDailyRemindersConfig();
     if (editingDailyReminderId) {
       const idx = cfg.items.findIndex(it => it.id === editingDailyReminderId);
       if (idx >= 0) {
-        cfg.items[idx] = { ...cfg.items[idx], title, time, frequency };
+        cfg.items[idx] = { ...cfg.items[idx], title, time: times[0], times, frequency };
       }
     } else {
       cfg.items.push({
         id: 'rem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         title,
-        time,
+        time: times[0],
+        times,
         frequency,
         weekdays: [1, 2, 3, 4, 5],
         enabled: true,
@@ -7999,25 +8176,44 @@
     showToast(_tr("Promemoria salvato 🔔", "Reminder saved 🔔"));
   }
 
-  function markDailyReminderAction(itemId, action) {
+  function markDailyReminderAction(itemId, timeHHMM, action) {
     const today = getDateKey(0);
     const data = getDayData(today);
     if (!data.remindersDone || typeof data.remindersDone !== 'object') data.remindersDone = {};
+    const cfg = getDailyRemindersConfig();
+    const item = cfg.items.find(it => it.id === itemId);
+    const resolvedTime = sanitizeTimeHHMM(timeHHMM, item ? item.time : '09:00');
+    const occKey = getReminderOccurrenceKey(itemId, resolvedTime);
+    const currentState = item ? getReminderOccurrenceState(data.remindersDone, item, resolvedTime) : (data.remindersDone[occKey] || '');
+
     if (action === 'done') {
-      data.remindersDone[itemId] = data.remindersDone[itemId] === 'done' ? '' : 'done';
+      const nextDone = currentState !== 'done';
+      data.remindersDone[occKey] = nextDone ? 'done' : '';
+      if (item && item.times.length === 1 && data.remindersDone[item.id]) {
+        delete data.remindersDone[item.id];
+      }
       saveDayData(today, data);
+      if (hasNativeMethod('recordDailyReminderDone')) {
+        try { window.AndroidBridge.recordDailyReminderDone(String(itemId), String(resolvedTime), String(today), Boolean(nextDone)); } catch (e) {}
+      }
       const allDone = checkAndRecordDailyRemindersCompletion(today);
       renderDailyRemindersCard();
       renderReminderTrophiesFull();
       if (allDone) {
         showToast(_tr("Hai ricordato tutto! Ottimo lavoro", "You remembered everything! Great job"));
-      } else if (data.remindersDone[itemId] === 'done') {
+      } else if (nextDone) {
         showToast(_tr("Fatto ✓", "Done ✓"));
       }
     } else if (action === 'snooze') {
+      data.remindersDone[occKey] = 'snoozed';
+      saveDayData(today, data);
+      if (hasNativeMethod('snoozeDailyReminder')) {
+        try { window.AndroidBridge.snoozeDailyReminder(String(itemId), String(resolvedTime)); } catch (e) {}
+      }
+      renderDailyRemindersCard();
       showToast(_tr("Rimandato di 15 minuti ⏰", "Snoozed for 15 minutes ⏰"));
     } else if (action === 'dismiss') {
-      data.remindersDone[itemId] = 'dismissed';
+      data.remindersDone[occKey] = 'dismissed';
       saveDayData(today, data);
       renderDailyRemindersCard();
       showToast(_tr("Ignorato per oggi", "Dismissed for today"));
@@ -8086,8 +8282,8 @@
       return;
     }
 
-    const dueItems = cfg.items.filter(it => isDailyReminderDueOnDate(it, today));
-    const allDone = dueItems.length > 0 && dueItems.every(it => doneMap[it.id] === 'done');
+    const dueOccs = getDueReminderOccurrencesForDate(cfg, today);
+    const allDone = dueOccs.length > 0 && dueOccs.every(occ => getReminderOccurrenceState(doneMap, occ.item, occ.time) === 'done');
     if (bannerEl) {
       bannerEl.textContent = '✨ ' + _tr("Hai ricordato tutto! Ottimo lavoro", "You remembered everything! Great job");
       bannerEl.style.display = allDone ? 'block' : 'none';
@@ -8100,9 +8296,13 @@
     };
 
     cfg.items.forEach(it => {
-      const state = doneMap[it.id] || '';
+      const times = normalizeDailyReminderTimes(it.times, it.time || '09:00');
+      const isDueToday = it.enabled && isDailyReminderDueOnDate(it, today);
+      const itemAllDone = times.length > 0 && times.every(t => getReminderOccurrenceState(doneMap, it, t) === 'done');
+
       const row = document.createElement('div');
       row.className = 'tracker-row';
+      row.dataset.reminderId = it.id;
       row.style.cssText = 'flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 0;';
 
       const top = document.createElement('div');
@@ -8111,11 +8311,12 @@
       const left = document.createElement('div');
       left.style.cssText = 'min-width: 0; flex: 1;';
       const titleDiv = document.createElement('div');
-      titleDiv.style.cssText = 'font-weight: 700; font-size: 0.92rem; color: var(--text);' + (!it.enabled ? ' opacity: 0.55;' : '') + (state === 'done' ? ' text-decoration: line-through; opacity: 0.75;' : '');
-      titleDiv.textContent = `${it.time} · ${it.title}`;
+      titleDiv.style.cssText = 'font-weight: 700; font-size: 0.94rem; color: var(--text);' + (!it.enabled ? ' opacity: 0.55;' : '') + (itemAllDone ? ' text-decoration: line-through; opacity: 0.75;' : '');
+      titleDiv.textContent = times.length === 1 ? `${times[0]} · ${it.title}` : it.title;
       const subDiv = document.createElement('div');
       subDiv.style.cssText = 'font-size: 0.74rem; color: var(--muted);';
-      subDiv.textContent = (freqLabels[it.frequency] || freqLabels.daily) + (!it.enabled ? (' · ' + _tr("In pausa", "Paused")) : '');
+      const timesSummary = times.length > 1 ? ` · ${times.length} ${_tr("orari", "times")}` : '';
+      subDiv.textContent = (freqLabels[it.frequency] || freqLabels.daily) + timesSummary + (!it.enabled ? (' · ' + _tr("In pausa", "Paused")) : '');
       left.append(titleDiv, subDiv);
 
       const tools = document.createElement('div');
@@ -8145,30 +8346,46 @@
       top.append(left, tools);
       row.appendChild(top);
 
-      if (it.enabled && isDailyReminderDueOnDate(it, today)) {
-        const actions = document.createElement('div');
-        actions.style.cssText = 'display: flex; gap: 6px; flex-wrap: wrap;';
+      if (isDueToday) {
+        const occContainer = document.createElement('div');
+        occContainer.style.cssText = 'display: flex; flex-direction: column; gap: 6px; margin-top: 2px;';
+        times.forEach(t => {
+          const state = getReminderOccurrenceState(doneMap, it, t);
+          const occRow = document.createElement('div');
+          occRow.className = 'daily-rem-occurrence-row';
+          occRow.dataset.occKey = getReminderOccurrenceKey(it.id, t);
+          occRow.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: rgba(92,131,116,0.06); border-radius: 10px; padding: 6px 8px;';
 
-        const doneBtn = document.createElement('button');
-        doneBtn.type = 'button';
-        doneBtn.className = 'btn-choice btn-green' + (state === 'done' ? ' active' : '');
-        doneBtn.textContent = state === 'done' ? _tr("✓ Fatto", "✓ Done") : _tr("Fatto", "Done");
-        doneBtn.addEventListener('click', () => markDailyReminderAction(it.id, 'done'));
+          const timeBadge = document.createElement('span');
+          timeBadge.style.cssText = 'font-weight: 700; font-size: 0.84rem; color: var(--accent-dark); min-width: 48px;' + (state === 'done' ? ' text-decoration: line-through; opacity: 0.7;' : '');
+          timeBadge.textContent = state === 'snoozed' ? `${t} ⏰` : t;
 
-        const snoozeBtn = document.createElement('button');
-        snoozeBtn.type = 'button';
-        snoozeBtn.className = 'med-v2-act-btn';
-        snoozeBtn.textContent = _tr("⏰ Rimanda", "⏰ Snooze");
-        snoozeBtn.addEventListener('click', () => markDailyReminderAction(it.id, 'snooze'));
+          const actions = document.createElement('div');
+          actions.style.cssText = 'display: flex; gap: 5px; flex-wrap: wrap;';
 
-        const dismissBtn = document.createElement('button');
-        dismissBtn.type = 'button';
-        dismissBtn.className = 'med-v2-act-btn';
-        dismissBtn.textContent = _tr("Ignora", "Dismiss");
-        dismissBtn.addEventListener('click', () => markDailyReminderAction(it.id, 'dismiss'));
+          const doneBtn = document.createElement('button');
+          doneBtn.type = 'button';
+          doneBtn.className = 'btn-choice btn-green' + (state === 'done' ? ' active' : '');
+          doneBtn.textContent = state === 'done' ? _tr("✓ Fatto", "✓ Done") : _tr("Fatto", "Done");
+          doneBtn.addEventListener('click', () => markDailyReminderAction(it.id, t, 'done'));
 
-        actions.append(doneBtn, snoozeBtn, dismissBtn);
-        row.appendChild(actions);
+          const snoozeBtn = document.createElement('button');
+          snoozeBtn.type = 'button';
+          snoozeBtn.className = 'med-v2-act-btn';
+          snoozeBtn.textContent = state === 'snoozed' ? _tr("⏰ Rimandato", "⏰ Snoozed") : _tr("⏰ Rimanda", "⏰ Snooze");
+          snoozeBtn.addEventListener('click', () => markDailyReminderAction(it.id, t, 'snooze'));
+
+          const dismissBtn = document.createElement('button');
+          dismissBtn.type = 'button';
+          dismissBtn.className = 'med-v2-act-btn';
+          dismissBtn.textContent = _tr("Ignora", "Dismiss");
+          dismissBtn.addEventListener('click', () => markDailyReminderAction(it.id, t, 'dismiss'));
+
+          actions.append(doneBtn, snoozeBtn, dismissBtn);
+          occRow.append(timeBadge, actions);
+          occContainer.appendChild(occRow);
+        });
+        row.appendChild(occContainer);
       }
       listEl.appendChild(row);
     });
@@ -10994,7 +11211,7 @@
     if (rawDay.remindersDone && typeof rawDay.remindersDone === 'object' && !Array.isArray(rawDay.remindersDone)) {
       const cleanRem = {};
       Object.entries(rawDay.remindersDone).forEach(([k, v]) => {
-        if (/^[a-zA-Z0-9_-]{1,64}$/.test(k) && (v === 'done' || v === 'dismissed')) {
+        if (/^[a-zA-Z0-9_@:-]{1,80}$/.test(k) && (v === 'done' || v === 'dismissed' || v === 'snoozed')) {
           cleanRem[k] = v;
         }
       });
