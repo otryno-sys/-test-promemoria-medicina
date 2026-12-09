@@ -1159,17 +1159,225 @@
 
     .sos-overlay {
       position: fixed; inset: 0; z-index: 9999;
-      background: rgba(0,0,0,0.6);
+      background: rgba(12, 18, 22, 0.72);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       display: none; align-items: center; justify-content: center; padding: 20px;
     }
     .sos-overlay.show { display: flex; }
-    .sos-box { background: #fff; border-radius: 20px; padding: 22px 18px; max-width: 360px; width: 100%; text-align: center; }
-    .sos-box h3 { margin: 0 0 8px; font-size: 1.2rem; color: #B3261E; }
-    .sos-box p { margin: 0 0 6px; color: var(--text); font-size: 0.98rem; }
-    .sos-count { font-size: 2.6rem; font-weight: 800; color: #B3261E; display: block; margin: 4px 0 8px; }
-    .sos-btn { width: 100%; border: none; border-radius: 14px; padding: 15px; font-size: 1.02rem; font-weight: 700; cursor: pointer; margin-top: 8px; }
-    .sos-yes { background: #B3261E; color: #fff; }
-    .sos-no { background: #E8F5E9; color: #2E6B4F; }
+    .sos-box {
+      background: #FFFFFF;
+      color: #1E2A26;
+      border: 1.5px solid rgba(38, 48, 44, 0.14);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+      border-radius: 20px;
+      padding: 22px 18px;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+    }
+    .sos-box h3 { margin: 0 0 8px; font-size: 1.2rem; color: #A31D17; }
+    .sos-box p { margin: 0 0 6px; color: #1E2A26; font-size: 0.98rem; }
+    .sos-count {
+      font-size: 2.6rem;
+      font-weight: 800;
+      color: #A31D17;
+      background: #FDECEC;
+      border: 1.5px solid rgba(179, 38, 30, 0.28);
+      border-radius: 16px;
+      padding: 6px 18px;
+      display: inline-block;
+      min-width: 84px;
+      margin: 6px 0 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sos-btn {
+      width: 100%;
+      border: 1.5px solid transparent;
+      border-radius: 14px;
+      padding: 14px 15px;
+      font-size: 1.0rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: transform 0.12s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+    .sos-btn:active { transform: scale(0.98); }
+    .sos-btn:focus-visible { outline: 2.5px solid #1A4D38; outline-offset: 2px; }
+    .sos-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .sos-yes { background: #B3261E; color: #FFFFFF; border-color: #961E17; }
+    .sos-no { background: #E4F2E9; color: #174A34; border-color: rgba(23, 74, 52, 0.28); }
+
+    /* Contrasto dedicato per avviso protezione schermate in modalità giorno */
+    #screenshot-protect-confirm-overlay .sos-box {
+      background: #FFFFFF;
+      color: #1E2A26;
+    }
+    #screenshot-protect-confirm-title {
+      color: #1A4D38;
+      text-align: center;
+    }
+    #screenshot-protect-confirm-text {
+      color: #1E2A26;
+    }
+
+    /* Contrasto elevato WCAG AAA in modalità notte / scuro per tutti e 3 i temi */
+    html[data-theme="dark"] .sos-overlay,
+    html[data-sky-phase="night"] .sos-overlay {
+      background: rgba(4, 8, 14, 0.84);
+    }
+    html[data-theme="dark"] #sos112-overlay .sos-box,
+    html[data-sky-phase="night"] #sos112-overlay .sos-box,
+    html[data-theme="dark"] #screenshot-protect-confirm-overlay .sos-box,
+    html[data-sky-phase="night"] #screenshot-protect-confirm-overlay .sos-box,
+    html[data-theme="dark"] #import-confirm-overlay .sos-box,
+    html[data-sky-phase="night"] #import-confirm-overlay .sos-box {
+      background: #16202A;
+      color: #EEF3F7;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68);
+    }
+    html[data-theme="dark"] #sos112-overlay .sos-box h3,
+    html[data-sky-phase="night"] #sos112-overlay .sos-box h3 {
+      color: #FF8A80;
+    }
+    html[data-theme="dark"] #sos112-overlay .sos-box p,
+    html[data-sky-phase="night"] #sos112-overlay .sos-box p,
+    html[data-theme="dark"] #screenshot-protect-confirm-text,
+    html[data-sky-phase="night"] #screenshot-protect-confirm-text,
+    html[data-theme="dark"] #import-confirm-overlay .sos-box p,
+    html[data-sky-phase="night"] #import-confirm-overlay .sos-box p {
+      color: #EEF3F7;
+    }
+    html[data-theme="dark"] #sos112-overlay .sos-count,
+    html[data-sky-phase="night"] #sos112-overlay .sos-count {
+      color: #FFB4AC;
+      background: #3A1B20;
+      border-color: rgba(255, 180, 172, 0.48);
+    }
+    html[data-theme="dark"] #screenshot-protect-confirm-title,
+    html[data-sky-phase="night"] #screenshot-protect-confirm-title,
+    html[data-theme="dark"] #import-confirm-title,
+    html[data-sky-phase="night"] #import-confirm-title {
+      color: #9FE0C2;
+    }
+    html[data-theme="dark"] #sos112-overlay .sos-yes,
+    html[data-sky-phase="night"] #sos112-overlay .sos-yes,
+    html[data-theme="dark"] #screenshot-protect-confirm-overlay .sos-yes,
+    html[data-sky-phase="night"] #screenshot-protect-confirm-overlay .sos-yes {
+      background: #D32F2F;
+      color: #FFFFFF;
+      border-color: rgba(255, 180, 174, 0.36);
+    }
+    html[data-theme="dark"] #sos112-overlay .sos-no,
+    html[data-sky-phase="night"] #sos112-overlay .sos-no,
+    html[data-theme="dark"] #screenshot-protect-confirm-overlay .sos-no,
+    html[data-sky-phase="night"] #screenshot-protect-confirm-overlay .sos-no,
+    html[data-theme="dark"] #import-confirm-overlay .sos-no,
+    html[data-sky-phase="night"] #import-confirm-overlay .sos-no {
+      background: #243934;
+      color: #D7F5E5;
+      border-color: rgba(139, 212, 177, 0.44);
+    }
+    html[data-theme="dark"] .sos-btn:focus-visible,
+    html[data-sky-phase="night"] .sos-btn:focus-visible {
+      outline-color: #9FE0C2;
+    }
+
+    /* GUIDA PROGRESSIVA A 7 PASSAGGI */
+    .guide-progress-bar-wrap {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(92, 131, 116, 0.18);
+      overflow: hidden;
+      margin: 8px 0 10px;
+    }
+    .guide-progress-bar-fill {
+      height: 100%;
+      width: 14.3%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+    .guide-step-pills {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .guide-step-pill {
+      min-width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-soft);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.16s ease;
+    }
+    .guide-step-pill.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+      transform: scale(1.06);
+    }
+    .guide-step-pill.done {
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+    .guide-step-panel {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+    .guide-step-panel.active {
+      display: block;
+    }
+    .guide-step-badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent-dark);
+      background: rgba(92, 131, 116, 0.14);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .guide-nav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .guide-nav-row .btn-nav,
+    .guide-nav-row .full-btn {
+      margin: 0;
+      min-height: 44px;
+    }
+    .guide-skip-btn {
+      background: transparent;
+      border: 1px solid var(--border-soft);
+      color: var(--muted);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    html[data-theme="dark"] .guide-step-pill.active,
+    html[data-sky-phase="night"] .guide-step-pill.active {
+      color: #0F171A;
+    }
+
   
     /* SCHERMATA BLOCCO PIN / PASSWORD */
     .pin-overlay {
@@ -1291,7 +1499,7 @@
   
     /* --- NUOVO LAYOUT A 4 SCHEDE + 112 IN ALTO --- */
     .app-container {
-      padding-bottom: calc(86px + env(safe-area-inset-bottom));
+      padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
     }
 
     .sos112-top-btn {
@@ -2677,8 +2885,8 @@
       background: rgba(247, 245, 239, 0.95);
       border-top: 1px solid var(--border-soft);
       box-shadow: 0 -6px 22px rgba(38, 48, 44, 0.06);
-      padding: 7px 10px calc(9px + env(safe-area-inset-bottom));
-      gap: 6px;
+      padding: 3px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+      gap: 4px;
     }
 
     .bottom-tab-btn {
@@ -4352,6 +4560,9 @@
           </div>
           <p id="lbl-settings-screenshot-desc" class="screenshot-protect-desc">Impedisce screenshot e registrazioni dello schermo per proteggere i tuoi contenuti personali.</p>
         </div>
+        <button type="button" id="btn-settings-open-guide" class="btn-nav" style="width: 100%; margin-bottom: 8px;" onclick="openGuide('view-settings')">
+          📖 Apri guida completa (7 passaggi)
+        </button>
         <button type="button" class="btn-nav" style="width: 100%; margin-bottom: 0;" onclick="replayCoachTourFromSettings()">
           ✨ Rivedi guida rapida sullo schermo
         </button>
@@ -4871,7 +5082,7 @@
   </div>
 
 
-  <!-- GUIDA SEMPLICE E CALMA -->
+  <!-- GUIDA SEMPLICE E PROGRESSIVA IN 7 PASSAGGI -->
   <div id="view-guide" class="view">
     <div class="header-card">
       <h2 class="greeting-title">📖 Come funziona l'app</h2>
@@ -4895,39 +5106,150 @@
       </div>
     </div>
 
-    <div class="card">
-      <p class="section-title">Le 4 schede in basso</p>
-
-      <div class="guide-step-item">
-        <div class="guide-step-title">🌿 Oggi</div>
-        <p class="guide-step-desc">Trovi un pensiero gentile per te e il pulsante per segnare come ti senti al mattino, al pomeriggio o alla sera.</p>
+    <div id="guide-wizard" class="card">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span id="guide-step-counter" class="guide-step-badge" data-i18n-managed="1">Passaggio 1 di 7</span>
+        <button type="button" id="guide-btn-skip" class="guide-skip-btn" onclick="skipGuide()">Salta guida</button>
+      </div>
+      <div class="guide-progress-bar-wrap" aria-hidden="true">
+        <div id="guide-progress-bar-fill" class="guide-progress-bar-fill"></div>
+      </div>
+      <div id="guide-step-pills" class="guide-step-pills" role="tablist" aria-label="Passaggi della guida">
+        <button type="button" class="guide-step-pill active" data-guide-step="0" onclick="goToGuideStep(0)" aria-label="Passaggio 1">1</button>
+        <button type="button" class="guide-step-pill" data-guide-step="1" onclick="goToGuideStep(1)" aria-label="Passaggio 2">2</button>
+        <button type="button" class="guide-step-pill" data-guide-step="2" onclick="goToGuideStep(2)" aria-label="Passaggio 3">3</button>
+        <button type="button" class="guide-step-pill" data-guide-step="3" onclick="goToGuideStep(3)" aria-label="Passaggio 4">4</button>
+        <button type="button" class="guide-step-pill" data-guide-step="4" onclick="goToGuideStep(4)" aria-label="Passaggio 5">5</button>
+        <button type="button" class="guide-step-pill" data-guide-step="5" onclick="goToGuideStep(5)" aria-label="Passaggio 6">6</button>
+        <button type="button" class="guide-step-pill" data-guide-step="6" onclick="goToGuideStep(6)" aria-label="Passaggio 7">7</button>
       </div>
 
-      <div class="guide-step-item">
-        <div class="guide-step-title">🍽️ Cura</div>
-        <p id="guide-desc-cura" data-i18n-managed="1" class="guide-step-desc">Segna i piccoli gesti quotidiani (pasti, promemoria quotidiani, abitudini personali, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare <b>Oggi mi concedo riposo</b> in alto.</p>
+      <!-- PASSAGGIO 1: INTRODUZIONE -->
+      <div class="guide-step-panel active" data-guide-panel="0">
+        <p class="section-title">🌿 Benvenuto in Un Passo Alla Volta</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Uno spazio personale, al tuo ritmo</div>
+          <p class="guide-step-desc">Un Passo Alla Volta ti aiuta a organizzare i piccoli gesti di ogni giorno, custodire pensieri e ricordi e ritagliarti momenti di calma, senza pressioni né giudizi.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Privata e sempre offline</div>
+          <p class="guide-step-desc">I tuoi dati restano sul tuo smartphone: non serve alcun account online e non ci sono penalità nei giorni in cui preferisci riposare.</p>
+        </div>
       </div>
 
-      <div class="guide-step-item">
-        <div class="guide-step-title">🧱 Risorse</div>
-        <p id="guide-desc-risorse" data-i18n-managed="1" class="guide-step-desc">Salva una cosa bella della giornata, le tue <b>ancore</b>, i <b>mattoncini</b> di cui sei fiero e guarda la <b>bacheca dei traguardi</b>.</p>
+      <!-- PASSAGGIO 2: NAVIGAZIONE -->
+      <div class="guide-step-panel" data-guide-panel="1">
+        <p class="section-title">🧭 Come muoverti nell'app</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Barra inferiore e swipe laterale</div>
+          <p class="guide-step-desc">In basso trovi le schede principali: puoi toccare un'icona oppure scorrere con il dito a destra e a sinistra per spostarti tra le sezioni.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Come capire dove ti trovi</div>
+          <p class="guide-step-desc">La scheda aperta è evidenziata con una piccola linea sotto l'etichetta e dai puntini di posizione. Nei temi Il Faro e Le Stagioni compare anche la schermata ambientale iniziale.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Tornare alla Home e pulsanti in alto</div>
+          <p class="guide-step-desc">Per tornare alla schermata iniziale tocca la prima scheda in basso oppure usa il tasto Indietro. In alto trovi la scorciatoia telefonica rapida (es. 112, con conto alla rovescia di 15 secondi) e le Impostazioni.</p>
+        </div>
       </div>
 
-      <div class="guide-step-item">
-        <div class="guide-step-title">🧭 Percorso</div>
-        <p class="guide-step-desc">Raccoglie calendario, statistiche, riepilogo settimanale, diario libero, lettere al futuro, appunti, esercizi di respiro e i contatti di supporto.</p>
+      <!-- PASSAGGIO 3: LE 5 SEZIONI PRINCIPALI -->
+      <div class="guide-step-panel" data-guide-panel="2">
+        <p class="section-title">🗂️ Le 5 sezioni principali</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🍂 Stagioni / 🗼 Faro (schermata ambientale)</div>
+          <p class="guide-step-desc">Nei temi Le Stagioni e Il Faro apre il paesaggio a tutto schermo che segue alba, giorno, tramonto e notte, con Sole e Luna interattiva e un pensiero dedicato a te.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🌿 Oggi</div>
+          <p class="guide-step-desc">Trovi un pensiero gentile per te, il check-in di come ti senti al mattino, al pomeriggio o alla sera, i tuoi obiettivi personali del giorno e il pulsante di riposo.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🍽️ Cura</div>
+          <p id="guide-desc-cura" data-i18n-managed="1" class="guide-step-desc">Segna i piccoli gesti quotidiani (pasti, promemoria quotidiani, abitudini personali, sonno, sveglia). Se oggi non riesci o sei stanco, non c'è penalità: puoi anche attivare <b>Oggi mi concedo riposo</b> in alto.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🧱 Risorse</div>
+          <p id="guide-desc-risorse" data-i18n-managed="1" class="guide-step-desc">Salva una cosa bella della giornata, le tue <b>ancore</b>, i <b>mattoncini</b> di cui sei fiero e guarda la <b>bacheca dei traguardi</b>.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🧭 Percorso</div>
+          <p class="guide-step-desc">Raccoglie calendario, statistiche personali, riepilogo settimanale, storico giorni, diario libero, lettere al futuro, appunti personali, esercizi di respiro e il contatto fidato.</p>
+        </div>
       </div>
-    </div>
 
-    <div class="card">
-      <p class="section-title">Pulsanti in alto e impostazioni</p>
-      <div class="guide-step-item">
-        <div class="guide-step-title">Pulsante rosso in alto (es. 112)</div>
-        <p class="guide-step-desc">Serve per le emergenze: apre una conferma con conto alla rovescia di 15 secondi così non parte per sbaglio.</p>
+      <!-- PASSAGGIO 4: STRUMENTI PERSONALI -->
+      <div class="guide-step-panel" data-guide-panel="3">
+        <p class="section-title">🧰 I tuoi strumenti personali</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🔔 I miei promemoria</div>
+          <p class="guide-step-desc">Crea promemoria personalizzati per attività quotidiane (fino a 10 orari al giorno per ciascun promemoria), conferma con Fatto o rimanda quando preferisci e sblocca i traguardi a 1, 3, 7 e 30 giorni.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">📝 Le mie abitudini e 🌱 Obiettivi personali</div>
+          <p class="guide-step-desc">In Le mie abitudini registri liberamente le tue abitudini e note quotidiane (+1 punto al giorno). Gli Obiettivi personali restano separati per seguire i traguardi che scegli per la giornata.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">📔 Diario, ricordi, lettere e appunti</div>
+          <p class="guide-step-desc">Puoi scrivere nel Diario libero, salvare Appunti personali, custodire ancore e mattoncini, inviare una Lettera al futuro e registrare una capsula video periodica ogni 10 giorni.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🌬️ Respirazione e pause di calma</div>
+          <p class="guide-step-desc">Nella sezione Percorso trovi la respirazione guidata e brevi esercizi di rilassamento per ritagliarti un minuto tranquillo quando ne senti il bisogno.</p>
+        </div>
       </div>
-      <div class="guide-step-item">
-        <div class="guide-step-title">🍁 Impostazioni (in alto a destra)</div>
-        <p class="guide-step-desc">Da qui puoi cambiare colori, lingua, numero di emergenza, PIN/biometria, sezioni visibili e scaricare un backup dei tuoi dati.</p>
+
+      <!-- PASSAGGIO 5: PERSONALIZZAZIONE E TEMI -->
+      <div class="guide-step-panel" data-guide-panel="4">
+        <p class="section-title">🎨 Personalizzazione e temi</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🍁 Impostazioni e «Rendilo tuo»</div>
+          <p class="guide-step-desc">Tocca l'icona Impostazioni in alto a destra per cambiare tema, lingua (IT, EN, ES, FR, DE), numero rapido, forma delle frasi e quali sezioni opzionali mostrare.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Tre atmosfere: La Radice, Il Faro, Le Stagioni</div>
+          <p class="guide-step-desc">La Radice offre 6 palette pastello, modalità chiaro/scuro e foto di sfondo. Il Faro aggiunge un paesaggio costiero con ciclo solare e Luna. Le Stagioni mostra 16 fotografie reali che cambiano con il giorno e le quattro stagioni, in automatico o a scelta manuale.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Stesse funzioni in ogni tema</div>
+          <p class="guide-step-desc">Cambiare tema modifica l'aspetto visivo: tutti gli strumenti quotidiani restano sempre disponibili, mentre la schermata ambientale a tutto schermo è dedicata a Il Faro e Le Stagioni.</p>
+        </div>
+      </div>
+
+      <!-- PASSAGGIO 6: PRIVACY, SICUREZZA E BACKUP -->
+      <div class="guide-step-panel" data-guide-panel="5">
+        <p class="section-title">🔒 Privacy, sicurezza e backup</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">PIN, biometria e blocco automatico</div>
+          <p class="guide-step-desc">Puoi proteggere l'accesso all'app e al diario con un PIN da 4 a 6 cifre, una parola di recupero e lo sblocco biometrico se supportato dal tuo dispositivo.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">🛡️ Protezione delle schermate</div>
+          <p class="guide-step-desc">È attiva di default per impedire screenshot e registrazioni dello schermo. Puoi disattivarla dalle Impostazioni solo dopo una conferma esplicita.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">💾 Backup e ripristino</div>
+          <p class="guide-step-desc">Da Impostazioni puoi esportare i tuoi dati in JSON, HTML o testo e ripristinarli quando serve. Conserva il file di backup in un luogo sicuro: foto di sfondo, videomessaggi e PIN non sono inclusi nel file JSON.</p>
+        </div>
+      </div>
+
+      <!-- PASSAGGIO 7: CONCLUSIONE -->
+      <div class="guide-step-panel" data-guide-panel="6">
+        <p class="section-title">✨ Tutto pronto, un passo alla volta</p>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Esplora con calma</div>
+          <p class="guide-step-desc">Non serve usare tutto subito: inizia dalla sezione che senti più vicina oggi e scopri il resto quando avrai voglia.</p>
+        </div>
+        <div class="guide-step-item">
+          <div class="guide-step-title">Sempre a portata di mano</div>
+          <p class="guide-step-desc">Puoi riaprire questa guida o la guida rapida sullo schermo in qualsiasi momento da Impostazioni oppure dalla scheda Percorso.</p>
+        </div>
+      </div>
+
+      <div class="guide-nav-row">
+        <button type="button" id="guide-btn-prev" class="btn-nav" onclick="prevGuideStep()" style="flex: 0 0 auto; padding: 10px 14px;">⬅️ Indietro</button>
+        <button type="button" id="guide-btn-next" class="full-btn btn-primary" onclick="nextGuideStep()" style="flex: 1; padding: 11px 14px;">Avanti ➡️</button>
       </div>
     </div>
 
@@ -4973,7 +5295,7 @@
 </div>
 <div id="screenshot-protect-confirm-overlay" class="sos-overlay" role="dialog" aria-modal="true" aria-labelledby="screenshot-protect-confirm-title">
   <div class="sos-box" style="text-align: left;">
-    <h3 id="screenshot-protect-confirm-title" style="color: var(--accent-dark); text-align: center;">🛡️ Protezione delle schermate</h3>
+    <h3 id="screenshot-protect-confirm-title">🛡️ Protezione delle schermate</h3>
     <p id="screenshot-protect-confirm-text" style="font-size: 0.9rem; line-height: 1.5; margin: 0 0 16px;">Disattivando questa protezione, potrai acquisire e registrare le schermate dell'app. Anche informazioni personali potrebbero essere fotografate o condivise. Vuoi continuare?</p>
     <button type="button" id="btn-screenshot-protect-cancel" class="sos-btn sos-no" onclick="cancelDisableScreenshotProtection()">Annulla</button>
     <button type="button" id="btn-screenshot-protect-confirm" class="sos-btn sos-yes" onclick="confirmDisableScreenshotProtection()">Disattiva protezione</button>
@@ -5537,6 +5859,7 @@
         )
       );
     }
+    if (typeof renderGuideStep === 'function') renderGuideStep();
     const exportNoteEl = document.getElementById('export-backup-completeness-note');
     if (exportNoteEl) {
       renderBoldMarkedText(
@@ -10988,10 +11311,121 @@
   // 7. ESPORTAZIONE E CONDIVISIONE (OFFLINE)
   // -------------------------------------------------------------------------
   let guideReturnViewId = 'view-home';
+  const GUIDE_STORAGE_KEY = 'guide_progress_v2';
+  const GUIDE_TOTAL_STEPS = 7;
+  let guideCurrentStep = 0;
 
-  function openGuide(returnViewId = 'view-home') {
+  function loadGuideProgress() {
+    try {
+      const raw = localStorage.getItem(GUIDE_STORAGE_KEY);
+      if (!raw) return { status: 'not_started', step: 0 };
+      const parsed = JSON.parse(raw);
+      const step = Number.isInteger(parsed?.step) ? Math.max(0, Math.min(GUIDE_TOTAL_STEPS - 1, parsed.step)) : 0;
+      const status = typeof parsed?.status === 'string' ? parsed.status : 'not_started';
+      return { status, step };
+    } catch (e) {
+      return { status: 'not_started', step: 0 };
+    }
+  }
+
+  function saveGuideProgress(status, step) {
+    const safeStep = Math.max(0, Math.min(GUIDE_TOTAL_STEPS - 1, Number(step) || 0));
+    safeSetStorageItem(GUIDE_STORAGE_KEY, JSON.stringify({ status, step: safeStep }));
+  }
+
+  function renderGuideStep() {
+    if (guideCurrentStep < 0) guideCurrentStep = 0;
+    if (guideCurrentStep >= GUIDE_TOTAL_STEPS) guideCurrentStep = GUIDE_TOTAL_STEPS - 1;
+
+    const panels = document.querySelectorAll('#guide-wizard .guide-step-panel');
+    panels.forEach((p, idx) => {
+      p.classList.toggle('active', idx === guideCurrentStep);
+    });
+
+    const pills = document.querySelectorAll('#guide-step-pills .guide-step-pill');
+    pills.forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === guideCurrentStep);
+      btn.classList.toggle('done', idx < guideCurrentStep);
+      btn.setAttribute('aria-selected', idx === guideCurrentStep ? 'true' : 'false');
+    });
+
+    const counter = document.getElementById('guide-step-counter');
+    if (counter) {
+      counter.textContent = _tf('Passaggio {0} di {1}', 'Step {0} of {1}', [guideCurrentStep + 1, GUIDE_TOTAL_STEPS]);
+    }
+    const fill = document.getElementById('guide-progress-bar-fill');
+    if (fill) {
+      fill.style.width = `${Math.round(((guideCurrentStep + 1) / GUIDE_TOTAL_STEPS) * 100)}%`;
+    }
+
+    const prevBtn = document.getElementById('guide-btn-prev');
+    const nextBtn = document.getElementById('guide-btn-next');
+    const skipBtn = document.getElementById('guide-btn-skip');
+    if (prevBtn) {
+      prevBtn.style.visibility = guideCurrentStep === 0 ? 'hidden' : 'visible';
+      prevBtn.textContent = _tr('⬅️ Indietro', '⬅️ Back');
+    }
+    if (skipBtn) {
+      skipBtn.style.display = guideCurrentStep === GUIDE_TOTAL_STEPS - 1 ? 'none' : 'inline-block';
+      skipBtn.textContent = _tr('Salta guida', 'Skip guide');
+    }
+    if (nextBtn) {
+      nextBtn.textContent = guideCurrentStep === GUIDE_TOTAL_STEPS - 1
+        ? _tr('✅ Inizia a esplorare', '✅ Start exploring')
+        : _tr('Avanti ➡️', 'Next ➡️');
+    }
+  }
+
+  function goToGuideStep(idx) {
+    guideCurrentStep = Math.max(0, Math.min(GUIDE_TOTAL_STEPS - 1, Number(idx) || 0));
+    const prev = loadGuideProgress();
+    if (prev.status !== 'completed') {
+      saveGuideProgress('in_progress', guideCurrentStep);
+    }
+    renderGuideStep();
+  }
+
+  function prevGuideStep() {
+    if (guideCurrentStep > 0) {
+      goToGuideStep(guideCurrentStep - 1);
+    }
+  }
+
+  function nextGuideStep() {
+    if (guideCurrentStep < GUIDE_TOTAL_STEPS - 1) {
+      goToGuideStep(guideCurrentStep + 1);
+    } else {
+      completeGuide();
+    }
+  }
+
+  function skipGuide() {
+    saveGuideProgress('skipped', guideCurrentStep);
+    closeGuideAndReturn();
+  }
+
+  function completeGuide() {
+    saveGuideProgress('completed', GUIDE_TOTAL_STEPS - 1);
+    closeGuideAndReturn();
+  }
+
+  function openGuide(returnViewId = 'view-home', startStep = null) {
     guideReturnViewId = returnViewId || 'view-home';
+    // Evita sovrapposizioni tra guida principale e tour contestuale
+    const coachOv = document.getElementById('coach-overlay');
+    if (coachOv && coachOv.classList.contains('show')) {
+      coachOv.classList.remove('show');
+    }
+    const prog = loadGuideProgress();
+    if (typeof startStep === 'number' && Number.isFinite(startStep)) {
+      guideCurrentStep = Math.max(0, Math.min(GUIDE_TOTAL_STEPS - 1, startStep));
+    } else if (prog.status === 'in_progress' || prog.status === 'skipped') {
+      guideCurrentStep = prog.step;
+    } else {
+      guideCurrentStep = 0;
+    }
     showView('view-guide');
+    renderGuideStep();
   }
 
   function closeGuideAndReturn() {
@@ -13563,6 +13997,8 @@
 
   function getCoachSteps() {
     const emNum = getEmergencyNumber();
+    const vt = document.documentElement.getAttribute('data-visual-theme') || 'radice';
+    const hasFiveTabs = vt === 'faro' || vt === 'stagioni';
     return [
       {
         tab: 1,
@@ -13582,8 +14018,12 @@
         tab: 1,
         selector: '.bottom-tab-bar',
         round: false,
-        title: _tr("Quattro schede e scorrimento", "Four sections & scrolling"),
-        body: _tr("Scorri in basso in ogni schermata oppure tocca o fai swipe tra Oggi, Cura, Risorse e Percorso nella barra in basso.", "Scroll down inside each view or tap/swipe across Today, Care, Resources, and Journey at the bottom.")
+        title: hasFiveTabs
+          ? _tr("Cinque schede e scorrimento", "Five sections & scrolling")
+          : _tr("Quattro schede e scorrimento", "Four sections & scrolling"),
+        body: hasFiveTabs
+          ? _tr("Scorri in basso in ogni schermata oppure tocca o fai swipe tra la schermata ambientale, Oggi, Cura, Risorse e Percorso nella barra in basso.", "Scroll down inside each view or tap/swipe across the ambient screen, Today, Care, Resources, and Journey at the bottom.")
+          : _tr("Scorri in basso in ogni schermata oppure tocca o fai swipe tra Oggi, Cura, Risorse e Percorso nella barra in basso.", "Scroll down inside each view or tap/swipe across Today, Care, Resources, and Journey at the bottom.")
       },
       {
         tab: 1,
@@ -13717,10 +14157,12 @@
     if (localStorage.getItem(COACH_STORAGE_KEY) === 'true') return;
     if (!getUserProfile()) return;
     const pinOpen = document.getElementById('pin-overlay')?.classList.contains('show');
+    const guideOpen = document.getElementById('view-guide')?.classList.contains('active');
     const homeActive = document.getElementById('view-home')?.classList.contains('active');
-    if (!pinOpen && homeActive) {
+    if (!pinOpen && !guideOpen && homeActive) {
       setTimeout(() => {
         if (!document.getElementById('pin-overlay')?.classList.contains('show') &&
+            !document.getElementById('view-guide')?.classList.contains('active') &&
             document.getElementById('view-home')?.classList.contains('active')) {
           startCoachTour(false);
         }

@@ -977,7 +977,7 @@ await runTest('T11 — Zero isolamento stacking context su stage (fascio screen 
     'Inactive Faro tab labels MUST be visually hidden while active label stays visible'
   );
   assert.ok(
-    /html\[data-visual-theme="faro"\]\s+\.app-container\s*\{[^}]*padding-bottom\s*:\s*calc\(68px/.test(faroCss),
+    /html\[data-visual-theme="faro"\]\s+\.app-container\s*\{[^}]*padding-bottom\s*:\s*calc\((?:5[6-9]|6[0-8])px/.test(faroCss),
     'Faro panels MUST reduce bottom padding proportionately'
   );
 

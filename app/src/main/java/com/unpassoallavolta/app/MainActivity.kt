@@ -323,7 +323,7 @@ class MainActivity : AppCompatActivity(), PurchasesUpdatedListener {
                     WindowInsetsCompat.Type.ime()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+            WindowInsetsCompat.CONSUMED
         }
         ViewCompat.requestApplyInsets(rootContainer)
 
