@@ -513,6 +513,9 @@
       gap: 8px;
       flex-direction: column;
     }
+    .inline-box.show {
+      display: flex;
+    }
 
     /* Schermate speciali */
     .fullscreen-card {
@@ -3925,7 +3928,7 @@
         <span id="personal-habits-points-badge" class="streak-badge" style="padding: 4px 10px; font-size: 0.78rem;">0 pt oggi</span>
       </div>
       <p id="lbl-personal-habits-desc" style="font-size: 0.78rem; color: var(--muted); margin: 0 0 10px; line-height: 1.4;">
-        Aggiungi qualsiasi abitudine personale con quantità e note facoltative. Ogni abitudine registrata oggi assegna 1 punto.
+        Aggiungi qualsiasi abitudine personale con una nota libera facoltativa. Ogni abitudine registrata oggi assegna 1 punto.
       </p>
       <div id="personal-habits-list"></div>
       <div style="display: flex; gap: 8px; margin-top: 10px;">
@@ -7922,7 +7925,8 @@
   function toggleDailyReminderEditor(editId) {
     const box = document.getElementById('daily-reminder-editor');
     if (!box) return;
-    if (editId === null && box.classList.contains('show') && editingDailyReminderId === null) {
+    const isOpen = box.style.display === 'flex' || box.classList.contains('show');
+    if (editId === null && isOpen && editingDailyReminderId === null) {
       closeDailyReminderEditor();
       return;
     }
@@ -7945,13 +7949,20 @@
       if (inpFreq) inpFreq.value = 'daily';
     }
     box.classList.add('show');
+    box.style.display = 'flex';
+    if (typeof box.scrollIntoView === 'function') {
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+    }
     if (inpTitle) inpTitle.focus();
   }
 
   function closeDailyReminderEditor() {
     editingDailyReminderId = null;
     const box = document.getElementById('daily-reminder-editor');
-    if (box) box.classList.remove('show');
+    if (box) {
+      box.classList.remove('show');
+      box.style.display = 'none';
+    }
   }
 
   function saveDailyReminderFromEditor() {
@@ -8207,14 +8218,13 @@
     showToast(_tr("Abitudine rimossa", "Habit removed"));
   }
 
-  function logPersonalHabitToday(habitId, qtyInputEl, noteInputEl) {
+  function logPersonalHabitToday(habitId, noteInputEl) {
     const today = getDateKey(0);
     const data = getDayData(today);
     if (!data.habitsLog || typeof data.habitsLog !== 'object') data.habitsLog = {};
-    const qty = qtyInputEl ? String(qtyInputEl.value || '').trim().slice(0, 20) : '';
     const note = noteInputEl ? String(noteInputEl.value || '').trim().slice(0, 200) : '';
     const existing = data.habitsLog[habitId];
-    if (existing && existing.logged && existing.quantity === qty && existing.note === note) {
+    if (existing && existing.logged && (existing.note || '') === note) {
       delete data.habitsLog[habitId];
       saveDayData(today, data);
       renderPersonalHabitsCard(data);
@@ -8223,7 +8233,6 @@
     }
     data.habitsLog[habitId] = {
       logged: true,
-      quantity: qty,
       note: note,
       updatedAt: new Date().toISOString()
     };
@@ -8271,13 +8280,6 @@
 
       const inputsRow = document.createElement('div');
       inputsRow.style.cssText = 'display: flex; gap: 6px; margin-bottom: 6px;';
-      const qtyInput = document.createElement('input');
-      qtyInput.type = 'number';
-      qtyInput.inputMode = 'decimal';
-      qtyInput.className = 'text-input';
-      qtyInput.style.cssText = 'width: 96px; margin: 0; padding: 7px 9px; font-size: 0.82rem;';
-      qtyInput.placeholder = _tr("Quantità", "Quantity");
-      qtyInput.value = rec ? (rec.quantity || '') : '';
 
       const noteInput = document.createElement('input');
       noteInput.type = 'text';
@@ -8287,7 +8289,7 @@
       noteInput.placeholder = _tr("Nota libera (opz.)", "Free note (opt.)");
       noteInput.value = rec ? (rec.note || '') : '';
 
-      inputsRow.append(qtyInput, noteInput);
+      inputsRow.append(noteInput);
 
       const logBtn = document.createElement('button');
       logBtn.type = 'button';
@@ -8296,7 +8298,7 @@
       logBtn.textContent = isLogged
         ? _tr("✓ Registrata oggi (+1 pt)", "✓ Logged today (+1 pt)")
         : _tr("Registra (+1 punto)", "Log (+1 point)");
-      logBtn.addEventListener('click', () => logPersonalHabitToday(h.id, qtyInput, noteInput));
+      logBtn.addEventListener('click', () => logPersonalHabitToday(h.id, noteInput));
 
       wrap.append(head, inputsRow, logBtn);
       listEl.appendChild(wrap);
@@ -10982,7 +10984,6 @@
         if (/^[a-zA-Z0-9_-]{1,64}$/.test(k) && v && typeof v === 'object' && v.logged === true) {
           cleanHabits[k] = {
             logged: true,
-            quantity: typeof v.quantity === 'string' ? v.quantity.slice(0, 20) : '',
             note: typeof v.note === 'string' ? v.note.slice(0, 200) : '',
             updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt.slice(0, 40) : ''
           };

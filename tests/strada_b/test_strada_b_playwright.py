@@ -81,10 +81,10 @@ def main():
                 const hasSost = Boolean(document.getElementById('onb-track-sostanze'));
                 const hasMedCard = Boolean(document.getElementById('card-medicine-therapies'));
                 const hasProtCard = Boolean(document.getElementById('card-protection'));
+                localStorage.setItem(COACH_STORAGE_KEY, 'true');
+                if (typeof skipPinSetup === 'function') skipPinSetup();
                 document.getElementById('onb-name').value = 'Alex';
                 saveProfileAndStart();
-                localStorage.setItem('coach_tour_done_v1', 'true');
-                if (typeof skipCoachTour === 'function') skipCoachTour();
                 return { hasAlcol, hasSost, hasMedCard, hasProtCard, homeActive: document.getElementById('view-home').classList.contains('active') };
             }""")
             assert not sb1["hasAlcol"] and not sb1["hasSost"], f"SB1 failed: {sb1}"
@@ -92,64 +92,92 @@ def main():
             assert sb1["homeActive"], f"SB1 did not enter Home: {sb1}"
             print("PASS  SB1: Onboarding clean (no alcohol/substances/medicine) and transitions to Home")
 
-            # SB2: I miei promemoria + "Hai ricordato tutto! Ottimo lavoro" + 1/3/7/30 milestones
-            sb2 = page.evaluate("""() => {
-                switchHomeTab(2, false);
-                toggleDailyReminderEditor(null);
-                document.getElementById('daily-rem-input-title').value = 'Bere acqua';
-                document.getElementById('daily-rem-input-time').value = '10:30';
-                document.getElementById('daily-rem-input-freq').value = 'daily';
-                saveDailyReminderFromEditor();
-                const cfg = getDailyRemindersConfig();
-                const remId = cfg.items[0].id;
-                markDailyReminderAction(remId, 'done');
-                const bannerVisible = document.getElementById('daily-reminders-all-done-banner').style.display === 'block';
-                const bannerText = document.getElementById('daily-reminders-all-done-banner').textContent.trim();
+            # SB2: I miei promemoria — REAL visible UI clicks: Add, Save, Edit, Snooze, Done, "Hai ricordato tutto! Ottimo lavoro", Reload persistence, Milestones, Delete
+            page.evaluate("() => switchHomeTab(2, false)")
+            assert not page.locator("#daily-reminder-editor").is_visible(), "SB2 editor must start hidden"
+            page.click("#btn-daily-rem-add")
+            page.wait_for_selector("#daily-reminder-editor", state="visible", timeout=3000)
+            assert page.locator("#daily-reminder-editor").is_visible(), "SB2 editor did not open on Add click!"
+            page.fill("#daily-rem-input-title", "Bere acqua")
+            page.fill("#daily-rem-input-time", "10:30")
+            page.select_option("#daily-rem-input-freq", "daily")
+            page.click("#daily-reminder-editor button.btn-primary")
+            page.wait_for_selector("#daily-reminder-editor", state="hidden", timeout=3000)
+
+            # Edit via real click on ✏️
+            page.click('#daily-reminders-today-list button[aria-label="Modifica promemoria"]')
+            page.wait_for_selector("#daily-reminder-editor", state="visible", timeout=3000)
+            assert page.input_value("#daily-rem-input-title") == "Bere acqua", "SB2 edit prefill failed"
+            page.fill("#daily-rem-input-title", "Bere acqua e pausa")
+            page.click("#daily-reminder-editor button.btn-primary")
+            page.wait_for_selector("#daily-reminder-editor", state="hidden", timeout=3000)
+            assert "Bere acqua e pausa" in page.locator("#daily-reminders-today-list").inner_text(), "SB2 edited title not shown"
+
+            # Snooze via real click on ⏰ Rimanda
+            page.locator("#daily-reminders-today-list button", has_text="Rimanda").click()
+            assert "15" in page.locator("#toast").inner_text(), "SB2 snooze toast missing"
+
+            # Mark Fatto via real click -> positive banner + 1-day milestone
+            page.locator("#daily-reminders-today-list button.btn-green").click()
+            assert page.locator("#daily-reminders-all-done-banner").is_visible(), "SB2 all-done banner not visible"
+            assert "Hai ricordato tutto! Ottimo lavoro" in page.locator("#daily-reminders-all-done-banner").inner_text(), "SB2 banner text mismatch"
+
+            # Verify native sync + persistence after full page reload
+            synced_count = page.evaluate("() => window.__bridgeCalls.syncDailyReminders.length")
+            assert synced_count >= 2, f"SB2 native sync not triggered on save/edit: {synced_count}"
+            page.reload(wait_until="load")
+            page.evaluate("() => switchHomeTab(2, false)")
+            assert "Bere acqua e pausa" in page.locator("#daily-reminders-today-list").inner_text(), "SB2 reminder did not persist across reload"
+            assert page.locator("#daily-reminders-all-done-banner").is_visible(), "SB2 done state did not persist across reload"
+
+            # Verify 1/3/7/30 milestones in Bacheca traguardi
+            sb2_trophies = page.evaluate("""() => {
                 openTrophies();
-                const milestoneNames = Array.from(document.querySelectorAll('#reminder-trophy-full-grid .trophy-name')).map(e => e.textContent.trim());
+                const names = Array.from(document.querySelectorAll('#reminder-trophy-full-grid .trophy-name')).map(e => e.textContent.trim());
                 const unlockedCount = document.querySelectorAll('#reminder-trophy-full-grid .trophy-card.unlocked').length;
                 showView('view-home');
-                return {
-                    count: cfg.items.length,
-                    syncedNative: window.__bridgeCalls.syncDailyReminders.length > 0,
-                    bannerVisible,
-                    bannerText,
-                    milestoneNames,
-                    unlockedCount
-                };
-            }""")
-            assert sb2["count"] == 1 and sb2["syncedNative"], f"SB2 reminder creation/sync failed: {sb2}"
-            assert sb2["bannerVisible"] and "Hai ricordato tutto! Ottimo lavoro" in sb2["bannerText"], f"SB2 banner failed: {sb2}"
-            assert sb2["milestoneNames"] == ["1 giorno completato", "3 giorni completati", "7 giorni completati", "30 giorni completati"], f"SB2 milestones mismatch: {sb2}"
-            assert sb2["unlockedCount"] == 1, f"SB2 1-day milestone not unlocked: {sb2}"
-            print("PASS  SB2: I miei promemoria + 'Hai ricordato tutto! Ottimo lavoro' + 1/3/7/30 milestones verified")
-
-            # SB3: Le mie abitudini separate from Obiettivi personali + +1 point for logging
-            sb3 = page.evaluate("""() => {
                 switchHomeTab(2, false);
-                document.getElementById('input-custom-goal-name').value = 'Leggere 10 pagine';
-                addCustomGoal();
-                document.getElementById('input-personal-habit-name').value = 'Camminata';
-                addPersonalHabit();
+                return { names, unlockedCount };
+            }""")
+            assert sb2_trophies["names"] == ["1 giorno completato", "3 giorni completati", "7 giorni completati", "30 giorni completati"], f"SB2 milestones mismatch: {sb2_trophies}"
+            assert sb2_trophies["unlockedCount"] == 1, f"SB2 1-day milestone not unlocked: {sb2_trophies}"
+
+            # Delete via real click on 🗑️
+            page.click('#daily-reminders-today-list button[aria-label="Elimina"]')
+            assert "Bere acqua e pausa" not in page.locator("#daily-reminders-today-list").inner_text(), "SB2 delete failed"
+            print("PASS  SB2: I miei promemoria real-click Add/Edit/Snooze/Done/Reload/Milestones(1/3/7/30)/Delete verified")
+
+            # SB3: Le mie abitudini (NO quantity input!) separate from Obiettivi personali + +1 point for logging
+            page.evaluate("() => { toggleCustomGoalBox(); }")
+            page.fill("#input-custom-goal-name", "Leggere 10 pagine")
+            page.click("#custom-goal-box button.btn-primary")
+            page.fill("#input-personal-habit-name", "Camminata")
+            page.click("#card-personal-habits button.btn-green")
+
+            # Verify ZERO numeric quantity inputs exist in #card-personal-habits
+            qty_inputs_count = page.locator('#card-personal-habits input[type="number"]').count()
+            assert qty_inputs_count == 0, f"SB3 numeric quantity input still present: {qty_inputs_count}"
+            page.fill('#personal-habits-list input[type="text"]', "Parco con calma")
+            page.click('#personal-habits-list button.btn-green')
+            sb3 = page.evaluate("""() => {
                 const habits = getPersonalHabitsList();
                 const goals = getCustomGoalsList();
-                const qtyInp = document.querySelector('#personal-habits-list input[type="number"]');
-                const noteInp = document.querySelector('#personal-habits-list input[type="text"]');
-                qtyInp.value = '30';
-                noteInp.value = 'Parco';
-                const logBtn = document.querySelector('#personal-habits-list button.btn-green');
-                logBtn.click();
+                const day = getDayData(getDateKey(0));
+                const entry = day.habitsLog[habits[0].id];
                 const badge = document.getElementById('personal-habits-points-badge').textContent.trim();
                 return {
                     habitsCount: habits.length,
                     goalsCount: goals.length,
                     separate: habits[0].name === 'Camminata' && goals[0].label === 'Leggere 10 pagine',
+                    hasQuantityProp: entry && Object.prototype.hasOwnProperty.call(entry, 'quantity'),
+                    note: entry ? entry.note : '',
                     badge
                 };
             }""")
             assert sb3["separate"] and sb3["habitsCount"] == 1 and sb3["goalsCount"] == 1, f"SB3 separation failed: {sb3}"
-            assert sb3["badge"] == "1 pt oggi", f"SB3 points badge failed: {sb3}"
-            print("PASS  SB3: Le mie abitudini separate from Obiettivi personali, +1 pt strictly for logging")
+            assert not sb3["hasQuantityProp"], f"SB3 entry still has quantity property: {sb3}"
+            assert sb3["note"] == "Parco con calma" and sb3["badge"] == "1 pt oggi", f"SB3 log/points failed: {sb3}"
+            print("PASS  SB3: Le mie abitudini (0 quantity inputs, free text + free note, +1 pt) separate from Obiettivi personali")
 
             # SB4: Appunti personali, Contatto fidato, separate 112 button, non-clinical guide
             sb4 = page.evaluate("""() => {
