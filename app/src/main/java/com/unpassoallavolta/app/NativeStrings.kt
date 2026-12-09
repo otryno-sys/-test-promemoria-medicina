@@ -345,14 +345,6 @@ object NativeStrings {
         else -> "Suoneria personalizzata"
     }
 
-    fun ringtonePickerTitle(lang: String): String = when (normalizeLang(lang)) {
-        "en" -> "Medicine reminder ringtone"
-        "es" -> "Tono de recordatorio de medicamentos"
-        "fr" -> "Sonnerie des rappels de médicaments"
-        "de" -> "Klingelton für Medikamentenerinnerungen"
-        else -> "Suoneria promemoria medicinali"
-    }
-
     fun biometricTitle(lang: String, enroll: Boolean): String = when (normalizeLang(lang)) {
         "en" -> if (enroll) "Enable fingerprint or face" else "Protected space"
         "es" -> if (enroll) "Activar huella o rostro" else "Espacio protegido"
